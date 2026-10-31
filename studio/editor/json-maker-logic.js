@@ -704,11 +704,54 @@ function getForegroundLayer(slide, index) {
     return layers[index];
 }
 
+// Audited built-in makers/engines use imgSrc for the layer's primary image.
+// Slideshow has an independent images list; scattered-orbs has no image input.
+// Unknown/custom engines must establish their own image contract first.
+const LAYER_IMAGE_EFFECT_ENGINES = new Set([
+    'transform', 'zoom', 'blur', 'darken', 'sequencer', 'flash', 'color-spread',
+    'frame-animation', 'wipe', 'slide', 'morph', 'rain', 'affection', 'ghost',
+    'highlight', 'pulses', 'focus-formation', 'scattered-idea', 'diverge', 'route',
+    'cursor-move-and-click', 'ripple', 'wave', 'soft-glow'
+]);
+
+function syncEffectLayerImage(effect, previousSource, nextSource) {
+    const definition = effect && typeof effect === 'object' ? effect.json : null;
+    const config = definition && definition.config;
+    if (!definition || !LAYER_IMAGE_EFFECT_ENGINES.has(definition.engine)
+        || !config || typeof config.imgSrc !== 'string' || !config.imgSrc
+        || !previousSource || !nextSource) return effect;
+
+    // Only follow a proven link to the old layer image. Do not repair saved
+    // mismatches or rewrite secondary images, lists, or arbitrary config paths.
+    const imageRef = source => {
+        const name = typeof source === 'string' ? source : getFileName(source);
+        if (!name) return '';
+        return isDirectAssetUrl(name) ? name : `img/${name.replace(/^img\//i, '')}`;
+    };
+    const previousRef = imageRef(previousSource);
+    const nextRef = imageRef(nextSource);
+    if (!previousRef || !nextRef
+        || imageRef(config.imgSrc) !== previousRef) return effect;
+
+    const imgSrc = isDirectAssetUrl(nextRef) || /^img\//i.test(config.imgSrc)
+        ? nextRef : nextRef.replace(/^img\//i, '');
+    return { ...effect, json: { ...definition, config: { ...config, imgSrc } } };
+}
+
+function setBackgroundImage(slide, source) {
+    slide.bgEffect = syncEffectLayerImage(slide.bgEffect, slide.bgImage, source);
+    slide.bgImage = source;
+}
+
 function setForegroundLayerValue(index, patch) {
     const slide = state.slides[activeSlideIndex];
     if (!slide) return;
 
     const layer = getForegroundLayer(slide, index);
+    if (Object.prototype.hasOwnProperty.call(patch, 'src')
+        && !Object.prototype.hasOwnProperty.call(patch, 'effect')) {
+        layer.effect = syncEffectLayerImage(layer.effect, layer.src, patch.src);
+    }
     Object.assign(layer, patch);
     if (index === 0) {
         slide.fgImage = layer.src || null;
@@ -984,7 +1027,8 @@ function bindGlobalEvents() {
 function bindEditorEvents() {
     const updateActive = (key, val) => {
         if (!state.slides[activeSlideIndex]) return;
-        state.slides[activeSlideIndex][key] = val;
+        if (key === 'bgImage') setBackgroundImage(state.slides[activeSlideIndex], val);
+        else state.slides[activeSlideIndex][key] = val;
         markUnsaved();
         renderTimeline(); // Update preview in timeline
     };
@@ -1054,7 +1098,8 @@ function bindEditorEvents() {
             }
 
             // Store as a string so the timeline knows it's an existing server file
-            state.slides[activeSlideIndex][stateKey] = val || null;
+            if (stateKey === 'bgImage') setBackgroundImage(state.slides[activeSlideIndex], val || null);
+            else state.slides[activeSlideIndex][stateKey] = val || null;
             if (stateKey === 'audio') {
                 setAudioLayerValue(0, { src: val || null, name: 'Speech' });
             }
@@ -3812,7 +3857,7 @@ window.selectMediaFromLib = function (filename) {
             if (typeof renderTimeline === 'function') renderTimeline();
             if (typeof window.renderOpeningImagePreview === 'function') window.renderOpeningImagePreview();
         } else if (activeMediaLibTarget === 'editBgName') {
-            slide.bgImage = filename;
+            setBackgroundImage(slide, filename);
             if (typeof markUnsaved === 'function') markUnsaved();
             if (typeof renderTimeline === 'function') renderTimeline();
             if (typeof updatePreview === 'function') updatePreview();
