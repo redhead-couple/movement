@@ -348,6 +348,10 @@ async function chooseDesktopProjectMedia(type, targetInputId = '', assignToTarge
     }
 
     desktopMediaVersion = Date.now();
+    // A confirmed overwrite changes the media even when the stored path is unchanged.
+    if ((type === 'speech' || type === 'audio') && result.disposition === 'replaced') {
+        invalidateReplacedAudioPreviewFile(type, result.filename);
+    }
     if (assignToTarget && targetInputId) {
         activeMediaLibType = type === 'img' ? 'img' : 'audio';
         activeMediaLibFolder = type;
@@ -633,6 +637,9 @@ function setAudioLayerValue(index, patch) {
     if (!slide) return;
 
     const layer = getAudioLayer(slide, index);
+    if (Object.prototype.hasOwnProperty.call(patch, 'src')) {
+        invalidateAudioPreviewForLayer(slide, index, patch.src);
+    }
     Object.assign(layer, patch);
     if (index === 0) slide.audio = layer.src || null;
     markUnsaved();
@@ -1165,38 +1172,57 @@ function transitionDraftLabel(value) {
 
 // --- Audio Preview ---
 let currentAudioPreview = null;
+let currentAudioPreviewOwner = null;
+
+function audioPreviewSourceKey(src, layerIndex) {
+    if (typeof src !== 'string') return src;
+    const value = src.trim();
+    if (!value || isDirectAssetUrl(value) || /^(speech|audio)\//.test(value)) return value;
+    return `${layerIndex === 0 ? 'speech' : 'audio'}/${value}`;
+}
+
+function stopCurrentAudioPreview() {
+    const audio = currentAudioPreview;
+    const owner = currentAudioPreviewOwner;
+    // Detach ownership before load() can reject an outstanding play() promise.
+    currentAudioPreview = null;
+    currentAudioPreviewOwner = null;
+    if (audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+    }
+    if (owner) {
+        if (owner.objectUrl) URL.revokeObjectURL(owner.objectUrl);
+        owner.button.textContent = 'Play';
+        if (state.slides[activeSlideIndex] === owner.slide) {
+            const button = owner.layerIndex === 0
+                ? document.getElementById('playAudioBtn')
+                : document.querySelector(`[data-audio-action="play"][data-audio-index="${owner.layerIndex}"]`);
+            if (button) button.textContent = 'Play';
+        }
+    }
+}
+
+function invalidateAudioPreviewForLayer(slide, layerIndex, nextSrc) {
+    const owner = currentAudioPreviewOwner;
+    if (owner && owner.slide === slide && owner.layerIndex === layerIndex
+        && audioPreviewSourceKey(owner.src, layerIndex) !== audioPreviewSourceKey(nextSrc, layerIndex)) {
+        stopCurrentAudioPreview();
+    }
+}
+
+function invalidateReplacedAudioPreviewFile(folder, filename) {
+    const owner = currentAudioPreviewOwner;
+    if (!owner) return;
+    const src = owner.src instanceof File ? owner.src.name : owner.src;
+    if (audioPreviewSourceKey(src, owner.layerIndex) === `${folder}/${filename}`) {
+        stopCurrentAudioPreview();
+    }
+}
 
 function legacyToggleAudioPreview(btnEl) {
-    const slide = state.slides[activeSlideIndex];
-    if (!slide || !slide.audio) return;
-
-    if (currentAudioPreview && !currentAudioPreview.paused) {
-        // Stop current playing audio
-        currentAudioPreview.pause();
-        currentAudioPreview.currentTime = 0;
-        btnEl.textContent = 'Play';
-        return;
-    }
-
-    // Prepare to play new audio
-    let url;
-    if (typeof slide.audio === 'string') {
-        url = resolveAudioPreviewUrl(slide.audio, 0);
-    } else {
-        url = URL.createObjectURL(slide.audio);
-    }
-
-    currentAudioPreview = new Audio(url);
-
-    currentAudioPreview.addEventListener('ended', () => {
-        btnEl.textContent = 'Play';
-    });
-
-    btnEl.textContent = 'Play';
-    currentAudioPreview.play().catch(e => {
-        console.warn("Audio preview could not play:", url, e);
-        btnEl.textContent = 'Play';
-    });
+    return window.toggleAudioPreview(btnEl, 0);
 }
 
 window.toggleAudioPreview = function (btnEl, layerIndex = 0) {
@@ -1210,12 +1236,12 @@ window.toggleAudioPreview = function (btnEl, layerIndex = 0) {
     const stopLabel = layerIndex === 0 ? 'Stop' : 'Stop';
 
     if (currentAudioPreview && !currentAudioPreview.paused) {
-        currentAudioPreview.pause();
-        currentAudioPreview.currentTime = 0;
+        stopCurrentAudioPreview();
         btnEl.textContent = playLabel;
         return;
     }
 
+    stopCurrentAudioPreview();
     const url = typeof layer.src === 'string'
         ? resolveAudioPreviewUrl(layer.src, layerIndex)
         : URL.createObjectURL(layer.src);
@@ -1225,14 +1251,18 @@ window.toggleAudioPreview = function (btnEl, layerIndex = 0) {
         return;
     }
 
-    currentAudioPreview = new Audio(url);
-    currentAudioPreview.volume = Math.max(0, Math.min(1, Number(layer.volume ?? 1)));
-    currentAudioPreview.addEventListener('ended', () => {
-        btnEl.textContent = playLabel;
+    const audio = new Audio(url);
+    currentAudioPreview = audio;
+    currentAudioPreviewOwner = { slide, layerIndex, src: layer.src, button: btnEl,
+        objectUrl: typeof layer.src === 'string' ? null : url };
+    audio.volume = Math.max(0, Math.min(1, Number(layer.volume ?? 1)));
+    audio.addEventListener('ended', () => {
+        if (currentAudioPreview === audio) btnEl.textContent = playLabel;
     });
 
     btnEl.textContent = stopLabel;
-    currentAudioPreview.play().catch(e => {
+    audio.play().catch(e => {
+        if (currentAudioPreview !== audio) return;
         console.warn("Audio preview could not play:", url, e);
         btnEl.textContent = playLabel;
     });
