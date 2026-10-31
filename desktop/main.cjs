@@ -21,6 +21,7 @@ const {
   resolvePortableStorageRoot
 } = require('./services/storage-location-service.cjs');
 const { createRegistryService } = require('./services/registry-service.cjs');
+const { normalizeExternalLink } = require('./services/external-link-service.cjs');
 const { createComponentExportService } = require('./services/component-export-service.cjs');
 const { createComponentInstallService } = require('./services/component-install-service.cjs');
 const { createWorkspaceService } = require('./services/workspace-service.cjs');
@@ -139,6 +140,7 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/editor/editor-layout.css',
   'studio/editor/editor-layout.js',
   'studio/editor/json-maker-logic.js',
+  'studio/editor/interactive-links-editor.js',
   'studio/editor/media-trash-preview.js',
   'studio/player/local-player.html',
   'studio/maker/maker-engine.js',
@@ -1039,13 +1041,9 @@ function protectWebContents(contents) {
   }
 
   contents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:') {
-        void shell.openExternal(parsed.href);
-      }
-    } catch {
-      // Invalid URLs are denied below.
+    const destination = normalizeExternalLink(url);
+    if (destination && isTrustedRendererUrl(contents.getURL())) {
+      void shell.openExternal(destination).catch(error => console.warn('External link could not open:', error.message));
     }
     return { action: 'deny' };
   });

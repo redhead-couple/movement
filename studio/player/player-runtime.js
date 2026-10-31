@@ -114,9 +114,257 @@
             registeredModuleSlugs,
             trustedInlineModuleSlugs,
             moduleEnginePath,
-            loadApprovedModuleSlugs
+            loadApprovedModuleSlugs,
+            externalLinkUrl, normalizedLink, linkTargetIndex, imageLinkSupported, linkMaskSize
         });
         return;
+    }
+
+    function externalLinkUrl(value) {
+        if (typeof value !== 'string' || /[\u0000-\u0020\u007f]/.test(value.trim())) return null;
+        try {
+            const url = new URL(value.trim());
+            return ['http:', 'https:'].includes(url.protocol) && url.hostname && !url.username && !url.password ? url.href : null;
+        } catch { return null; }
+    }
+
+    function normalizedLink(link) {
+        if (!link || typeof link !== 'object') return null;
+        if (link.type === 'slide' && typeof link.slideId === 'string' && link.slideId.trim()) return { type: 'slide', slideId: link.slideId };
+        const url = link.type === 'url' ? externalLinkUrl(link.url) : null;
+        return url ? { type: 'url', url } : null;
+    }
+
+    function linkTargetIndex(slides, id) {
+        const matches = slides.map((slide, i) => slide.id === id && id ? i : -1).filter(i => i >= 0);
+        return matches.length === 1 ? matches[0] : -1;
+    }
+
+    function imageLinkSupported(effect) {
+        return !effect || (effect.engine === 'transform' && !(Number(effect.config?.blur) > 0));
+    }
+
+    function linkMaskSize(width, height, budget) {
+        const scale = Math.min(1, Math.sqrt(Math.max(1, budget) / Math.max(1, width * height)));
+        return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+    }
+
+    let linkInputReady = false;
+    let linkActivationPending = false;
+    let lastLinkActivation = -Infinity;
+    let textLinkBar = null;
+
+    function installLinkStyles() {
+        if (document.getElementById('movement-link-styles')) return;
+        const style = document.createElement('style'); style.id = 'movement-link-styles';
+        style.textContent = `.movement-text-links{display:flex;flex-wrap:wrap;gap:8px;padding:10px;position:relative;z-index:3}
+          .movement-text-links[hidden]{display:none}.movement-text-links button{cursor:pointer;padding:8px 12px;border:1px solid #94a3b8;border-radius:6px;background:#0f172a;color:white;font:inherit;text-decoration:underline}
+          .movement-image-link{position:absolute;pointer-events:none;background:transparent;border:0;padding:0;z-index:10}
+          .movement-image-link:focus-visible,.movement-text-links button:focus-visible{outline:3px solid #38bdf8;outline-offset:-3px}
+          .movement-text-links button:disabled{opacity:.5;cursor:default}`;
+        document.head.append(style);
+    }
+
+    function canActivateLinks() {
+        return linkInputReady && !linkActivationPending
+            && (el.introScreen.style.display === 'none' || el.introScreen.classList.contains('vanish'));
+    }
+
+    function stopLayerEffects(layer) {
+        if (Array.isArray(layer._cleanupEffects)) {
+            layer._cleanupEffects.forEach(cleanup => { try { cleanup(); } catch {} });
+            layer._cleanupEffects = [];
+        } else if (typeof layer._cleanupEffect === 'function') {
+            layer._cleanupEffect(); layer._cleanupEffect = null;
+        }
+    }
+
+    async function activateLink(raw) {
+        const link = normalizedLink(raw);
+        if (!link || !canActivateLinks() || performance.now() - lastLinkActivation < 300) return;
+        const target = link.type === 'slide' ? linkTargetIndex(state.slides, link.slideId) : -1;
+        if (link.type === 'slide' && target < 0) return;
+        lastLinkActivation = performance.now(); linkActivationPending = true;
+        pause(); stopActiveAudio(true); stopGlobalAudio(true); clearTimer();
+        finishActiveAdvancedTransition(); ++advancedTransitionRequestId;
+        [el.layerA, el.layerB].forEach(stopLayerEffects);
+        try {
+            if (link.type === 'url') {
+                // Electron's main-process window-open handler validates again and uses shell.openExternal.
+                window.open(link.url, '_blank', 'noopener,noreferrer');
+            } else {
+                [el.layerA, el.layerB].forEach(layer => {
+                    layer._linkGeneration = (layer._linkGeneration || 0) + 1;
+                    layer._cleanupLinks?.();
+                });
+                await jumpTo(target, true);
+            }
+        } finally {
+            linkActivationPending = false;
+            refreshSlideLinks();
+        }
+    }
+
+    function refreshSlideLinks() {
+        const entries = state.slides[state.i]?.textLinks || [];
+        if (entries.length && !textLinkBar) {
+            installLinkStyles(); textLinkBar = document.createElement('div');
+            textLinkBar.className = 'movement-text-links'; textLinkBar.setAttribute('aria-label', 'Slide links');
+            el.visual.insertAdjacentElement('afterend', textLinkBar);
+        }
+        if (textLinkBar) {
+            textLinkBar.replaceChildren(); textLinkBar.hidden = !entries.length;
+            entries.forEach(entry => {
+                if (!entry.label.trim()) return;
+                const link = normalizedLink(entry.link), control = document.createElement(link ? 'button' : 'span');
+                control.textContent = entry.label;
+                if (link) {
+                    control.type = 'button';
+                    control.disabled = !canActivateLinks() || (link.type === 'slide' && linkTargetIndex(state.slides, link.slideId) < 0);
+                    control.addEventListener('click', () => activateLink(link));
+                }
+                textLinkBar.append(control);
+            });
+        }
+        currentLayer()._refreshLinks?.();
+    }
+
+    async function readImageLinkMask(prepared, budget) {
+        const element = prepared.element;
+        if (!element || !imageLinkSupported(prepared.layer.effect)) return null;
+        const size = linkMaskSize(element.naturalWidth || element.width, element.naturalHeight || element.height, budget);
+        const surface = document.createElement('canvas'); surface.width = size.width; surface.height = size.height;
+        let ctx = surface.getContext('2d', { willReadFrequently: true }), pixels;
+        try {
+            ctx.drawImage(element, 0, 0, size.width, size.height);
+            pixels = ctx.getImageData(0, 0, size.width, size.height).data;
+        } catch {
+            // Project protocol images can taint the displayed canvas. Build a clean, bounded,
+            // one-time mask from the same local source; do not relax browser security.
+            surface.width = size.width; ctx = surface.getContext('2d', { willReadFrequently: true });
+            const config = prepared.loadedEffect?.config;
+            const source = config?.imgSrc || prepared.layer.src;
+            const response = await fetch(source, { signal: AbortSignal.timeout(5000) });
+            if (!response.ok) throw new Error('Image link source could not be read');
+            const sourceImage = prepared.image || prepared.preloadedImages?.get(source);
+            const decodedSize = linkMaskSize(sourceImage?.naturalWidth || sourceImage?.width || size.width,
+                sourceImage?.naturalHeight || sourceImage?.height || size.height, budget);
+            const bitmap = await createImageBitmap(await response.blob(), {
+                resizeWidth: decodedSize.width, resizeHeight: decodedSize.height
+            });
+            try {
+                if (prepared.loadedEffect) {
+                    const stop = prepared.loadedEffect.module.mount(surface, ctx, {
+                        ...config, stageWidth: size.width, stageHeight: size.height,
+                        preloadedImages: new Map([[source, bitmap]]), onResize: null
+                    });
+                    if (typeof stop === 'function') stop();
+                } else ctx.drawImage(bitmap, 0, 0, size.width, size.height);
+                pixels = ctx.getImageData(0, 0, size.width, size.height).data;
+            } finally { bitmap.close(); }
+        }
+        const alpha = new Uint8Array(size.width * size.height);
+        let x0 = size.width, y0 = size.height, x1 = -1, y1 = -1;
+        for (let i = 0; i < alpha.length; i++) {
+            alpha[i] = pixels[i * 4 + 3];
+            if (alpha[i] < 8) continue;
+            const x = i % size.width, y = Math.floor(i / size.width);
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        return { ...size, alpha, bounds: [x0, y0, x1 + 1, y1 + 1] };
+    }
+
+    async function prepareImageLinks(layerEl, preparedLayers, generation) {
+        if (!preparedLayers.some(item => normalizedLink(item.layer.link))) return;
+        installLinkStyles();
+        const descriptors = [];
+        // At most 1M alpha pixels for the whole slide, 256K per layer; no per-frame readback.
+        const budget = Math.min(262144, Math.floor(1048576 / Math.max(1, preparedLayers.length)));
+        for (const prepared of preparedLayers) {
+            let mask = null;
+            try { mask = await readImageLinkMask(prepared, budget); } catch { /* fail closed */ }
+            if (layerEl._linkGeneration !== generation) return;
+            descriptors.push({ prepared, mask, link: normalizedLink(prepared.layer.link), rect: null, button: null });
+        }
+        const bounds = () => layerEl.getBoundingClientRect();
+        function hit(d, x, y) {
+            if (!d.mask || !d.rect) return true; // Unknown effect or unreadable foreground blocks lower links.
+            const r = d.rect, m = d.mask;
+            if (x < r.left || x >= r.left + r.width || y < r.top || y >= r.top + r.height) return false;
+            const px = Math.floor((x - r.left) / r.width * m.width), py = Math.floor((y - r.top) / r.height * m.height);
+            return m.alpha[py * m.width + px] >= 8;
+        }
+        function targetAt(x, y) {
+            const b = bounds();
+            if (!canActivateLinks() || layerEl !== currentLayer() || x < b.left || x >= b.right || y < b.top || y >= b.bottom) return null;
+            measureRects(); // Client coordinates also change when the page scrolls without resizing.
+            for (let i = descriptors.length - 1; i >= 0; i--) {
+                const d = descriptors[i];
+                if (hit(d, x, y)) return d.mask && d.link && d.button && !d.button.disabled ? d : null;
+            }
+            return null;
+        }
+        function measureRects() {
+            descriptors.forEach(d => {
+                const e = d.prepared.element;
+                if (!e || !d.mask) return;
+                const box = e.getBoundingClientRect(), aspect = (e.naturalWidth || e.width) / (e.naturalHeight || e.height);
+                const width = Math.min(box.width, box.height * aspect), height = width / aspect;
+                d.rect = { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
+            });
+        }
+        function refresh() {
+            const b = bounds();
+            measureRects();
+            descriptors.forEach((d, index) => {
+                if (!d.button) return;
+                const r = d.rect, m = d.mask;
+                const aboveLayers = descriptors.slice(index + 1);
+                let visible = false;
+                if (r && r.width && r.height && canActivateLinks() && !aboveLayers.some(above => !above.mask)) {
+                    for (let i = 0; i < m.alpha.length && !visible; i++) {
+                        if (m.alpha[i] < 8) continue;
+                        const x = r.left + ((i % m.width) + .5) / m.width * r.width;
+                        const y = r.top + (Math.floor(i / m.width) + .5) / m.height * r.height;
+                        visible = x >= b.left && x < b.right && y >= b.top && y < b.bottom
+                            && !aboveLayers.some(above => hit(above, x, y));
+                    }
+                }
+                d.button.hidden = !visible;
+                d.button.disabled = !visible || (d.link.type === 'slide' && linkTargetIndex(state.slides, d.link.slideId) < 0);
+                if (r) Object.assign(d.button.style, {
+                    left: (r.left - b.left + m.bounds[0] / m.width * r.width) + 'px',
+                    top: (r.top - b.top + m.bounds[1] / m.height * r.height) + 'px',
+                    width: ((m.bounds[2] - m.bounds[0]) / m.width * r.width) + 'px',
+                    height: ((m.bounds[3] - m.bounds[1]) / m.height * r.height) + 'px'
+                });
+            });
+        }
+        descriptors.forEach(d => {
+            if (!d.mask || !d.link) return;
+            const button = document.createElement('button'); button.type = 'button'; button.className = 'movement-image-link';
+            button.setAttribute('aria-label', d.prepared.layer.name || 'Open image link');
+            button.addEventListener('click', event => { event.stopPropagation(); if (!button.disabled) activateLink(d.link); });
+            layerEl.append(button); d.button = button;
+        });
+        function click(event) {
+            if (event.target.closest('button,a,input,select,textarea')) return;
+            const target = targetAt(event.clientX, event.clientY);
+            if (target) { event.preventDefault(); activateLink(target.link); }
+        }
+        function move(event) {
+            if (event.target.closest('button,a,input,select,textarea')) return;
+            layerEl.style.cursor = targetAt(event.clientX, event.clientY) ? 'pointer' : '';
+        }
+        layerEl.addEventListener('click', click); layerEl.addEventListener('mousemove', move);
+        const observer = new ResizeObserver(refresh); observer.observe(layerEl);
+        layerEl._refreshLinks = refresh;
+        layerEl._cleanupLinks = () => {
+            observer.disconnect(); layerEl.removeEventListener('click', click); layerEl.removeEventListener('mousemove', move);
+            descriptors.forEach(d => d.button?.remove()); descriptors.length = 0;
+            layerEl.style.cursor = ''; layerEl._refreshLinks = null; layerEl._cleanupLinks = null;
+        };
+        refresh();
     }
 
     function maxPaneHeightPx() {
@@ -647,6 +895,9 @@
     }
 
     async function setVisual(slide, layerEl, effectRuntimeConfig = {}) {
+        const linkGeneration = (layerEl._linkGeneration || 0) + 1;
+        layerEl._linkGeneration = linkGeneration;
+        layerEl._cleanupLinks?.();
         const bg = slide.background || {};
         const foregroundLayers = (slide.foregroundLayers || []).filter(Boolean);
         let preparedBackgroundImage = null;
@@ -744,6 +995,7 @@
                 const imgFg = prepared.image;
                 if (!imgFg) continue;
                 imgFg.className = 'layer-fg';
+                prepared.element = imgFg;
                 layerEl.appendChild(imgFg);
                 continue;
             }
@@ -755,6 +1007,7 @@
 
             const canvas = document.createElement('canvas');
             canvas.className = 'layer-fg';
+            prepared.element = canvas;
             canvas.width = 1920;
             canvas.height = 1080;
             layerEl.appendChild(canvas);
@@ -791,6 +1044,7 @@
             await waitForVisualPaint();
         }
         await Promise.all(foregroundEffectReadiness);
+        if (foregroundLayers.some(layer => layer.link)) await prepareImageLinks(layerEl, preparedForegroundLayers, linkGeneration);
     }
 
     function currentLayer() { return state.usingA ? el.layerA : el.layerB; }
@@ -804,6 +1058,7 @@
     }
 
     async function renderSlideInstant(i) {
+        linkInputReady = false;
         finishActiveAdvancedTransition();
         const requestId = ++advancedTransitionRequestId;
         state.i = i;
@@ -823,6 +1078,8 @@
         outgoing.style.display = 'none';
         incoming.style.display = 'block';
         state.usingA = !state.usingA;
+        linkInputReady = true;
+        refreshSlideLinks();
         el.scrub.value = String(i + 1);
         el.posLabel.textContent = String(i + 1);
         preloadNext();
@@ -835,6 +1092,8 @@
         outgoing.style.display = 'none';
         incoming.style.display = 'block';
         state.usingA = !state.usingA;
+        linkInputReady = true;
+        refreshSlideLinks();
         el.scrub.value = String(i + 1);
         el.posLabel.textContent = String(i + 1);
         preloadNext();
@@ -874,6 +1133,7 @@
     }
 
     async function transitionTo(i) {
+        linkInputReady = false;
         finishActiveAdvancedTransition();
         const requestId = ++advancedTransitionRequestId;
         const s = state.slides[i];
@@ -1071,6 +1331,8 @@
         state.playing = true;
         el.playPause.textContent = 'Pause';
         state.i = i;
+        linkInputReady = false;
+        refreshSlideLinks();
         el.status.textContent = 'Loading audio…';
         try {
             await prepareSlideAudio(i);
@@ -1127,9 +1389,9 @@
         state.playing = auto;
         el.playPause.textContent = auto ? 'Pause' : 'Start';
         if (auto) {
-            playFrom(i);
+            return playFrom(i);
         } else {
-            renderSlideInstant(i);
+            return renderSlideInstant(i);
         }
     }
 
@@ -1275,6 +1537,10 @@
 
         return {
             textHTML: s?.text || '',
+            id: typeof s?.id === 'string' ? s.id : '',
+            textLinks: Array.isArray(s?.textLinks) ? s.textLinks.map(item => ({
+                label: String(item?.label || '').slice(0, 500), link: normalizedLink(item?.link)
+            })) : [],
             seconds: (s?.seconds != null) ? Number(s.seconds) : null,
             transition: s?.transition || 'fade',
             transitionDraft: (s?.transitionDraft && typeof s.transitionDraft === 'object') ? { ...s.transitionDraft } : null,
@@ -1283,6 +1549,7 @@
                 effect: normalizeV2Effect(background.effect)
             },
             foregroundLayers: foregroundLayers.map(layer => ({
+                link: normalizedLink(layer?.link),
                 name: layer?.name || '',
                 src: layer?.src ? resolveAssetPath(layer.src) : null,
                 effect: normalizeV2Effect(layer?.effect)

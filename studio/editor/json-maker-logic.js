@@ -555,6 +555,7 @@ function init() {
 
 function createEmptySlide() {
     return {
+        ...(state.slides.some(slide => slide.id) ? { id: newSlideLinkId() } : {}),
         text: "",
         bgImage: null,
         fgImage: null,
@@ -689,6 +690,7 @@ function normalizeForegroundLayersForSlide(slide) {
     }
 
     slide.foregroundLayers = slide.foregroundLayers.map((layer, index) => ({
+        ...(layer?.link ? { link: layer.link } : {}),
         name: layer && layer.name ? layer.name : `Foreground ${index + 1}`,
         src: layer ? (layer.src || null) : null,
         effect: layer ? (layer.effect || null) : null
@@ -1294,6 +1296,7 @@ function duplicateCurrentSlide() {
     if (!slide) return;
 
     const duplicatedSlide = cloneSlide(slide);
+    if (duplicatedSlide.id) duplicatedSlide.id = newSlideLinkId();
     state.slides.splice(activeSlideIndex + 1, 0, duplicatedSlide);
     activeSlideIndex += 1;
     markUnsaved();
@@ -1386,6 +1389,7 @@ function renderEditor() {
     els.editorHeader.textContent = `Edit Slide ${activeSlideIndex + 1}`;
 
     els.slideText.value = slide.text;
+    renderTextLinksEditor();
     els.bgName.value = getFileName(slide.bgImage) || '';
     if (els.fgName) els.fgName.value = getFileName(primaryForeground.src) || '';
     els.audioName.value = getFileName(primaryAudio.src) || '';
@@ -1628,6 +1632,12 @@ function renderForegroundLayers() {
                 <button class="btn outline" type="button" data-fg-action="clear-effect" data-fg-index="${index}" style="${layer.effect ? '' : 'display:none;'} width:auto;">X</button>
             </div>
         `;
+        renderLinkFields(row, () => getForegroundLayer(state.slides[activeSlideIndex], index).link,
+            link => {
+                const current = getForegroundLayer(state.slides[activeSlideIndex], index);
+                if (link) current.link = link; else delete current.link;
+                markUnsaved();
+            }, imageLinkSupportMessage(layer, layers.slice(index + 1)));
         els.foregroundLayersList.appendChild(row);
     });
 }
@@ -2462,6 +2472,11 @@ function generateFinalJSON() {
 
     state.slides.forEach((s, idx) => {
         const beat = {};
+        if (typeof s.id === 'string' && s.id) beat.id = s.id;
+        if (s.textLinks?.length) beat.textLinks = s.textLinks.map(item => ({
+            label: String(item.label || '').slice(0, 500),
+            ...(savedLink(item.link) ? { link: savedLink(item.link) } : {})
+        }));
         if (s.text) beat.text = s.text.trim();
         if (s.duration) beat.seconds = s.duration;
         if (s.transition && s.transition !== 'fade') beat.transition = s.transition;
@@ -2486,6 +2501,7 @@ function generateFinalJSON() {
         beat.foregroundLayers = normalizeForegroundLayersForSlide(s)
             .filter(layer => layer.src || layer.effect)
             .map((layer, layerIndex) => ({
+                ...(layer.link && savedLink(layer.link) ? { link: savedLink(layer.link) } : {}),
                 name: layer.name || `Foreground ${layerIndex + 1}`,
                 src: layer.src ? getFileName(layer.src) : '',
                 effect: serializeEffect(layer.effect)
@@ -3005,10 +3021,15 @@ function loadFromObject(obj) {
             const simpleTransition = typeof s.transition === 'string' ? s.transition : 'fade';
 
             state.slides.push({
+                ...(typeof s.id === 'string' && s.id ? { id: s.id } : {}),
+                ...(Array.isArray(s.textLinks) ? { textLinks: s.textLinks.map(item => ({
+                    label: String(item?.label || '').slice(0, 500), link: savedLink(item?.link)
+                })) } : {}),
                 text: s.text || "",
                 bgImage: background.src || null,
                 fgImage: firstForeground.src || null,
                 foregroundLayers: foregroundLayers.map((layer, index) => ({
+                    ...(layer?.link && savedLink(layer.link) ? { link: savedLink(layer.link) } : {}),
                     name: layer && layer.name ? layer.name : `Foreground ${index + 1}`,
                     src: layer ? (layer.src || null) : null,
                     effect: normalizeEditorEffect(layer ? layer.effect : null)

@@ -1,5 +1,52 @@
 /* Shared three-panel editor layout enhancements for online and desktop modes. */
 
+.interactive-link-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.interactive-link-header .btn {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 5px 9px;
+    font-size: .8rem;
+}
+
+.interactive-link-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .85rem;
+}
+
+.interactive-link-fields {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.interactive-link-settings [hidden] {
+    display: none;
+}
+
+.interactive-link-settings select {
+    color-scheme: dark;
+    color: var(--text-main, #f3eee7);
+    background-color: #25211e;
+}
+
+.interactive-link-settings option {
+    color: var(--text-main, #f3eee7);
+    background-color: #25211e;
+}
+
+.interactive-link-settings option:disabled {
+    color: var(--text-muted, #b9afa5);
+}
+
 #editorWorkspace > .panel {
     min-width: 0;
 }
