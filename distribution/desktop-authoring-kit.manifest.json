@@ -51,6 +51,7 @@
   "requiredPaths": [
     "package.json",
     "LICENSE",
+    "studio/maker/image-import.js",
     "docs/assets/movement-control-panel-light.png",
     "CHANGELOG.md",
     "docs/RELEASE_NOTES_0.1.0-alpha.8.md",

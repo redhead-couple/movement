@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const imageImport = require('../../studio/maker/image-import.js');
 const {
   createPortableProjectZip,
   extractPortableMedia,
@@ -633,6 +634,83 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
   }
 
   let selectedWorkspaceId = null;
+  const pendingImages = new Map();
+
+  function cancelImageImport(owner, token) {
+    const batch = pendingImages.get(token);
+    if (batch && batch.owner === owner) pendingImages.delete(token);
+  }
+
+  function prepareImageImport(owner, workspaceId, projectId, paths, decodeImage) {
+    resolveUserWorkspace(workspaceId);
+    const projectRoot = resolveProjectRoot(workspaceId, projectId, true);
+    if (!isFile(path.join(projectRoot, 'flow.json'))) throw new Error('Project not found.');
+    if (!Array.isArray(paths) || !paths.length || paths.length > 100) throw new Error('Choose between 1 and 100 images.');
+    for (const [token, batch] of pendingImages) if (batch.owner === owner || batch.expires < Date.now()) pendingImages.delete(token);
+    const mediaRoot = path.join(projectRoot, 'img');
+    const occupied = new Set((fs.existsSync(mediaRoot) ? fs.readdirSync(mediaRoot) : []).map(imageImport.key));
+    let total = 0;
+    const items = paths.map((sourcePath, id) => {
+      const item = { id, name: path.basename(sourcePath) };
+      try {
+        const { size } = validateMediaSource('img', sourcePath);
+        total += size;
+        if (total > 256 * 1024 * 1024) throw new Error('The batch exceeds 256 MB. Select fewer images.');
+        const bytes = fs.readFileSync(sourcePath);
+        if (bytes.length !== size || !hasMediaSignature(path.extname(sourcePath).toLowerCase(), bytes.subarray(0, 32))) throw new Error('Image changed while preparing the review. Select it again.');
+        const preview = decodeImage(bytes);
+        if (!preview) throw new Error('Image cannot be decoded.');
+        const clean = cleanMediaFilename(sourcePath);
+        item.filename = imageImport.reserveName(clean, occupied);
+        item.collision = item.filename !== clean;
+        item.url = preview;
+        item.bytes = bytes;
+      } catch (error) { item.error = error.message; }
+      return item;
+    });
+    const token = crypto.randomUUID();
+    pendingImages.set(token, { owner, workspaceId, projectId, mediaRoot, items, expires: Date.now() + 15 * 60 * 1000 });
+    return { token, items: items.map(({ bytes, ...item }) => item) };
+  }
+
+  function commitImageImport(owner, token, ids) {
+    const batch = pendingImages.get(token);
+    if (!batch || batch.owner !== owner || batch.expires < Date.now()) throw new Error('Import review expired. Select the images again.');
+    pendingImages.delete(token);
+    if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) throw new Error('Invalid image selection.');
+    const selected = ids.map(id => batch.items.find(item => item.id === id));
+    if (selected.some(item => !item || item.error || !item.bytes)) throw new Error('Invalid image selection.');
+    resolveUserWorkspace(batch.workspaceId);
+    const currentRoot = resolveProjectRoot(batch.workspaceId, batch.projectId, true);
+    if (path.join(currentRoot, 'img') !== batch.mediaRoot || !isFile(path.join(currentRoot, 'flow.json'))) throw new Error('Project changed during review.');
+    fs.mkdirSync(batch.mediaRoot, { recursive: true });
+    const occupied = new Set(fs.readdirSync(batch.mediaRoot).map(imageImport.key));
+    if (selected.some(item => occupied.has(imageImport.key(item.filename)))) throw new Error('A destination name appeared during review. Nothing imported; select the images again.');
+    const staged = [], committed = [];
+    try {
+      for (const item of selected) {
+        const temporary = path.join(batch.mediaRoot, `.image-import-${crypto.randomUUID()}`);
+        const handle = fs.openSync(temporary, 'wx');
+        staged.push({ temporary, item });
+        try { fs.writeFileSync(handle, item.bytes); } finally { fs.closeSync(handle); }
+      }
+      for (const entry of staged) {
+        const target = path.join(batch.mediaRoot, entry.item.filename);
+        // Hard-link a complete staged file: an existing destination can never be overwritten.
+        fs.linkSync(entry.temporary, target); committed.push({ ...entry, target });
+      }
+    } catch (error) {
+      for (const entry of committed) {
+        try {
+          if (fs.statSync(entry.target).ino === fs.statSync(entry.temporary).ino && fs.readFileSync(entry.target).equals(entry.item.bytes)) fs.unlinkSync(entry.target);
+        } catch { /* Do not remove a file another operation changed. */ }
+      }
+      throw new Error(`Image import failed without replacing existing files: ${error.message}`);
+    } finally {
+      for (const { temporary } of staged) { try { fs.unlinkSync(temporary); } catch { /* already removed */ } }
+    }
+    return { status: 'success', files: selected.map(({ id, name, filename }) => ({ id, name, filename })) };
+  }
 
   function internalWorkspaces() {
     if (!isDirectory(storageRoot)) return [];
@@ -1470,6 +1548,9 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     inspectPortableProject,
     importPortableProject,
     importProjectMedia,
+    prepareImageImport,
+    commitImageImport,
+    cancelImageImport,
     getProjectThumbnail
   });
 }

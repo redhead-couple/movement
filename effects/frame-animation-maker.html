@@ -155,7 +155,7 @@
             <div class="img-list" id="framesList">
                 <div style="color:#64748b; font-size:0.8rem; padding:8px 10px;">No frames selected</div>
             </div>
-            <div class="point-hint">The order you select the files becomes the animation order.</div>
+            <div class="point-hint">Review the numbered order before adding frames. A single numbered file can suggest matching images already in this project.</div>
         </div>
 
         <div class="group">
@@ -376,182 +376,86 @@
             });
         }
 
-        async function uploadSingleFile(file) {
-            const formData = new FormData();
-            formData.append('action', 'upload_media');
-            formData.append('file', file);
-            const endpoint = (window.top && window.top.MAKER_ENDPOINT) || '/json-maker.php';
-            const res = await fetch(endpoint, { method: 'POST', body: formData });
-            const data = await res.json();
-            if (data.status !== 'success') {
-                throw new Error(data.message || 'Upload failed');
-            }
-            return data.filename;
-        }
-
         async function listProjectImages() {
-            if (window.top && typeof window.top.getMakerMediaList === 'function') {
-                return window.top.getMakerMediaList('img');
-            }
-            const formData = new FormData();
-            formData.append('action', 'list_media');
-            const endpoint = (window.top && window.top.MAKER_ENDPOINT) || '/json-maker.php';
-            const res = await fetch(endpoint, { method: 'POST', body: formData });
-            const data = await res.json();
-            if (data.status !== 'success' || !data.media || !Array.isArray(data.media.img)) {
-                throw new Error('Failed to list project images');
-            }
-            return data.media.img;
+            if (window.top && typeof window.top.getMakerMediaList === 'function') return window.top.getMakerMediaList('img');
+            const data = new FormData(); data.append('action', 'list_media');
+            data.append('csrf_token', window.top?.PROJECT_CONTEXT?.csrfToken || '');
+            const response = await fetch(window.top?.MAKER_ENDPOINT || '/json-maker.php', { method: 'POST', body: data });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw Error(result.message || 'Could not list project images.');
+            return result.media.img;
         }
 
-        function escapeRegExp(text) {
-            return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        }
-
-        function detectSequencePattern(filename) {
-            const match = String(filename || '').match(/^(.*?)(\d+)(\.[^.]+)$/);
-            if (!match) return null;
-            return {
-                prefix: match[1],
-                digits: match[2],
-                suffix: match[3]
-            };
+        function frameUrl(filename) {
+            return window.top && typeof window.top.resolveMakerMediaUrl === 'function'
+                ? window.top.resolveMakerMediaUrl('img', filename)
+                : ((window.top && window.top.IMG_BASE_URL) || '/img/') + encodeURIComponent(filename);
         }
 
         async function loadFrameFromLibrary(filename) {
-            const fileUrl = window.top && typeof window.top.resolveMakerMediaUrl === 'function'
-                ? window.top.resolveMakerMediaUrl('img', filename)
-                : ((window.top && window.top.IMG_BASE_URL) || '/img/') + filename;
-            const res = await fetch(fileUrl);
-            const blob = await res.blob();
-            const dataUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (ev) => resolve(ev.target.result);
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
+            const response = await fetch(frameUrl(filename));
+            if (!response.ok) throw Error('Could not load frame: ' + filename);
+            const blob = await response.blob();
+            const data = await new Promise((resolve, reject) => {
+                const reader = new FileReader(); reader.onload = e => resolve(e.target.result);
+                reader.onerror = reject; reader.readAsDataURL(blob);
             });
-            return dataUrl;
+            await window.MovementImageImport.decode(data);
+            return data;
         }
 
-        function sortFilesByDetectedSequence(files) {
-            if (!files.length) return null;
-            const seedPattern = detectSequencePattern(files[0].name);
-            if (!seedPattern) return null;
-
-            const regex = new RegExp(`^${escapeRegExp(seedPattern.prefix)}(\\d+)${escapeRegExp(seedPattern.suffix)}$`);
-            const matches = files
-                .map((file) => {
-                    const found = String(file.name).match(regex);
-                    if (!found) return null;
-                    return {
-                        file,
-                        order: parseInt(found[1], 10)
-                    };
-                })
-                .filter(Boolean)
-                .sort((a, b) => a.order - b.order);
-
-            if (matches.length <= 1) return null;
-            return matches.map((item) => item.file);
-        }
-
-        async function expandDetectedSequence(seedFilename) {
-            const pattern = detectSequencePattern(seedFilename);
-            if (!pattern) return false;
-
-            let projectImages = [];
-            try {
-                projectImages = await listProjectImages();
-            } catch (err) {
-                console.error('Could not scan image sequence', err);
-                return false;
-            }
-
-            const regex = new RegExp(`^${escapeRegExp(pattern.prefix)}(\\d+)${escapeRegExp(pattern.suffix)}$`);
-            const matches = projectImages
-                .map((name) => {
-                    const found = String(name).match(regex);
-                    if (!found) return null;
-                    return {
-                        name,
-                        order: parseInt(found[1], 10)
-                    };
-                })
-                .filter(Boolean)
-                .sort((a, b) => a.order - b.order);
-
-            if (matches.length <= 1) return false;
-
-            const shouldUseSequence = window.confirm(`Detected ${matches.length} frames in the sequence. Use the full sequence for the animation?`);
-            if (!shouldUseSequence) return false;
-
-            const existingNames = new Set(window.frameFileNames);
-
-            for (const item of matches) {
-                if (existingNames.has(item.name)) continue;
-                try {
-                    const dataUrl = await loadFrameFromLibrary(item.name);
-                    window.frameFileNames.push(item.name);
-                    window.frameDataUrls.push(dataUrl);
-                } catch (err) {
-                    console.error('Failed loading sequence frame', item.name, err);
+        async function reviewFrames(items, prepared = null) {
+            const helper = window.MovementImageImport;
+            if (items.length === 1 && !items[0].error) {
+                const names = await listProjectImages();
+                for (const name of names) {
+                    if (name !== items[0].name && helper.sameSequence(items[0].name, name)) {
+                        items.push({ id: 'library:' + name, name, filename: name, url: frameUrl(name), suggested: true, library: true });
+                    }
                 }
             }
-
-            renderFramesList();
-            run();
-            return window.frameFileNames.length > 0;
-        }
-
-        async function addLibraryFrames(filenames) {
-            const existingNames = new Set(window.frameFileNames);
-            for (const filename of filenames) {
-                if (existingNames.has(filename)) continue;
-                try {
-                    const dataUrl = await loadFrameFromLibrary(filename);
-                    window.frameFileNames.push(filename);
-                    window.frameDataUrls.push(dataUrl);
-                    existingNames.add(filename);
-                } catch (err) {
-                    console.error('Failed loading library frame', filename, err);
-                }
+            const chosen = await helper.review(items, { frames: true, existing: window.frameFileNames.slice() });
+            if (!chosen) return;
+            const imports = chosen.items.filter(item => !item.library);
+            if (imports.length && prepared) {
+                const result = await prepared.commit(imports);
+                imports.forEach((item, index) => { item.filename = result.files[index].filename; });
             }
-            renderFramesList();
-            run();
+            // Decode the entire accepted list before changing the effect. No partial sequence.
+            const data = [];
+            for (const item of chosen.items) data.push(await loadFrameFromLibrary(item.filename));
+            const names = chosen.items.map(item => item.filename);
+            const append = chosen.mode === 'append';
+            window.frameFileNames = (append ? window.frameFileNames : []).concat(names);
+            window.frameDataUrls = (append ? window.frameDataUrls : []).concat(data);
+            renderFramesList(); run();
         }
 
         window.handleFrameLibrarySelection = async function (filename) {
-            try {
-                const expanded = await expandDetectedSequence(filename);
-                if (!expanded) {
-                    await addLibraryFrames([filename]);
-                }
-            } catch (err) {
-                console.error('Failed handling library frame selection', err);
-                alert(`Failed to add frame: ${filename}`);
-            }
+            try { await reviewFrames([{ id: 'library:' + filename, name: filename, filename, url: frameUrl(filename), library: true }]); }
+            catch (error) { alert(error.message + ' The frame list was not changed.'); }
         };
 
-        async function addFrameFiles(files) {
-            for (const file of files) {
-                try {
-                    const uploadedName = await uploadSingleFile(file);
-                    const dataUrl = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => resolve(ev.target.result);
-                        reader.onerror = reject;
-                        reader.readAsDataURL(file);
-                    });
-                    window.frameFileNames.push(uploadedName);
-                    window.frameDataUrls.push(dataUrl);
-                } catch (err) {
-                    console.error('Failed to add frame', err);
-                    alert(`Failed to add frame: ${file.name}`);
+        window.chooseFrameImages = async function (files) {
+            let prepared;
+            const input = document.getElementById('framesInput'); input.disabled = true;
+            try {
+                if (window.top?.PROJECT_CONTEXT?.desktopMode) {
+                    prepared = await window.top.prepareDesktopImagesForMaker();
+                } else {
+                    if (!files?.length) return;
+                    prepared = await window.MovementImageImport.prepareWeb(files, await listProjectImages());
+                    prepared.commit = items => window.MovementImageImport.commitWeb(items,
+                        window.top?.MAKER_ENDPOINT || '/json-maker.php', window.top?.PROJECT_CONTEXT?.csrfToken || '');
                 }
+                if (prepared) await reviewFrames(prepared.items, prepared);
+            } catch (error) {
+                alert(error.message + ' The frame list was not changed. Any completed imports remain in the project library.');
+            } finally {
+                if (prepared) await prepared.cancel();
+                input.disabled = false; input.value = '';
             }
-            renderFramesList();
-            run();
-        }
+        };
 
         function applyPointFromCanvas(clientX, clientY, targetKey) {
             const rect = canvas.getBoundingClientRect();
@@ -620,43 +524,8 @@
             });
         });
 
-        document.getElementById('framesInput').addEventListener('change', async (e) => {
-            const files = Array.from(e.target.files || []);
-            if (!files.length) return;
-            const sortedSequenceFiles = sortFilesByDetectedSequence(files);
-            if (sortedSequenceFiles) {
-                const shouldUseLocalSequence = window.confirm(`Detected ${sortedSequenceFiles.length} local sequence frames. Use them in sequence order?`);
-                if (shouldUseLocalSequence) {
-                    await addFrameFiles(sortedSequenceFiles);
-                    e.target.value = '';
-                    return;
-                }
-            }
-            if (files.length === 1) {
-                try {
-                    const uploadedName = await uploadSingleFile(files[0]);
-                    const expanded = await expandDetectedSequence(uploadedName);
-                    if (!expanded) {
-                        const dataUrl = await new Promise((resolve, reject) => {
-                            const reader = new FileReader();
-                            reader.onload = (ev) => resolve(ev.target.result);
-                            reader.onerror = reject;
-                            reader.readAsDataURL(files[0]);
-                        });
-                        window.frameFileNames.push(uploadedName);
-                        window.frameDataUrls.push(dataUrl);
-                        renderFramesList();
-                        run();
-                    }
-                } catch (err) {
-                    console.error('Failed to add frame', err);
-                    alert(`Failed to add frame: ${files[0].name}`);
-                }
-                e.target.value = '';
-                return;
-            }
-            await addFrameFiles(files);
-            e.target.value = '';
+        document.getElementById('framesInput').addEventListener('change', e => {
+            window.chooseFrameImages(Array.from(e.target.files || []));
         });
 
         document.getElementById('clearFramesBtn').addEventListener('click', () => {
@@ -782,6 +651,7 @@
         };
     </script>
 
+    <script src="studio/maker/image-import.js"></script>
     <script src="studio/maker/maker-engine.js"></script>
 
 </body>

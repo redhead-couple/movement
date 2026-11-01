@@ -79,6 +79,9 @@ const desktopApi = Object.freeze({
   chooseProjectMedia: (workspaceId, projectId, type) => (
     ipcRenderer.invoke('project:choose-media', workspaceId, projectId, type)
   ),
+  prepareProjectImages: (workspaceId, projectId) => ipcRenderer.invoke('project:prepare-images', workspaceId, projectId),
+  commitProjectImages: (token, ids) => ipcRenderer.invoke('project:commit-images', token, ids),
+  cancelProjectImages: token => ipcRenderer.invoke('project:cancel-images', token),
   trashUnusedMedia: (workspaceId, projectId, type, token) => (
     ipcRenderer.invoke('project:trash-unused-media', workspaceId, projectId, type, token)
   ),

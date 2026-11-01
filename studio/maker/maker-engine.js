@@ -247,6 +247,10 @@ document.addEventListener('DOMContentLoaded', () => {
         inputEl.addEventListener('click', async event => {
             event.preventDefault();
             try {
+                if (inputId === 'frames' && typeof window.chooseFrameImages === 'function') {
+                    await window.chooseFrameImages();
+                    return;
+                }
                 const result = await parentMediaImporter('img');
                 if (!result || result.cancelled) return;
                 window.selectMediaFromLib(result.filename, inputId);
@@ -449,7 +453,9 @@ document.addEventListener('DOMContentLoaded', () => {
         makerImportButton.addEventListener('click', async () => {
             makerImportButton.disabled = true;
             try {
-                const result = await parentMediaImporter(activeMakerMediaType);
+                const result = activeMakerMediaType === 'img' && typeof topWindow.importDesktopImageBatch === 'function'
+                    ? await topWindow.importDesktopImageBatch()
+                    : await parentMediaImporter(activeMakerMediaType);
                 if (!result || result.cancelled) return;
                 await window.openMediaLibrary(activeMakerMediaType, activeMakerMediaInput);
             } catch (error) {

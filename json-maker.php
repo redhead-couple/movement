@@ -218,6 +218,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
+        // Image-only batch import. Does not assign media or replace any existing path.
+        if (($_POST['action'] ?? '') === 'import_images') {
+            $files = $_FILES['images'] ?? [];
+            $names = $_POST['names'] ?? [];
+            $count = is_array($files['name'] ?? null) ? count($files['name']) : 0;
+            if ($count < 1 || $count > 100 || !is_array($names) || count($names) !== $count) {
+                respondErrorJson('Choose between 1 and 100 images.', 400);
+            }
+            if (array_sum($files['size']) > 256 * 1024 * 1024) respondErrorJson('The batch exceeds 256 MB.', 400);
+            $uploads = [];
+            foreach ($names as $i => $name) {
+                if (!is_string($name) || !preg_match('/^[A-Za-z0-9_-]+\.(png|jpg|gif|webp)$/D', $name)
+                    || strlen($name) > 180 || preg_match('/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i', $name)) {
+                    respondErrorJson('Invalid project image filename. Select the images again.', 400);
+                }
+                if (($files['error'][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $files['size'][$i] > MAX_UPLOAD_BYTES) {
+                    respondErrorJson('An image upload failed or exceeds 50 MB. Nothing imported.', 400);
+                }
+                $validated = validateAndSanitizeUpload($files['tmp_name'][$i], $name, '', $projectFsDir);
+                if (!str_starts_with($validated['realMime'], 'image/') || $validated['safeName'] !== $name) {
+                    respondErrorJson('Image contents do not match the reviewed filename. Nothing imported.', 400);
+                }
+                if (!function_exists('imagecreatefromstring')) respondErrorJson('Server image decoding is unavailable.', 503);
+                $decoded = @imagecreatefromstring((string) file_get_contents($files['tmp_name'][$i]));
+                if ($decoded === false) respondErrorJson('An image cannot be decoded. Nothing imported.', 400);
+                imagedestroy($decoded);
+                $uploads[] = ['tmpName' => $files['tmp_name'][$i], 'destination' => $projectFsDir . '/img/' . $name];
+            }
+            $projectLock = acquireProjectLock($projectFsDir);
+            if ($projectLock === false) respondErrorJson('Project is busy. Try importing again.', 409);
+            $staged = []; $committed = []; $failure = null;
+            try {
+                assertUserStorageCapacity($paths['userFsDir'], uploadStoragePeakBytes($uploads));
+                $directory = $projectFsDir . '/img/';
+                if (!is_dir($directory) && !@mkdir($directory, 0755, true)) throw new Exception('Cannot create the image directory.');
+                $occupied = array_fill_keys(array_map('strtolower', scandir($directory)), true);
+                foreach ($names as $name) {
+                    if (isset($occupied[strtolower($name)])) throw new Exception('A destination name already exists. Nothing imported; select the images again.');
+                    $occupied[strtolower($name)] = true;
+                }
+                foreach ($uploads as $upload) {
+                    $stage = $directory . '.image-import-' . bin2hex(random_bytes(16));
+                    if (file_exists($stage) || !@move_uploaded_file($upload['tmpName'], $stage)) throw new Exception('Could not stage images.');
+                    $staged[] = ['stage' => $stage, 'destination' => $upload['destination'], 'hash' => hash_file('sha256', $stage)];
+                    chmod($stage, 0644);
+                }
+                foreach ($staged as $entry) {
+                    // Linking a complete file fails if the destination appeared after review.
+                    if (!@link($entry['stage'], $entry['destination'])) throw new Exception('Could not create a new image safely. Nothing replaced; try again.');
+                    $committed[] = $entry;
+                }
+            } catch (Throwable $error) {
+                $failure = $error->getMessage();
+                foreach ($committed as $entry) {
+                    clearstatcache(true, $entry['destination']);
+                    if (is_file($entry['destination']) && fileinode($entry['destination']) === fileinode($entry['stage'])
+                        && hash_file('sha256', $entry['destination']) === $entry['hash']) @unlink($entry['destination']);
+                }
+            } finally {
+                foreach ($staged as $entry) @unlink($entry['stage']);
+                releaseProjectLock($projectLock);
+            }
+            if ($failure !== null) respondErrorJson($failure, 409);
+            respondJson(['status' => 'success', 'files' => array_map(fn($name) => ['filename' => $name], $names)]);
+        }
+
         // Add handler for immediate standalone media uploads
         if (isset($_POST['action']) && $_POST['action'] === 'upload_media') {
             if (!empty($_FILES['file']['name']) && $_FILES['file']['error'] === UPLOAD_ERR_OK) {

@@ -396,6 +396,32 @@ window.importDesktopMediaForMaker = async function (type = 'img') {
     };
 };
 
+// Batch imports never assign to a layer and never use the replacement API.
+window.prepareDesktopImagesForMaker = async function () {
+    if (!DESKTOP_MODE || !DESKTOP_BRIDGE?.prepareProjectImages) throw new Error('Batch image import is unavailable.');
+    const prepared = await DESKTOP_BRIDGE.prepareProjectImages(PROJECT_CONTEXT.workspaceId, PROJECT_CONTEXT.project);
+    if (prepared.cancelled) return null;
+    return {
+        items: prepared.items,
+        commit: async items => {
+            const result = await DESKTOP_BRIDGE.commitProjectImages(prepared.token, items.map(i => i.id));
+            desktopMediaVersion = Date.now();
+            return result;
+        },
+        cancel: () => DESKTOP_BRIDGE.cancelProjectImages(prepared.token)
+    };
+};
+
+window.importDesktopImageBatch = async function () {
+    const prepared = await window.prepareDesktopImagesForMaker();
+    if (!prepared) return { cancelled: true };
+    try {
+        const chosen = await window.MovementImageImport.review(prepared.items);
+        if (!chosen) return { cancelled: true };
+        return await prepared.commit(chosen.items);
+    } finally { await prepared.cancel(); }
+};
+
 function openPlaybackModal(params = {}) {
     const pbModal = document.getElementById('playback-modal');
     const pbIframe = document.getElementById('playback-iframe');
@@ -3264,9 +3290,9 @@ function bindProjectMediaManagerEvents() {
             const type = button.dataset.mediaManagerImport;
             button.disabled = true;
             try {
-                const result = await chooseDesktopProjectMedia(type, '', false);
+                const result = type === 'img' ? await window.importDesktopImageBatch() : await chooseDesktopProjectMedia(type, '', false);
                 if (!result || result.cancelled) return;
-                await refreshProjectMediaManager(`Imported ${result.filename}.`);
+                await refreshProjectMediaManager(result.files ? `Imported ${result.files.length} images.` : `Imported ${result.filename}.`);
             } catch (error) {
                 console.error('Project media import failed:', error);
                 alert(error && error.message ? error.message : 'Could not import the selected media file.');
@@ -3830,7 +3856,7 @@ window.importMediaIntoActiveLibrary = async function () {
         grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">Importing media...</div>';
     }
     try {
-        const result = await chooseDesktopProjectMedia(activeMediaLibFolder, '', false);
+        const result = activeMediaLibFolder === 'img' ? await window.importDesktopImageBatch() : await chooseDesktopProjectMedia(activeMediaLibFolder, '', false);
         await refreshDesktopMediaLibrary();
         if (result && !result.cancelled && grid) {
             const importedItem = [...grid.querySelectorAll('[data-media-filename]')]

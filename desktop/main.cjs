@@ -5,6 +5,7 @@ const {
   dialog,
   ipcMain,
   net,
+  nativeImage,
   protocol,
   screen,
   session,
@@ -144,6 +145,7 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/editor/media-trash-preview.js',
   'studio/player/local-player.html',
   'studio/maker/maker-engine.js',
+  'studio/maker/image-import.js',
   'studio/maker/maker-scroll-guard.css',
   'studio/maker/maker-scroll-guard.js',
   'studio/maker/maker-theme.css',
@@ -776,6 +778,28 @@ function registerIpcHandlers() {
     const choice = owner ? await dialog.showMessageBox(owner, options) : await dialog.showMessageBox(options);
     if (choice.response !== 1) return { cancelled: true };
     return workspaceService.emptyProjectMediaTrash(workspaceId, projectId, token);
+  });
+
+  ipcMain.handle('project:prepare-images', async (event, workspaceId, projectId) => {
+    assertTrustedIpcSender(event);
+    const loaded = workspaceService.loadProjectFlow(workspaceId, projectId);
+    if (loaded.readOnly) throw new Error('Copy this example before importing images.');
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const options = { title: 'Import images', buttonLabel: 'Review images', properties: ['openFile', 'multiSelections'], filters: MEDIA_DIALOG_FILTERS.img };
+    const selection = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+    if (selection.canceled || !selection.filePaths.length) return { cancelled: true };
+    return workspaceService.prepareImageImport(event.sender.id, workspaceId, projectId, selection.filePaths, bytes => {
+      const image = nativeImage.createFromBuffer(bytes);
+      return image.isEmpty() ? '' : image.resize({ width: 160 }).toDataURL();
+    });
+  });
+  ipcMain.handle('project:commit-images', (event, token, ids) => {
+    assertTrustedIpcSender(event);
+    return workspaceService.commitImageImport(event.sender.id, token, ids);
+  });
+  ipcMain.handle('project:cancel-images', (event, token) => {
+    assertTrustedIpcSender(event);
+    workspaceService.cancelImageImport(event.sender.id, token);
   });
 
   ipcMain.handle('project:choose-media', async (event, workspaceId, projectId, requestedType) => {
