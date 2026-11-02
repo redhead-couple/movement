@@ -114,15 +114,15 @@ test('the offline library prioritizes creation and groups advanced creator tools
   assert.match(offlineScript, /addEventListener\('pointerup', \(\) => button\.blur\(\)\)/);
 });
 
-test('the first-run library presents examples and continues creation after workspace setup', () => {
+test('the first-run library omits the welcome panel and continues creation after workspace setup', () => {
   const offlinePage = read('shared/frontend/index.html');
   const offlineCss = read('shared/frontend/app.css');
   const offlineScript = read('shared/frontend/app.js');
 
-  assert.match(offlinePage, /id="first-run-welcome"[\s\S]*Create your workspace/);
-  assert.match(offlinePage, /id="play-welcome-example-button"[\s\S]*Play an example/);
+  assert.doesNotMatch(offlinePage, /first-run-welcome|create-first-workspace-button|play-welcome-example-button/);
+  assert.match(offlinePage, /<\/div>\s*<div class="library-toolbar"/);
   assert.match(offlinePage, /name="name"[^>]*value="My Workspace"/);
-  assert.match(offlineCss, /\.first-run-welcome \{/);
+  assert.doesNotMatch(offlineCss, /first-run-welcome/);
   assert.match(offlineScript, /const firstRun = userWorkspaces\(\)\.length === 0/);
   assert.match(offlineScript, /openWorkspaceDialog\('new-project'\)/);
   assert.match(offlineScript, /continuation === 'new-project'[\s\S]*openDialog\(elements\.projectDialog\)/);

@@ -70,7 +70,7 @@ test('website export produces a complete playable ZIP with safely embedded proje
     'server/core/current-user.php', 'server/core/web-session.php',
     'server/core/config-loader.php', 'server/core/player-module-policy.php',
     'templates/player/offline-player-template.php', 'templates/player/player-page-template.php',
-    'studio/player/player-runtime.js', 'assets/app.css', 'effects/registry.json',
+    'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css', 'effects/registry.json',
     'effects/effect-media.js', 'effects/ripple-engine.js',
     'transitions/registry.json', 'transitions/soft-wipe-engine.js']) {
     write(file, fs.readFileSync(path.join(root, file)));

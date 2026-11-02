@@ -153,6 +153,22 @@
     let linkActivationPending = false;
     let lastLinkActivation = -Infinity;
     let textLinkBar = null;
+    let textPlaybackLayer = null, textFrame = null;
+    function stopTextPlayback() { if (textFrame !== null) cancelAnimationFrame(textFrame); textFrame = null; }
+    function startTextPlayback() {
+        stopTextPlayback();
+        const layer = textPlaybackLayer, slide = state.slides[state.i];
+        if (!layer || !layer._textViews?.length) return;
+        const start = performance.now(), hasSpeech = !!slide.audioLayers?.length;
+        function tick() {
+            if (!state.playing || layer !== textPlaybackLayer) return;
+            const time = hasSpeech ? el.speech.currentTime : (performance.now() - start) / 1000;
+            const duration = hasSpeech ? (Number.isFinite(el.speech.duration) ? el.speech.duration : null) : (slide.seconds ?? 5);
+            layer._textViews.forEach(view => view.paint(time, duration));
+            textFrame = requestAnimationFrame(tick);
+        }
+        textFrame = requestAnimationFrame(tick);
+    }
 
     function installLinkStyles() {
         if (document.getElementById('movement-link-styles')) return;
@@ -160,7 +176,7 @@
         style.textContent = `.movement-text-links{display:flex;flex-wrap:wrap;gap:8px;padding:10px;position:relative;z-index:3}
           .movement-text-links[hidden]{display:none}.movement-text-links button{cursor:pointer;padding:8px 12px;border:1px solid #94a3b8;border-radius:6px;background:#0f172a;color:white;font:inherit;text-decoration:underline}
           .movement-image-link{position:absolute;pointer-events:none;background:transparent;border:0;padding:0;z-index:10}
-          .movement-image-link:focus-visible,.movement-text-links button:focus-visible{outline:3px solid #38bdf8;outline-offset:-3px}
+          .movement-foreground-text button:focus-visible,.movement-image-link:focus-visible,.movement-text-links button:focus-visible{outline:3px solid #38bdf8;outline-offset:-3px}
           .movement-text-links button:disabled{opacity:.5;cursor:default}`;
         document.head.append(style);
     }
@@ -231,6 +247,7 @@
 
     async function readImageLinkMask(prepared, budget) {
         const element = prepared.element;
+        if (prepared.layer.kind === 'text') return { width: 16, height: 16, alpha: new Uint8Array(256).fill(255), bounds: [0, 0, 16, 16] };
         if (!element || !imageLinkSupported(prepared.layer.effect)) return null;
         const size = linkMaskSize(element.naturalWidth || element.width, element.naturalHeight || element.height, budget);
         const surface = document.createElement('canvas'); surface.width = size.width; surface.height = size.height;
@@ -288,6 +305,7 @@
         }
         const bounds = () => layerEl.getBoundingClientRect();
         function hit(d, x, y) {
+            if (d.prepared.layer.kind === 'text' && d.prepared.element?.style.visibility === 'hidden') return false;
             if (!d.mask || !d.rect) return true; // Unknown effect or unreadable foreground blocks lower links.
             const r = d.rect, m = d.mask;
             if (x < r.left || x >= r.left + r.width || y < r.top || y >= r.top + r.height) return false;
@@ -308,6 +326,7 @@
             descriptors.forEach(d => {
                 const e = d.prepared.element;
                 if (!e || !d.mask) return;
+                if (d.prepared.layer.kind === 'text') { d.rect = e.getBoundingClientRect(); return; }
                 const box = e.getBoundingClientRect(), aspect = (e.naturalWidth || e.width) / (e.naturalHeight || e.height);
                 const width = Math.min(box.width, box.height * aspect), height = width / aspect;
                 d.rect = { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
@@ -321,7 +340,7 @@
                 const r = d.rect, m = d.mask;
                 const aboveLayers = descriptors.slice(index + 1);
                 let visible = false;
-                if (r && r.width && r.height && canActivateLinks() && !aboveLayers.some(above => !above.mask)) {
+                if (d.prepared.element?.style.visibility !== 'hidden' && r && r.width && r.height && canActivateLinks() && !aboveLayers.some(above => !above.mask)) {
                     for (let i = 0; i < m.alpha.length && !visible; i++) {
                         if (m.alpha[i] < 8) continue;
                         const x = r.left + ((i % m.width) + .5) / m.width * r.width;
@@ -330,9 +349,11 @@
                             && !aboveLayers.some(above => hit(above, x, y));
                     }
                 }
-                d.button.hidden = !visible;
+                if (d.prepared.layer.kind !== 'text') d.button.hidden = !visible;
+                else d.button.tabIndex = visible ? 0 : -1;
                 d.button.disabled = !visible || (d.link.type === 'slide' && linkTargetIndex(state.slides, d.link.slideId) < 0);
-                if (r) Object.assign(d.button.style, {
+                if (d.prepared.layer.kind === 'text') d.button.style.pointerEvents = d.button.disabled ? 'none' : 'auto';
+                if (r && d.prepared.layer.kind !== 'text') Object.assign(d.button.style, {
                     left: (r.left - b.left + m.bounds[0] / m.width * r.width) + 'px',
                     top: (r.top - b.top + m.bounds[1] / m.height * r.height) + 'px',
                     width: ((m.bounds[2] - m.bounds[0]) / m.width * r.width) + 'px',
@@ -342,10 +363,18 @@
         }
         descriptors.forEach(d => {
             if (!d.mask || !d.link) return;
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'movement-image-link';
-            button.setAttribute('aria-label', d.prepared.layer.name || 'Open image link');
-            button.addEventListener('click', event => { event.stopPropagation(); if (!button.disabled) activateLink(d.link); });
-            layerEl.append(button); d.button = button;
+            const isText = d.prepared.layer.kind === 'text';
+            const button = isText ? d.prepared.textView.button : document.createElement('button');
+            if (!button) return;
+            button.type = 'button'; if (!isText) button.className = 'movement-image-link';
+            if (!isText) button.setAttribute('aria-label', d.prepared.layer.name || 'Open image link');
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                if (button.disabled) return;
+                const target = isText && event.detail !== 0 ? targetAt(event.clientX, event.clientY) : d;
+                if (target) activateLink(target.link);
+            });
+            if (!isText) layerEl.append(button); d.button = button;
         });
         function click(event) {
             if (event.target.closest('button,a,input,select,textarea')) return;
@@ -361,12 +390,22 @@
         layerEl._refreshLinks = refresh;
         layerEl._cleanupLinks = () => {
             observer.disconnect(); layerEl.removeEventListener('click', click); layerEl.removeEventListener('mousemove', move);
-            descriptors.forEach(d => d.button?.remove()); descriptors.length = 0;
+            descriptors.forEach(d => { if (d.prepared.layer.kind === 'text') { if (d.button) d.button.disabled = true; } else d.button?.remove(); }); descriptors.length = 0;
             layerEl.style.cursor = ''; layerEl._refreshLinks = null; layerEl._cleanupLinks = null;
         };
         refresh();
     }
 
+    function hasCompositionText() {
+        return state.slides[state.i]?.foregroundLayers?.some(layer => layer.kind === 'text');
+    }
+    function fitCompositionPane(ratio = 16 / 9) {
+        const pane = $('visual'); if (!pane) return;
+        const parent = pane.parentElement, computed = getComputedStyle(parent);
+        const width = parent.clientWidth - parseFloat(computed.paddingLeft || 0) - parseFloat(computed.paddingRight || 0);
+        const size = MovementText.fitStageSize(width, maxPaneHeightPx(), ratio);
+        Object.assign(pane.style, { width: size.width + 'px', height: size.height + 'px', minHeight: '0', maxHeight: 'none', alignSelf: 'center' });
+    }
     function maxPaneHeightPx() {
         return Math.floor(window.innerHeight * 0.85);
     }
@@ -375,6 +414,7 @@
         if (!imgEl || imgEl.classList.contains('layer-fg')) return;
         const pane = $('visual');
         if (!imgEl.naturalWidth || !imgEl.naturalHeight || !pane) return;
+        if (hasCompositionText()) { fitCompositionPane(imgEl.naturalWidth / imgEl.naturalHeight); return; }
         const paneWidth = pane.clientWidth || pane.offsetWidth || 0;
         if (!paneWidth) return;
         const target = Math.min(Math.round(paneWidth * (imgEl.naturalHeight / imgEl.naturalWidth)), maxPaneHeightPx());
@@ -387,6 +427,7 @@
         if (!canvasEl.width || !canvasEl.height || !pane) return;
         const paneWidth = pane.clientWidth || pane.offsetWidth || 0;
         if (!paneWidth) return;
+        if (hasCompositionText()) { fitCompositionPane(canvasEl.width / canvasEl.height); return; }
         pane.style.height = Math.round(paneWidth * (canvasEl.height / canvasEl.width)) + 'px';
     }
 
@@ -895,11 +936,14 @@
     }
 
     async function setVisual(slide, layerEl, effectRuntimeConfig = {}) {
+        if (hasCompositionText()) fitCompositionPane();
+        else { const pane = $('visual'); if (pane) for (const key of ['width', 'minHeight', 'maxHeight', 'alignSelf']) pane.style[key] = ''; }
         const linkGeneration = (layerEl._linkGeneration || 0) + 1;
         layerEl._linkGeneration = linkGeneration;
         layerEl._cleanupLinks?.();
         const bg = slide.background || {};
         const foregroundLayers = (slide.foregroundLayers || []).filter(Boolean);
+        (layerEl._textViews || []).forEach(view => view.cleanup()); layerEl._textViews = [];
         let preparedBackgroundImage = null;
         let preparedBackgroundEffectImages = new Map();
         let loadedBackgroundEffect = null;
@@ -920,6 +964,7 @@
         }
 
         const preparedForegroundLayers = await Promise.all(foregroundLayers.map(async layer => {
+            if (layer.kind === 'text') return { layer, image: null, loadedEffect: null };
             if (!layer.effect) {
                 return { layer, image: await getImage(layer.src), loadedEffect: null };
             }
@@ -991,6 +1036,12 @@
 
         for (const prepared of preparedForegroundLayers) {
             const { layer } = prepared;
+            if (layer.kind === 'text') {
+                installLinkStyles();
+                const view = MovementText.mount(layerEl, layer, { link: !!layer.link, onVisibility: () => layerEl._refreshLinks?.() });
+                prepared.element = view.element; prepared.textView = view; layerEl._textViews.push(view);
+                continue;
+            }
             if (!layer.effect) {
                 const imgFg = prepared.image;
                 if (!imgFg) continue;
@@ -1068,6 +1119,7 @@
         incoming.style.display = 'none';
         await setVisual(s, incoming);
         if (requestId !== advancedTransitionRequestId) return false;
+        textPlaybackLayer = incoming;
         outgoing.removeAttribute('style');
         incoming.removeAttribute('style');
         outgoing.className = 'slideLayer';
@@ -1154,6 +1206,7 @@
         try {
             await visualReady;
             if (requestId !== advancedTransitionRequestId) return false;
+            textPlaybackLayer = incoming;
             outgoing.style.display = 'block';
             incoming.style.display = 'block';
             if (!advancedTransition) {
@@ -1299,6 +1352,7 @@
         const s = state.slides[state.i];
         stopActiveAudio(true);
         syncGlobalAudioForCurrentSlide();
+        startTextPlayback();
 
         const audioLayers = s.audioLayers || [];
         if (audioLayers.length) {
@@ -1325,6 +1379,7 @@
     }
 
     async function playFrom(i, first = false) {
+        stopTextPlayback();
         const requestId = ++audioPlaybackRequestId;
         clearTimer();
         stopActiveAudio(true);
@@ -1351,6 +1406,7 @@
     }
 
     function pause() {
+        stopTextPlayback();
         ++audioPlaybackRequestId;
         el.status.textContent = '';
         state.playing = false;
@@ -1372,6 +1428,8 @@
         if (state.i >= state.slides.length - 1) {
             state.playing = false;
             el.playPause.textContent = 'Replay';
+            stopTextPlayback();
+            textPlaybackLayer?._textViews?.forEach(view => view.paint(Infinity, 0));
             stopActiveAudio(false);
             stopGlobalAudio(true);
             return;
@@ -1380,6 +1438,7 @@
     }
 
     function jumpTo(i, auto = true) {
+        stopTextPlayback();
         ++audioPlaybackRequestId;
         el.status.textContent = '';
         i = Math.max(0, Math.min(state.slides.length - 1, i));
@@ -1473,6 +1532,11 @@
 
     function refitCurrentPane() {
         const curLayer = state.usingA ? el.layerA : el.layerB;
+        if (hasCompositionText()) {
+            const background = curLayer?.querySelector('.layer-bg');
+            const ratio = background ? (background.naturalWidth || background.width) / (background.naturalHeight || background.height) : 16 / 9;
+            fitCompositionPane(Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9); return;
+        }
         const img = curLayer ? curLayer.querySelector('img') : null;
         if (img && img.complete && img.naturalWidth) fitPaneToImage(img);
         if (el.introScreen.style.display !== 'none' && el.opener.complete) fitPaneToImage(el.opener);
@@ -1549,10 +1613,11 @@
                 effect: normalizeV2Effect(background.effect)
             },
             foregroundLayers: foregroundLayers.map(layer => ({
+                ...(layer?.kind === 'text' ? MovementText.normalize(layer) : {}),
                 link: normalizedLink(layer?.link),
                 name: layer?.name || '',
-                src: layer?.src ? resolveAssetPath(layer.src) : null,
-                effect: normalizeV2Effect(layer?.effect)
+                src: layer?.kind === 'text' ? null : layer?.src ? resolveAssetPath(layer.src) : null,
+                effect: layer?.kind === 'text' ? null : normalizeV2Effect(layer?.effect)
             })),
             audioLayers: audioLayers.map(layer => ({
                 name: layer?.name || '',
@@ -1692,5 +1757,5 @@
         if (window.timelinePlayer) window.timelinePlayer.refit();
     });
     window.timelinePlayer = { refit: () => refitCurrentPane() };
-    init();
+    window.timelinePlayer.ready = init();
 })();

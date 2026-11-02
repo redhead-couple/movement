@@ -30,7 +30,7 @@ test('website ZIP export is a locked snapshot and fails before sending download 
     'server/core/current-user-record.php', 'server/core/config-loader.php', 'server/core/web-session.php',
     'server/core/security-helpers.php', 'server/core/response.php', 'server/core/project-paths.php',
     'server/core/project-storage.php', 'server/core/media-trash.php', 'templates/media-trash-view.php', 'studio/editor/media-trash-preview.js', 'server/core/storage-quota.php', 'templates/player/player-page-template.php',
-    'studio/player/player-runtime.js', 'effects/effect-media.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
+    'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'effects/effect-media.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other' }));
   write('quota.txt', '1073741824');
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development'; $USER_STORAGE_QUOTA_BYTES = (int) file_get_contents(__DIR__ . '/../../quota.txt');");

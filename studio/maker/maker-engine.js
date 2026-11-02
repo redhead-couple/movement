@@ -458,6 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : await parentMediaImporter(activeMakerMediaType);
                 if (!result || result.cancelled) return;
                 await window.openMediaLibrary(activeMakerMediaType, activeMakerMediaInput);
+                if (result.message) topWindow.MovementImageImport.showStatus(document.getElementById('mediaLibGrid'), result.message);
             } catch (error) {
                 console.error('Desktop maker media import failed:', error);
                 alert(error && error.message ? error.message : 'Could not import the selected media file.');

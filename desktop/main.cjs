@@ -23,6 +23,7 @@ const {
 } = require('./services/storage-location-service.cjs');
 const { createRegistryService } = require('./services/registry-service.cjs');
 const { normalizeExternalLink } = require('./services/external-link-service.cjs');
+const { createImageImportPreview } = require('./services/image-import-preview.cjs');
 const { createComponentExportService } = require('./services/component-export-service.cjs');
 const { createComponentInstallService } = require('./services/component-install-service.cjs');
 const { createWorkspaceService } = require('./services/workspace-service.cjs');
@@ -142,6 +143,8 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/editor/editor-layout.js',
   'studio/editor/json-maker-logic.js',
   'studio/editor/interactive-links-editor.js',
+  'studio/editor/foreground-text-editor.js',
+  'studio/editor/foreground-text-editor.css',
   'studio/editor/media-trash-preview.js',
   'studio/player/local-player.html',
   'studio/maker/maker-engine.js',
@@ -150,6 +153,7 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/maker/maker-scroll-guard.js',
   'studio/maker/maker-theme.css',
   'studio/player/player-runtime.js',
+  'studio/player/foreground-text.js',
   'studio/authoring/registry-editor.html',
   'studio/hubs/transitions-hub.html',
   'studio/authoring/transition-prompt-template.js',
@@ -785,13 +789,11 @@ function registerIpcHandlers() {
     const loaded = workspaceService.loadProjectFlow(workspaceId, projectId);
     if (loaded.readOnly) throw new Error('Copy this example before importing images.');
     const owner = BrowserWindow.fromWebContents(event.sender);
-    const options = { title: 'Import images', buttonLabel: 'Review images', properties: ['openFile', 'multiSelections'], filters: MEDIA_DIALOG_FILTERS.img };
+    const options = { title: 'Import images', buttonLabel: 'Import', properties: ['openFile', 'multiSelections'], filters: MEDIA_DIALOG_FILTERS.img };
     const selection = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
     if (selection.canceled || !selection.filePaths.length) return { cancelled: true };
-    return workspaceService.prepareImageImport(event.sender.id, workspaceId, projectId, selection.filePaths, bytes => {
-      const image = nativeImage.createFromBuffer(bytes);
-      return image.isEmpty() ? '' : image.resize({ width: 160 }).toDataURL();
-    });
+    return workspaceService.prepareImageImport(event.sender.id, workspaceId, projectId, selection.filePaths,
+      (bytes, filename) => createImageImportPreview(nativeImage, bytes, filename));
   });
   ipcMain.handle('project:commit-images', (event, token, ids) => {
     assertTrustedIpcSender(event);

@@ -24,15 +24,20 @@ const effect = (engine = 'zoom', config = {}) => ({ name: 'Keep this name', json
   name: 'Original title', enabled: true, engine,
   config: { imgSrc: 'img/A.png', zoomEnd: 2.3, duration: 7, startDelay: 0.4, ...config }
 } });
-function harness() {
+function harness(engine = 'zoom') {
   const elements = new Map();
   const el = id => {
     if (!elements.has(id)) elements.set(id, { value: '', style: {}, listeners: {},
       addEventListener(type, fn) { this.listeners[type] = fn; } });
     return elements.get(id);
   };
-  const slide = { bgImage: 'A.png', bgEffect: effect(),
-    foregroundLayers: [0, 1].map(i => ({ name: `Layer ${i}`, src: 'A.png', effect: effect() })) };
+  const config = engine === 'appear' ? {
+    x: 38, y: 62, size: 74, opacity: 85, delay: 1.2, until: 5.6, duration: 0.7, style: 'rise',
+    imgSrc2: 'img/A.png', images: ['img/A.png'], frames: ['img/A.png', 'img/C.png'],
+    nested: { imgSrc: 'img/A.png' }
+  } : {};
+  const slide = { bgImage: 'A.png', bgEffect: effect(engine, config),
+    foregroundLayers: [0, 1].map(i => ({ name: `Layer ${i}`, src: 'A.png', effect: effect(engine, config) })) };
   const context = {
     File, console, setTimeout() {}, state: { slides: [slide] }, activeSlideIndex: 0,
     window: {}, document: { getElementById: el }, activeMediaLibTarget: '',
@@ -50,49 +55,54 @@ function harness() {
   return { context, slide, el };
 }
 
-for (const target of ['editBgName', 'editFgName', 'foregroundLayerName-0', 'foregroundLayerName-1']) {
-  for (const route of ['library', 'desktop-import']) {
-    test(`${route}: ${target} follows B and retains all effect parameters`, async () => {
-      const h = harness();
+for (const engine of ['zoom', 'appear']) {
+  for (const target of ['editBgName', 'editFgName', 'foregroundLayerName-0', 'foregroundLayerName-1']) {
+    for (const route of ['library', 'desktop-import']) {
+      test(`${engine} ${route}: ${target} follows B and retains all effect parameters`, async () => {
+        const h = harness(engine);
+        const before = plain(h.slide);
+        if (route === 'library') {
+          h.context.activeMediaLibTarget = target;
+          h.context.window.selectMediaFromLib('B.png');
+        } else await h.context.chooseDesktopProjectMedia('img', target);
+        const fgIndex = target.endsWith('-1') ? 1 : 0;
+        const actual = target === 'editBgName' ? h.slide.bgEffect : h.slide.foregroundLayers[fgIndex].effect;
+        const expected = target === 'editBgName' ? before.bgEffect : before.foregroundLayers[fgIndex].effect;
+        expected.json.config.imgSrc = 'img/B.png';
+        assert.deepEqual(plain(actual), expected);
+        assert.equal(target === 'editBgName' ? h.slide.bgImage : h.slide.foregroundLayers[fgIndex].src, 'B.png');
+        if (target !== 'editBgName') {
+          assert.deepEqual(plain(h.slide.foregroundLayers[1 - fgIndex]), before.foregroundLayers[1 - fgIndex]);
+          assert.deepEqual(plain(h.slide.bgEffect), before.bgEffect);
+        }
+      });
+    }
+  }
+
+  for (const kind of ['bg', 'fg', 'foreground-1']) {
+    test(`${engine} browser file upload: ${kind} syncs only after success; cancellation/failure keeps state`, async () => {
+      const h = harness(engine);
+      const file = new File(['test image bytes'], 'B.png', { type: 'image/png' });
+      const replace = () => kind === 'foreground-1' ? h.context.uploadForegroundLayerFile(1, file)
+        : h.context.els[kind + 'Input'].listeners.change({ target: { files: [file] } });
       const before = plain(h.slide);
-      if (route === 'library') {
-        h.context.activeMediaLibTarget = target;
-        h.context.window.selectMediaFromLib('B.png');
-      } else await h.context.chooseDesktopProjectMedia('img', target);
-      const fgIndex = target.endsWith('-1') ? 1 : 0;
-      const actual = target === 'editBgName' ? h.slide.bgEffect : h.slide.foregroundLayers[fgIndex].effect;
-      const expected = target === 'editBgName' ? before.bgEffect : before.foregroundLayers[fgIndex].effect;
+      h.context.postUploadWithConfirmation = async () => ({ cancelled: true });
+      await replace();
+      assert.deepEqual(plain(h.slide), before);
+      h.context.alert = () => {};
+      h.context.postUploadWithConfirmation = async () => ({ res: { ok: false }, data: {} });
+      await replace();
+      assert.deepEqual(plain(h.slide), before);
+      h.context.postUploadWithConfirmation = async () => ({ res: { ok: true }, data: { status: 'success' } });
+      await replace();
+      const actual = kind === 'bg' ? h.slide.bgEffect : h.slide.foregroundLayers[kind === 'fg' ? 0 : 1].effect;
+      assert.equal(actual.json.config.imgSrc, 'img/B.png');
+      const expected = kind === 'bg' ? before.bgEffect : before.foregroundLayers[kind === 'fg' ? 0 : 1].effect;
       expected.json.config.imgSrc = 'img/B.png';
-      assert.deepEqual(plain(actual), expected);
-      assert.equal(target === 'editBgName' ? h.slide.bgImage : h.slide.foregroundLayers[fgIndex].src, 'B.png');
-      if (target !== 'editBgName') {
-        assert.deepEqual(plain(h.slide.foregroundLayers[1 - fgIndex]), before.foregroundLayers[1 - fgIndex]);
-        assert.deepEqual(plain(h.slide.bgEffect), before.bgEffect);
-      }
+      assert.deepEqual(plain(actual), expected, 'preserve every effect setting and secondary reference');
     });
   }
-}
 
-for (const kind of ['bg', 'fg', 'foreground-1']) {
-  test(`browser file upload: ${kind} syncs only after success; cancellation/failure keeps state`, async () => {
-    const h = harness();
-    const file = new File(['test image bytes'], 'B.png', { type: 'image/png' });
-    const replace = () => kind === 'foreground-1' ? h.context.uploadForegroundLayerFile(1, file)
-      : h.context.els[kind + 'Input'].listeners.change({ target: { files: [file] } });
-    const before = plain(h.slide);
-    h.context.postUploadWithConfirmation = async () => ({ cancelled: true });
-    await replace();
-    assert.deepEqual(plain(h.slide), before);
-    h.context.alert = () => {};
-    h.context.postUploadWithConfirmation = async () => ({ res: { ok: false }, data: {} });
-    await replace();
-    assert.deepEqual(plain(h.slide), before);
-    h.context.postUploadWithConfirmation = async () => ({ res: { ok: true }, data: { status: 'success' } });
-    await replace();
-    const actual = kind === 'bg' ? h.slide.bgEffect : h.slide.foregroundLayers[kind === 'fg' ? 0 : 1].effect;
-    assert.equal(actual.json.config.imgSrc, 'img/B.png');
-    assert.equal(actual.json.config.zoomEnd, 2.3);
-  });
 }
 
 test('audited engines follow only imgSrc, including same-path secondary inputs', () => {
@@ -125,7 +135,7 @@ test('path conventions: prefixed/bare names, File objects, Unicode and exact dir
 test('unproven links, unknown engines, legacy effects and independent sequences are untouched', () => {
   const { context } = harness();
   for (const value of [null, 'legacy-effect', { name: 'legacy-effect' },
-    effect('custom-effect'), effect('appear'), effect('slideshow', { images: ['img/A.png', 'img/C.png'] }),
+    effect('custom-effect'), effect('appear', { imgSrc: 'img/Other.png' }), effect('slideshow', { images: ['img/A.png', 'img/C.png'] }),
     effect('scattered-orbs'), effect('zoom', { imgSrc: '' }), effect('zoom', { imgSrc: 'img/Other.png' }),
     effect('zoom', { imgSrc: 'other/A.png' }), effect('zoom', { imgSrc: 'audio/A.png' }),
     effect('zoom', { imgSrc: 'speech/A.png' }), effect('zoom', { imgSrc: 'img/a.png' }),

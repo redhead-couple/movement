@@ -23,7 +23,7 @@ function fixture(t) {
   }
   for (const file of ['login.php', 'server/core/login-throttle.php', 'server/core/require-guest.php',
     'server/core/security-helpers.php', 'server/core/web-session.php',
-    'server/core/config-loader.php']) write(file, fs.readFileSync(path.join(root, file)));
+    'server/core/config-loader.php', 'server/core/registration-invitations.php']) write(file, fs.readFileSync(path.join(root, file)));
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development';");
   // Run the real controller and queries against an isolated SQLite database.
   // Translate only MySQL's table declaration and date-interval syntax; do not

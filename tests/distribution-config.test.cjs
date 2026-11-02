@@ -163,11 +163,11 @@ test('clean checkout carries tracked private-storage boundaries without tracking
 
   const ignoreRules = read('.gitignore');
   const apacheRules = read('.htaccess');
-  const router = read('router.php');
   const installation = read('docs/LOCAL_INSTALLATION.md');
   assert.match(ignoreRules, /^\/private-data\/$/m);
   assert.ok(apacheRules.includes('RewriteRule ^private-data(?:/|$) - [F,L,NC]'));
-  assert.ok(router.includes("preg_match('#^/private-data(?:/|$)#i', $accessPath)"));
+  // The HTTP test below verifies the shared router protection for direct and
+  // filesystem-resolved paths; its source spelling is not the security contract.
   assert.ok(installation.includes('location = /private-data { return 403; }'));
   assert.ok(installation.includes('location ^~ /private-data/ { return 403; }'));
 });
@@ -211,13 +211,25 @@ test('the PHP development router denies private storage and generated example st
     '{"discarded":true}\n'
   );
 
+  // A public alias must not expose the same private storage through realpath.
+  fs.symlinkSync(projectDirectory, path.join(fixtureRoot, 'private-alias'), process.platform === 'win32' ? 'junction' : 'dir');
+  fs.mkdirSync(path.join(fixtureRoot, 'private-database'));
+  fs.writeFileSync(path.join(fixtureRoot, 'private-database', 'public.txt'), 'Public control');
   const server = await startPhpRouterFixture(fixtureRoot);
   t.after(() => {
     server.stop();
+    fs.unlinkSync(path.join(fixtureRoot, 'private-alias'));
+    assert.equal(path.dirname(fixtureRoot), path.resolve(os.tmpdir()));
+    assert.ok(path.basename(fixtureRoot).startsWith('movement-private-storage-'));
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
   });
 
   const privatePaths = [
+    '/server/core/web-session.php',
+    '/SERVER/core/config-loader.php',
+    '/%73erver/core/config-loader.php',
+    '/private-alias/flow.json',
+    '/private-alias/img/private.png',
     '/private-data',
     '/private-data/',
     '/private-data/slidedeck/',
@@ -236,6 +248,10 @@ test('the PHP development router denies private storage and generated example st
     assert.equal(response.statusCode, 403, requestPath);
     assert.equal(response.body, 'Forbidden', requestPath);
   }
+
+  const publicResponse = await request(server.port, '/private-database/public.txt');
+  assert.equal(publicResponse.statusCode, 200, 'a public sibling with a similar name remains accessible');
+  assert.equal(publicResponse.body, 'Public control');
 
   const generatedExamplePaths = [
     '/examples/security-test-example/backups/',

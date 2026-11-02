@@ -149,7 +149,7 @@ test('Zoom remains registered once under Camera & Image and the legacy example k
     .map(engine => ({ category: group.Category, engine: engine.trim() })))
     .filter(entry => entry.engine === 'zoom');
   assert.deepEqual(registrations, [{ category: 'Camera & Image', engine: 'zoom' }]);
-  assert.equal(registry[0].engines, 'transform, zoom, blur');
+  // Membership and uniqueness above allow other approved effects in this category.
 
   for (const fixture of ['examples/about/flow.json']) {
     const flow = JSON.parse(fs.readFileSync(path.join(applicationRoot, fixture), 'utf8'));

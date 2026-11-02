@@ -8,6 +8,38 @@
 <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
+        body {
+            grid-template-columns: 320px minmax(0, 1fr);
+        }
+
+        .sidebar {
+            min-width: 0;
+        }
+
+        .sidebar input[type="number"] {
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            padding: 8px;
+            font-size: 0.9rem;
+            background: #020617;
+            border: 1px solid #475569;
+            color: white;
+            border-radius: 4px;
+        }
+
+        #stage {
+            min-width: 0;
+            background: #111827;
+        }
+
+        #cvs {
+            position: absolute;
+            max-width: none;
+            max-height: none;
+            outline: 1px solid #64748b;
+        }
+
         .inline-actions {
             display: flex;
             gap: 8px;
@@ -48,7 +80,7 @@
 
         .point-grid {
             display: grid;
-            grid-template-columns: 1fr auto;
+            grid-template-columns: minmax(0, 1fr);
             gap: 8px;
             align-items: end;
         }
@@ -56,11 +88,13 @@
         .point-grid button {
             margin-top: 0;
             white-space: nowrap;
+            justify-self: end;
+            width: auto;
         }
 
         .point-fields {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
             gap: 8px;
         }
 
@@ -155,7 +189,7 @@
             <div class="img-list" id="framesList">
                 <div style="color:#64748b; font-size:0.8rem; padding:8px 10px;">No frames selected</div>
             </div>
-            <div class="point-hint">Review the numbered order before adding frames. A single numbered file can suggest matching images already in this project.</div>
+            <div class="point-hint">Selected frames are added in numeric order. Clear the list first to start a new sequence. Matching project images require your confirmation.</div>
         </div>
 
         <div class="group">
@@ -165,18 +199,18 @@
         <div class="group">
             <h4>3. Timing</h4>
             <label>Travel Time (Sec) <span id="val-travelDuration"></span></label>
-            <input type="range" id="travelDuration" min="0.5" max="12" step="0.1" value="4">
+            <input type="number" id="travelDuration" min="0.5" step="0.1" value="4">
 
             <label>Start Delay (Sec) <span id="val-startDelay"></span></label>
             <input type="range" id="startDelay" min="0" max="8" step="0.1" value="0">
 
             <label>Image Sequence Time (Sec) <span id="val-sequenceDuration"></span></label>
-            <input type="range" id="sequenceDuration" min="0.1" max="12" step="0.1" value="1">
+            <input type="number" id="sequenceDuration" min="0.1" step="0.1" value="1">
 
             <label>Loops (0 = Infinite) <span id="val-loops"></span></label>
             <input type="range" id="loops" min="0" max="20" step="1" value="1">
 
-            <div class="point-hint">Travel Time controls how long it takes to move from start to end. Image Sequence Time controls how long it takes to play through the frame images once.</div>
+            <div class="point-hint">Travel Time controls how long it takes to move from start to end. Image Sequence Time controls how long it takes to play through the frame images once. Enter either duration in seconds, including values above 12.</div>
         </div>
 
         <div class="group">
@@ -186,8 +220,8 @@
                 <div>
                     <label>Start Point</label>
                     <div class="point-fields">
-                        <input type="number" id="startXInput" min="0" max="100" step="0.1" value="50" title="Start X percent">
-                        <input type="number" id="startYInput" min="0" max="100" step="0.1" value="50" title="Start Y percent">
+                        <input type="number" id="startXInput" step="0.1" value="50" title="Start X percent">
+                        <input type="number" id="startYInput" step="0.1" value="50" title="Start Y percent">
                     </div>
                 </div>
                 <button type="button" id="pickStartBtn" class="pick-btn">Pick Start</button>
@@ -197,14 +231,14 @@
                 <div>
                     <label>End Point</label>
                     <div class="point-fields">
-                        <input type="number" id="endXInput" min="0" max="100" step="0.1" value="50" title="End X percent">
-                        <input type="number" id="endYInput" min="0" max="100" step="0.1" value="50" title="End Y percent">
+                        <input type="number" id="endXInput" step="0.1" value="50" title="End X percent">
+                        <input type="number" id="endYInput" step="0.1" value="50" title="End Y percent">
                     </div>
                 </div>
                 <button type="button" id="pickEndBtn" class="pick-btn">Pick End</button>
             </div>
 
-            <div class="point-hint">Click a pick button, then click the preview. You can also drag the markers or type the coordinates directly.</div>
+            <div class="point-hint">Click a pick button, then click the stage. Drag S or E into the space around the outlined stage, or type coordinates below 0 or above 100 percent. The preview fits both points after you release a marker.</div>
         </div>
 
         <div class="group">
@@ -250,7 +284,7 @@
     <script type="module">
         const ENGINE_PATH = '/effects/frame-animation-engine.js';
         const ENGINE = 'frame-animation';
-        import { mount } from '/effects/frame-animation-engine.js';
+        import { mount, normalizeFrameCoordinate } from '/effects/frame-animation-engine.js';
 
         const canvas = document.getElementById('cvs');
         const ctx = canvas.getContext('2d');
@@ -283,10 +317,6 @@
             endOpacity: 1
         };
 
-        function clamp(value, min, max) {
-            return Math.max(min, Math.min(max, value));
-        }
-
         function setValueLabel(id, value, suffix = '') {
             const el = document.getElementById('val-' + id);
             if (el) el.textContent = `${value}${suffix}`;
@@ -303,11 +333,12 @@
             setValueLabel('endOpacity', cfg.endOpacity);
         }
 
-        function syncPointInputs() {
-            document.getElementById('startXInput').value = (cfg.startX * 100).toFixed(1);
-            document.getElementById('startYInput').value = (cfg.startY * 100).toFixed(1);
-            document.getElementById('endXInput').value = (cfg.endX * 100).toFixed(1);
-            document.getElementById('endYInput').value = (cfg.endY * 100).toFixed(1);
+        function syncPointInputs(force = false) {
+            for (const key of ['startX', 'startY', 'endX', 'endY']) {
+                const input = document.getElementById(key + 'Input');
+                // Keep partial numeric edits and the caret intact while typing.
+                if (force || document.activeElement !== input) input.value = (cfg[key] * 100).toFixed(1);
+            }
         }
 
         function setPickMode(mode) {
@@ -316,7 +347,30 @@
             document.getElementById('pickEndBtn').classList.toggle('active', mode === 'end');
         }
 
+        function fitPreview() {
+            // Keep room for off-stage handles, without changing canvas pixels or saved coordinates.
+            // Freeze this view during a drag so the pointer-to-coordinate mapping stays stable.
+            if (dragging) return;
+            const rect = stage.getBoundingClientRect();
+            const minX = Math.min(-0.25, cfg.startX, cfg.endX);
+            const maxX = Math.max(1.25, cfg.startX, cfg.endX);
+            const minY = Math.min(-0.25, cfg.startY, cfg.endY);
+            const maxY = Math.max(1.25, cfg.startY, cfg.endY);
+            const width = canvas.width || 300;
+            const height = canvas.height || 150;
+            const scale = Math.min((rect.width - 48) / ((maxX - minX) * width),
+                (rect.height - 48) / ((maxY - minY) * height));
+            if (!Number.isFinite(scale) || scale <= 0) return;
+            const w = width * scale;
+            const h = height * scale;
+            canvas.style.width = w + 'px';
+            canvas.style.height = h + 'px';
+            canvas.style.left = ((rect.width - (maxX - minX) * w) / 2 - minX * w) + 'px';
+            canvas.style.top = ((rect.height - (maxY - minY) * h) / 2 - minY * h) + 'px';
+        }
+
         function updateMarkers() {
+            fitPreview();
             const rect = canvas.getBoundingClientRect();
             const stageRect = stage.getBoundingClientRect();
             const offX = rect.left - stageRect.left;
@@ -416,6 +470,10 @@
             }
             const chosen = await helper.review(items, { frames: true, existing: window.frameFileNames.slice() });
             if (!chosen) return;
+            if (!chosen.items.length) {
+                helper.showStatus(document.getElementById('framesList'), helper.resultMessage(items, 0, { frames: true }));
+                return;
+            }
             const imports = chosen.items.filter(item => !item.library);
             if (imports.length && prepared) {
                 const result = await prepared.commit(imports);
@@ -429,6 +487,7 @@
             window.frameFileNames = (append ? window.frameFileNames : []).concat(names);
             window.frameDataUrls = (append ? window.frameDataUrls : []).concat(data);
             renderFramesList(); run();
+            helper.showStatus(document.getElementById('framesList'), helper.resultMessage(items, names.length, { frames: true, names: window.frameFileNames }));
         }
 
         window.handleFrameLibrarySelection = async function (filename) {
@@ -460,8 +519,9 @@
         function applyPointFromCanvas(clientX, clientY, targetKey) {
             const rect = canvas.getBoundingClientRect();
             if (!rect.width || !rect.height) return;
-            const x = clamp((clientX - rect.left) / rect.width, 0, 1);
-            const y = clamp((clientY - rect.top) / rect.height, 0, 1);
+            const x = (clientX - rect.left) / rect.width;
+            const y = (clientY - rect.top) / rect.height;
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
             if (targetKey === 'start') {
                 cfg.startX = x;
                 cfg.startY = y;
@@ -469,7 +529,7 @@
                 cfg.endX = x;
                 cfg.endY = y;
             }
-            syncPointInputs();
+            syncPointInputs(true);
             updateMarkers();
             run();
         }
@@ -488,7 +548,18 @@
             setTimeout(updateMarkers, 30);
         }
 
-        ['travelDuration', 'startDelay', 'sequenceDuration', 'startOpacity', 'endOpacity'].forEach((id) => {
+        [['travelDuration', 0.5], ['sequenceDuration', 0.1]].forEach(([id, minimum]) => {
+            const input = document.getElementById(id);
+            input.addEventListener('input', () => {
+                const seconds = input.valueAsNumber;
+                if (!Number.isFinite(seconds) || seconds < minimum) return;
+                cfg[id] = seconds;
+                run();
+            });
+            input.addEventListener('change', () => { input.value = cfg[id]; });
+        });
+
+        ['startDelay', 'startOpacity', 'endOpacity'].forEach((id) => {
             const el = document.getElementById(id);
             el.addEventListener('input', (e) => {
                 cfg[id] = parseFloat(e.target.value);
@@ -516,12 +587,16 @@
             ['endYInput', 'endY']
         ];
         pointBindings.forEach(([id, key]) => {
-            document.getElementById(id).addEventListener('input', (e) => {
-                const value = clamp(parseFloat(e.target.value || '0') / 100, 0, 1);
-                cfg[key] = value;
+            const input = document.getElementById(id);
+            input.addEventListener('input', (e) => {
+                const percent = e.target.valueAsNumber;
+                if (!Number.isFinite(percent)) return;
+                cfg[key] = percent / 100;
                 updateMarkers();
                 run();
             });
+            // Invalid/unfinished input never replaces the last finite coordinate.
+            input.addEventListener('change', () => syncPointInputs(true));
         });
 
         document.getElementById('framesInput').addEventListener('change', e => {
@@ -557,6 +632,7 @@
 
         document.addEventListener('mouseup', () => {
             dragging = null;
+            updateMarkers();
         });
 
         document.getElementById('runBtn').addEventListener('click', run);
@@ -591,10 +667,9 @@
                     cfg.loops = parseInt(config.loops, 10);
                     document.getElementById('loops').value = cfg.loops;
                 }
-                if (config.startX !== undefined) cfg.startX = parseFloat(config.startX);
-                if (config.startY !== undefined) cfg.startY = parseFloat(config.startY);
-                if (config.endX !== undefined) cfg.endX = parseFloat(config.endX);
-                if (config.endY !== undefined) cfg.endY = parseFloat(config.endY);
+                for (const key of ['startX', 'startY', 'endX', 'endY']) {
+                    cfg[key] = normalizeFrameCoordinate(config[key], cfg[key]);
+                }
                 if (config.startSize !== undefined) {
                     cfg.startSize = parseFloat(config.startSize);
                     document.getElementById('startSizePct').value = Math.round(cfg.startSize * 100);
@@ -623,7 +698,7 @@
                 }
 
                 syncLabels();
-                syncPointInputs();
+                syncPointInputs(true);
                 updateMarkers();
             },
             getExportJSON: () => {

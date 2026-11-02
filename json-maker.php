@@ -1041,13 +1041,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <label>Slide Text:</label>
                         <textarea id="editSlideText" rows="3" placeholder="Look at these images..."></textarea>
                     </div>
-                    <div class="field">
-                        <label>Clickable Text:</label>
-                        <p>Separate labels shown during playback. Slide text stays unchanged.</p>
-                        <div id="textLinksList" style="display:grid;gap:8px;"></div>
-                        <button class="btn outline" type="button" id="addTextLinkBtn" style="width:auto;margin-top:8px;">+ Add Text Link</button>
-                        <p id="presentationLinkWarnings" role="status" style="color:var(--danger);"></p>
+                    <div class="field" id="legacyTextLinksSection" hidden style="display:none;">
+                        <details id="legacyTextLinksDetails">
+                            <summary id="legacyTextLinksSummary">Existing text links</summary>
+                            <div id="textLinksList" style="display:grid;gap:8px;margin-top:8px;"></div>
+                        </details>
                     </div>
+                    <p id="presentationLinkWarnings" role="status" hidden style="display:none;color:var(--danger);"></p>
                     <div class="field">
                         <label>Narration (Audio):</label>
                         <div style="display: flex; gap: 8px;">
@@ -1221,6 +1221,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </script>
 
     <!-- Main Logic Script -->
+    <link rel="stylesheet" href="/studio/editor/foreground-text-editor.css">
+    <script src="/studio/player/foreground-text.js"></script>
+    <script src="/studio/editor/foreground-text-editor.js"></script>
     <script src="/studio/editor/interactive-links-editor.js?v=<?php echo time(); ?>"></script>
     <script src="/studio/editor/json-maker-logic.js?v=<?php echo time(); ?>"></script>
     <script src="/studio/editor/editor-layout.js"></script>

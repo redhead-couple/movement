@@ -63,7 +63,7 @@ test('login budgets serialize concurrent attempts on MySQL', {
   }
   php(`$pdo = new PDO(${connectionArgs}); $pdo->exec('CREATE DATABASE login_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');`);
   for (const file of ['login.php', 'server/core/login-throttle.php', 'server/core/require-guest.php',
-    'server/core/security-helpers.php', 'server/core/web-session.php', 'server/core/config-loader.php']) {
+    'server/core/security-helpers.php', 'server/core/web-session.php', 'server/core/config-loader.php', 'server/core/registration-invitations.php']) {
     write(file, fs.readFileSync(path.join(root, file)));
   }
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT='development';");

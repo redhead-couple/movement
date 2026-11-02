@@ -25,12 +25,12 @@ test('project deletion and rename share the stable account lock with saves', asy
     const target = path.join(dir, name);
     fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, data);
   }
-  for (const file of ['delete-project.php', 'rename-project.php', 'create-project.php', 'duplicate-project.php', 'import-project.php', 'restore-flow.php', 'publish-project.php', 'server/core/portable-project-import.php', 'project-media.php', 'json-maker.php', 'player.php', 'media.php', '404.php', 'not-found.php',
+  for (const file of ['delete-project.php', 'rename-project.php', 'create-project.php', 'duplicate-project.php', 'import-project.php', 'restore-flow.php', 'publish-project.php', 'server/core/portable-project-import.php', 'project-media.php', 'json-maker.php', 'player.php', 'media.php', 'server/core/player-image.php', '404.php', 'not-found.php',
     'server/core/app-init.php', 'server/core/auth-check.php', 'server/core/current-user.php',
     'server/core/current-user-record.php', 'server/core/config-loader.php', 'server/core/web-session.php',
     'server/core/security-helpers.php', 'server/core/response.php', 'server/core/project-paths.php',
     'server/core/project-storage.php', 'server/core/media-trash.php', 'templates/media-trash-view.php', 'studio/editor/media-trash-preview.js', 'server/core/storage-quota.php', 'templates/player/player-page-template.php',
-    'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
+    'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other' }));
   write('quota.txt', '1073741824');
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development'; $USER_STORAGE_QUOTA_BYTES = (int) file_get_contents(__DIR__ . '/../../quota.txt');");

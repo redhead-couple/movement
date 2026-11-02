@@ -74,8 +74,8 @@
                 </div>
             </div>
 
-            <label>Anchor</label>
-            <select id="anchor">
+            <label for="anchor">Anchor</label>
+            <select id="anchor" aria-describedby="anchor-help">
                 <option value="center">Center</option>
                 <option value="top-left">Top Left</option>
                 <option value="top">Top</option>
@@ -86,6 +86,7 @@
                 <option value="bottom">Bottom</option>
                 <option value="bottom-right">Bottom Right</option>
             </select>
+            <p id="anchor-help" style="margin: 8px 0 0; color: #cbd5e1; font-size: 0.8rem; line-height: 1.5;">The anchor is a point on the image's frame. X and Y position that point on the stage.</p>
         </div>
 
         <div class="group">

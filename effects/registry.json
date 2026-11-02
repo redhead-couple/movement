@@ -1,7 +1,7 @@
 [
     {
         "Category": "Camera & Image",
-        "engines": "transform, zoom, blur"
+        "engines": "transform, zoom, blur, appear"
     },
     {
         "Category": "Color & Light",

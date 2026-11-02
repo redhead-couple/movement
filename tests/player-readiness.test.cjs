@@ -49,6 +49,7 @@ test('foreground effects must each paint before the incoming slide is ready', as
     preloadEffectAssets: async () => {}, prepareDecodedEffectImages: async () => new Map(),
     loadEffectModule: async () => ({ config: {}, module: { mount: () => () => {} } }),
     waitForVisualPaint: async () => {}, setTimeout, clearTimeout,
+    hasCompositionText: () => false, $: () => null,
   };
   vm.createContext(sandbox);
   for (const name of ['observeCanvasFirstPaint', 'waitForEffectReady', 'setVisual']) {

@@ -5,6 +5,9 @@ const path = require('node:path');
 const repositoryRoot = path.resolve(__dirname, '..');
 const manifestRelativePath = 'distribution/media-provenance.json';
 const privateExcludedDirectories = ['private-data', 'slidedeck'];
+// Local planning output, excluded by every distribution allowlist. Exact path only:
+// neighboring or newly introduced media must still fail the provenance inventory.
+const localPlanningArtifact = 'movement-planner-html/outputs/slide-27-background-v1/background.png';
 const forbiddenManifestSegments = [
   'private-data',
   'slidedeck',
@@ -45,7 +48,8 @@ function listPublicMediaFiles(root, manifest) {
       if (entry.isDirectory()) {
         if (!excludedDirectories.has(entry.name.toLowerCase())) visit(absolutePath);
       } else if (entry.isFile() && extensions.has(path.extname(entry.name).toLowerCase())) {
-        files.push(normalizePath(path.relative(root, absolutePath)));
+        const relative = normalizePath(path.relative(root, absolutePath));
+        if (relative !== localPlanningArtifact) files.push(relative);
       }
     }
   }

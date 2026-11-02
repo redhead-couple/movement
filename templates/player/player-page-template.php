@@ -392,6 +392,10 @@ function renderPlayerPage(array $options): string
         throw new RuntimeException('Could not read studio/player/player-runtime.js');
     }
 
+    $textSource = @file_get_contents(dirname(__DIR__, 2) . '/studio/player/foreground-text.js');
+    if (!is_string($textSource)) throw new RuntimeException('Could not read foreground text support');
+    $runtimeSource = $textSource . "\n" . $runtimeSource;
+
     ob_start();
 ?>
     <!doctype html>

@@ -435,7 +435,8 @@
                 };
 
                 var script = document.createElement('script');
-                script.src = 'player-runtime.js';
+                script.src = 'foreground-text.js';
+                script.onload = function () { var runtime = document.createElement('script'); runtime.src = 'player-runtime.js'; document.body.appendChild(runtime); };
                 document.body.appendChild(script);
             }
 

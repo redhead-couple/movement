@@ -11,9 +11,6 @@ const elements = {
   effectPromptButton: document.querySelector('#effect-prompt-button'),
   transitionPromptButton: document.querySelector('#transition-prompt-button'),
   newWorkspaceButton: document.querySelector('#new-workspace-button'),
-  firstRunWelcome: document.querySelector('#first-run-welcome'),
-  createFirstWorkspaceButton: document.querySelector('#create-first-workspace-button'),
-  playWelcomeExampleButton: document.querySelector('#play-welcome-example-button'),
   trashLibraryButton: document.querySelector('#trash-library-button'),
   importProjectButton: document.querySelector('#import-project-button'),
   newProjectButton: document.querySelector('#new-project-button'),
@@ -188,13 +185,11 @@ function renderProjects() {
   elements.loadingState.hidden = true;
   elements.errorState.hidden = true;
   elements.selectionRequired.hidden = Boolean(state.selectedWorkspace);
-  elements.firstRunWelcome.hidden = !showingFirstRunExamples;
   elements.readonlyNote.hidden = !state.selectedWorkspace?.readOnly || showingFirstRunExamples;
   elements.emptyState.hidden = !state.selectedWorkspace || state.projects.length > 0;
   elements.newProjectButton.disabled = (
     (!state.selectedWorkspace || state.selectedWorkspace.readOnly) && !firstRun
   );
-  elements.playWelcomeExampleButton.disabled = !showingFirstRunExamples || state.projects.length === 0;
   elements.trashLibraryButton.disabled = !state.selectedWorkspace || state.selectedWorkspace.readOnly;
   elements.importProjectButton.disabled = !state.selectedWorkspace || state.selectedWorkspace.readOnly;
   elements.trashLibraryButton.textContent = state.trashedProjects.length
@@ -293,17 +288,6 @@ function openNewProjectFlow() {
   }
   if (!state.selectedWorkspace || state.selectedWorkspace.readOnly) return;
   openDialog(elements.projectDialog);
-}
-
-function playWelcomeExample() {
-  const example = state.selectedWorkspace?.readOnly ? state.projects[0] : null;
-  if (!example) return;
-  elements.playWelcomeExampleButton.disabled = true;
-  api.openProjectPlayer(state.selectedWorkspace.id, example.id)
-    .catch(error => showToast(errorMessage(error), true))
-    .finally(() => {
-      elements.playWelcomeExampleButton.disabled = false;
-    });
 }
 
 function closeDialog(dialog) {
@@ -805,8 +789,6 @@ elements.transitionPromptButton.addEventListener(
   () => void openTransitionPromptBuilder()
 );
 elements.newWorkspaceButton.addEventListener('click', () => openWorkspaceDialog());
-elements.createFirstWorkspaceButton.addEventListener('click', () => openWorkspaceDialog());
-elements.playWelcomeExampleButton.addEventListener('click', playWelcomeExample);
 elements.trashLibraryButton.addEventListener('click', openRecoveryDialog);
 elements.importProjectButton.addEventListener('click', () => void importPortableProject());
 elements.newProjectButton.addEventListener('click', openNewProjectFlow);

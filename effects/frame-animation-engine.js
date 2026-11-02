@@ -1,5 +1,11 @@
 import { createEffectImage } from './effect-media.js';
 
+export function normalizeFrameCoordinate(value, fallback = 0.5) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return fallback;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+}
+
 export function runFrameanim(canvas, ctx, config) {
     let active = true;
     let animationId = null;
@@ -25,6 +31,9 @@ export function runFrameanim(canvas, ctx, config) {
         endOpacity: 1,
         ...config
     };
+    for (const key of ['startX', 'startY', 'endX', 'endY']) {
+        cfg[key] = normalizeFrameCoordinate(cfg[key]);
+    }
 
     const backgroundResource = createEffectImage(cfg, cfg.imgSrc);
     let bgImage = backgroundResource.image;

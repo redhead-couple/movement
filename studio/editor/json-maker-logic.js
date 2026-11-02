@@ -418,7 +418,9 @@ window.importDesktopImageBatch = async function () {
     try {
         const chosen = await window.MovementImageImport.review(prepared.items);
         if (!chosen) return { cancelled: true };
-        return await prepared.commit(chosen.items);
+        const result = chosen.items.length ? await prepared.commit(chosen.items) : { status: 'success', files: [] };
+        result.message = window.MovementImageImport.resultMessage(prepared.items, result.files.length);
+        return result;
     } finally { await prepared.cancel(); }
 };
 
@@ -438,6 +440,7 @@ function openPlaybackModal(params = {}) {
         }
         pendingLocalPlayerPayload = payload;
         const sendPayload = () => {
+            if (pendingLocalPlayerPayload !== payload) return;
             if (pbIframe.contentWindow) {
                 pbIframe.contentWindow.postMessage(payload, '*');
             }
@@ -716,10 +719,11 @@ function normalizeForegroundLayersForSlide(slide) {
     }
 
     slide.foregroundLayers = slide.foregroundLayers.map((layer, index) => ({
+        ...(layer?.kind === 'text' ? MovementText.normalize(layer) : {}),
         ...(layer?.link ? { link: layer.link } : {}),
         name: layer && layer.name ? layer.name : `Foreground ${index + 1}`,
-        src: layer ? (layer.src || null) : null,
-        effect: layer ? (layer.effect || null) : null
+        src: layer?.kind === 'text' ? null : layer ? (layer.src || null) : null,
+        effect: layer?.kind === 'text' ? null : layer ? (layer.effect || null) : null
     }));
 
     const firstLayer = slide.foregroundLayers[0] || null;
@@ -746,7 +750,7 @@ const LAYER_IMAGE_EFFECT_ENGINES = new Set([
     'transform', 'zoom', 'blur', 'darken', 'sequencer', 'flash', 'color-spread',
     'frame-animation', 'wipe', 'slide', 'morph', 'rain', 'affection', 'ghost',
     'highlight', 'pulses', 'focus-formation', 'scattered-idea', 'diverge', 'route',
-    'cursor-move-and-click', 'ripple', 'wave', 'soft-glow'
+    'cursor-move-and-click', 'ripple', 'wave', 'soft-glow', 'appear'
 ]);
 
 function syncEffectLayerImage(effect, previousSource, nextSource) {
@@ -1658,12 +1662,19 @@ function renderForegroundLayers() {
                 <button class="btn outline" type="button" data-fg-action="clear-effect" data-fg-index="${index}" style="${layer.effect ? '' : 'display:none;'} width:auto;">X</button>
             </div>
         `;
+        if (layer.kind === 'text') {
+            const heading = row.firstElementChild;
+            heading.querySelector('strong').textContent = 'Text Layer ' + (index + 1);
+            row.replaceChildren(heading);
+            renderForegroundTextFields(row, index);
+        }
         renderLinkFields(row, () => getForegroundLayer(state.slides[activeSlideIndex], index).link,
             link => {
                 const current = getForegroundLayer(state.slides[activeSlideIndex], index);
                 if (link) current.link = link; else delete current.link;
                 markUnsaved();
-            }, imageLinkSupportMessage(layer, layers.slice(index + 1)));
+            }, layer.kind === 'text' ? '' : imageLinkSupportMessage(layer, layers.slice(index + 1)));
+        renderForegroundTextButton(row, index);
         els.foregroundLayersList.appendChild(row);
     });
 }
@@ -1675,6 +1686,7 @@ function handleForegroundLayerInput(e) {
     const index = parseInt(target.dataset.fgIndex, 10);
     if (!Number.isFinite(index)) return;
     setForegroundLayerValue(index, { src: target.value.trim() || null });
+    renderForegroundTextButton(els.foregroundLayersList.children[index], index);
     updatePreview();
 }
 
@@ -1868,7 +1880,7 @@ function updatePreview() {
         .map(layer => getObjectUrl(layer.src))
         .filter(Boolean);
 
-    if (bgUrl || foregroundUrls.length) {
+    if (bgUrl || foregroundUrls.length || foregroundLayers.some(layer => layer.kind === 'text')) {
         els.previewPlaceholder.style.display = 'none';
     } else {
         els.previewPlaceholder.style.display = 'block';
@@ -1893,8 +1905,15 @@ function updatePreview() {
         previewBox.style.position = 'relative';
     }
 
+    (previewBox._textCleanups || []).forEach(cleanup => cleanup()); previewBox._textCleanups = [];
     previewBox.querySelectorAll('.preview-fg-layer').forEach(node => node.remove());
-    foregroundUrls.forEach((url, index) => {
+    foregroundLayers.forEach((layer, index) => {
+        if (layer.kind === 'text') {
+            const view = MovementText.mount(previewBox, layer, { preview: true });
+            view.element.style.zIndex = String(2 + index);
+            previewBox._textCleanups.push(view.cleanup); return;
+        }
+        const url = getObjectUrl(layer.src); if (!url) return;
         const img = document.createElement('img');
         img.className = 'preview-fg-layer';
         img.src = url;
@@ -2205,7 +2224,9 @@ window.closePlaybackModal = function () {
     const pbModal = document.getElementById('playback-modal');
     const pbIframe = document.getElementById('playback-iframe');
 
+    pendingLocalPlayerPayload = null;
     if (pbModal && pbIframe) {
+        pbIframe.onload = null;
         pbIframe.src = ''; // Force unload player engine and audio
         pbModal.style.display = 'none';
     }
@@ -2525,8 +2546,9 @@ function generateFinalJSON() {
         };
 
         beat.foregroundLayers = normalizeForegroundLayersForSlide(s)
-            .filter(layer => layer.src || layer.effect)
+            .filter(layer => layer.kind === 'text' || layer.src || layer.effect)
             .map((layer, layerIndex) => ({
+                ...(layer.kind === 'text' ? MovementText.normalize(layer) : {}),
                 ...(layer.link && savedLink(layer.link) ? { link: savedLink(layer.link) } : {}),
                 name: layer.name || `Foreground ${layerIndex + 1}`,
                 src: layer.src ? getFileName(layer.src) : '',
@@ -2578,7 +2600,13 @@ function getRuntimeMediaRef(src, fallbackFolder = '') {
     if (typeof src === 'string' && isDirectAssetUrl(src)) return src;
     const projectUrl = buildProjectAssetUrl(src, fallbackFolder || guessMediaFolder(src));
     if (projectUrl) return projectUrl;
-    return getLocalAssetUrl(src, fallbackFolder || guessMediaFolder(src)) || src;
+    const folder = fallbackFolder || guessMediaFolder(src);
+    const localUrl = getLocalAssetUrl(src, folder);
+    if (localUrl) return localUrl;
+    // Online composition uses the same authorized image endpoint as ordinary previews.
+    // Resolve runtime copies only; keep relative references in saved effect data.
+    if (!DESKTOP_MODE && folder === 'img') return getObjectUrl(src) || src;
+    return src;
 }
 
 function normalizeRuntimeEffectAssets(input) {
@@ -2628,7 +2656,7 @@ function generateRuntimePreviewJSON() {
             slideObj.background.effect = normalizeRuntimeEffect(slideObj.background.effect);
         }
 
-        const foregroundLayers = normalizeForegroundLayersForSlide(slideState);
+        const foregroundLayers = normalizeForegroundLayersForSlide(slideState).filter(layer => layer.kind === 'text' || layer.src || layer.effect);
         if (Array.isArray(slideObj.foregroundLayers)) {
             slideObj.foregroundLayers.forEach((layer, layerIndex) => {
                 layer.src = getRuntimeMediaRef(foregroundLayers[layerIndex] ? foregroundLayers[layerIndex].src : layer.src, 'img');
@@ -3055,10 +3083,11 @@ function loadFromObject(obj) {
                 bgImage: background.src || null,
                 fgImage: firstForeground.src || null,
                 foregroundLayers: foregroundLayers.map((layer, index) => ({
+                    ...(layer?.kind === 'text' ? MovementText.normalize(layer) : {}),
                     ...(layer?.link && savedLink(layer.link) ? { link: savedLink(layer.link) } : {}),
                     name: layer && layer.name ? layer.name : `Foreground ${index + 1}`,
-                    src: layer ? (layer.src || null) : null,
-                    effect: normalizeEditorEffect(layer ? layer.effect : null)
+                    src: layer?.kind === 'text' ? null : layer ? (layer.src || null) : null,
+                    effect: layer?.kind === 'text' ? null : normalizeEditorEffect(layer ? layer.effect : null)
                 })),
                 audio: firstAudio.src || null,
                 audioLayers: audioLayers.map((layer, index) => ({
@@ -3292,7 +3321,7 @@ function bindProjectMediaManagerEvents() {
             try {
                 const result = type === 'img' ? await window.importDesktopImageBatch() : await chooseDesktopProjectMedia(type, '', false);
                 if (!result || result.cancelled) return;
-                await refreshProjectMediaManager(result.files ? `Imported ${result.files.length} images.` : `Imported ${result.filename}.`);
+                await refreshProjectMediaManager(result.message || (result.files ? `Imported ${result.files.length} images.` : `Imported ${result.filename}.`));
             } catch (error) {
                 console.error('Project media import failed:', error);
                 alert(error && error.message ? error.message : 'Could not import the selected media file.');
@@ -3858,6 +3887,7 @@ window.importMediaIntoActiveLibrary = async function () {
     try {
         const result = activeMediaLibFolder === 'img' ? await window.importDesktopImageBatch() : await chooseDesktopProjectMedia(activeMediaLibFolder, '', false);
         await refreshDesktopMediaLibrary();
+        if (result?.message) window.MovementImageImport.showStatus(grid, result.message);
         if (result && !result.cancelled && grid) {
             const importedItem = [...grid.querySelectorAll('[data-media-filename]')]
                 .find(item => item.dataset.mediaFilename === result.filename);

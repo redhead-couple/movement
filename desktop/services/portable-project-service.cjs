@@ -742,7 +742,7 @@ function buildPortablePlayerHtml(applicationRoot, flow) {
   const runtimePath = path.join(applicationRoot, 'studio', 'player', 'player-runtime.js');
   const template = fs.readFileSync(templatePath, 'utf8');
   const appCss = fs.readFileSync(cssPath, 'utf8').replace(/<\/style/gi, '<\\/style');
-  const runtime = fs.readFileSync(runtimePath, 'utf8');
+  const runtime = fs.readFileSync(path.join(applicationRoot, 'studio', 'player', 'foreground-text.js'), 'utf8') + '\n' + fs.readFileSync(runtimePath, 'utf8');
   const engines = collectProjectEngines(flow);
   const bootstrap = {
     flowData: flow,

@@ -1,0 +1,42 @@
+.vte-dialog { width:calc(100vw - 36px);height:calc(100vh - 36px);max-width:1600px;max-height:none;padding:0;border:1px solid var(--border-color,#62584e);border-radius:12px;background:var(--panel-bg,#211c18);color:var(--text-main,#f4eee7);box-shadow:0 20px 90px #0009;overflow:hidden; }
+.vte-dialog::backdrop { background:#000a; }
+.vte-shell { display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;font:14px/1.4 var(--app-font-body,Arial,sans-serif); }
+.vte-header,.vte-footer { display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border-color,#62584e); }
+.vte-header h2 { font-size:18px;margin:0;flex:1; }
+.vte-dialog button { width:auto;cursor:pointer; }
+.vte-header .btn,.vte-footer .btn { padding:8px 12px;margin:0; }
+.vte-body { display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0; }
+.vte-workspace { min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#151311; }
+.vte-hint { margin:0;padding:10px 16px;color:#c7bbb0;min-height:20px; }
+.vte-stage-area { display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;padding:24px;position:relative; }
+.vte-stage { flex:none;position:relative;overflow:hidden;background:#050505;box-shadow:0 0 0 1px #65594c;touch-action:none;outline:none; }
+.vte-stage:focus-visible { box-shadow:0 0 0 3px #dfb88b; }
+.vte-stage.vte-armed { cursor:crosshair; }
+.vte-stage>.vte-context { position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none; }
+.vte-stage .movement-foreground-text { pointer-events:auto!important;cursor:move;min-height:1.25em; }
+.vte-selection { position:absolute;box-sizing:border-box;outline:1px solid #f0bf82;z-index:10000;cursor:move;touch-action:none; }
+.vte-handle { position:absolute;width:12px!important;height:12px;padding:0!important;border:2px solid #271c12;border-radius:2px;background:#f0bf82;z-index:2;transform:translate(-50%,-50%); }
+.vte-handle[data-handle=nw] {left:0;top:0;cursor:nwse-resize;}
+.vte-handle[data-handle=ne] {left:100%;top:0;cursor:nesw-resize;}
+.vte-handle[data-handle=sw] {left:0;top:100%;cursor:nesw-resize;}
+.vte-handle[data-handle=se] {left:100%;top:100%;cursor:nwse-resize;}
+.vte-handle[data-handle=w] {left:0;top:50%;cursor:ew-resize;}
+.vte-handle[data-handle=e] {left:100%;top:50%;cursor:ew-resize;}
+.vte-typing { position:absolute!important;inset:0;box-sizing:border-box!important;width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;resize:none!important;border:0!important;border-radius:0!important;margin:0!important;outline:0!important;background:transparent;color:inherit;font:inherit;text-align:inherit;cursor:text;user-select:text;touch-action:auto;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden; }
+.vte-panel { padding:16px;overflow:auto;min-height:0;border-left:1px solid var(--border-color,#62584e); }
+.vte-panel h3 {font-size:15px;margin:0 0 12px;}
+.vte-panel label {display:grid;gap:4px;font-size:12px;margin:0;color:inherit;min-width:0;}
+.vte-panel input,.vte-panel select {box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;font-size:13px;}
+.vte-panel input[type=color] {height:34px;padding:3px;}
+.vte-panel input[type=checkbox] {width:18px;height:18px;margin:5px 0;}
+.vte-grid {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.vte-wide {grid-column:1/-1;}
+.vte-panel details {border-top:1px solid var(--border-color,#62584e);margin-top:16px;padding-top:12px;}
+.vte-panel summary {cursor:pointer;font-weight:600;margin-bottom:10px;}
+.vte-note {font-size:12px;opacity:.75;margin:10px 0;}
+.vte-footer {border-top:1px solid var(--border-color,#62584e);border-bottom:0;flex-wrap:wrap;}
+.vte-footer .vte-status {flex:1;margin:0;min-width:140px;}
+.vte-discard {display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%;}
+.vte-discard[hidden] {display:none;}
+.vte-error {color:#ffb6a2;}
+@media(max-width:850px) { .vte-body {grid-template-columns:minmax(0,1fr) 245px;} .vte-panel {padding:10px;} .vte-stage-area{padding:16px;} .vte-header,.vte-footer{padding:8px 10px;} }

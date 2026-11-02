@@ -59,11 +59,33 @@
             img.onerror = () => done(false); img.src = url;
         });
     }
+    function needsReview(items, { frames = false, existing = [] } = {}) {
+        const valid = items.filter(i => !i.error);
+        if (valid.some(i => i.collision || i.suggested)) return true;
+        return frames && warnings(existing.concat(valid.map(i => i.name))).some(message => !message.startsWith('Missing numbers'));
+    }
+    function resultMessage(items, count, { frames = false, names = [] } = {}) {
+        const messages = [`${frames ? 'Added' : 'Imported'} ${count} ${frames ? 'frames' : 'images'}.`];
+        for (const item of items.filter(i => i.error && !i.suggested)) messages.push(`Skipped ${item.name}: ${item.error}`);
+        if (frames) messages.push(...warnings(names));
+        return messages.join('\n');
+    }
+    function showStatus(before, message) {
+        if (!before) return;
+        const doc = before.ownerDocument, id = before.id + '-import-status';
+        let status = doc.getElementById(id);
+        if (!status) { status = doc.createElement('p'); status.id = id; status.setAttribute('role', 'status'); before.before(status); }
+        status.style.cssText = 'color:#cbd5e1;white-space:pre-line;overflow-wrap:anywhere;margin:8px 0;font-size:14px;';
+        status.textContent = message;
+    }
     async function review(items, { frames = false, existing = [] } = {}) {
         if (!items.length) return null;
         // Validate previews before acceptance, including project-library images.
         for (const item of items) if (!item.error) {
             try { await decode(item.url); } catch (error) { item.error = error.message; }
+        }
+        if (!needsReview(items, { frames, existing })) {
+            return { items: items.filter(i => !i.error && !i.suggested).sort((a, b) => naturalCompare(a.name, b.name)), mode: 'append' };
         }
         return new Promise(resolve => {
             const dialog = document.createElement('dialog'); dialog.className = 'movement-image-review';
@@ -72,7 +94,7 @@
             make('style', '.movement-image-review button:disabled{opacity:.45;cursor:default!important}.movement-image-review :focus-visible{outline:3px solid #fbbf24;outline-offset:3px}.movement-image-review label{justify-content:flex-start;gap:8px}.movement-image-review input[type=checkbox]{width:18px;height:18px;flex-shrink:0}.movement-image-review::backdrop{background:#000a}');
             dialog.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
             const heading = make('h2', frames ? 'Review frame order' : 'Import images'); heading.id = 'image-review-heading'; dialog.setAttribute('aria-labelledby', heading.id);
-            make('p', 'Only checked images will be used. Existing project files will not be replaced.');
+            make('p', 'Only checked images will be used. Name conflicts keep both files using the new names shown below. Existing files will not be replaced.');
             const mode = make('select'); mode.setAttribute('aria-label', 'Existing frames');
             for (const [value, label] of [['append', 'Append to existing frames'], ['replace', 'Replace frame list']]) { const o = make('option', label, mode); o.value = value; o.style.cssText = 'background:#172033;color:#e2e8f0;'; }
             mode.style.cssText = 'background:#172033;color:#e2e8f0;padding:8px;'; mode.hidden = !frames || !existing.length;
@@ -86,10 +108,10 @@
             const list = make('div'); list.style.cssText = 'display:grid;gap:8px;margin:16px 0;';
             for (const item of sorted) {
                 const row = make('label', '', list); row.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px;border:1px solid #475569;border-radius:6px;overflow-wrap:anywhere;';
-                const check = make('input', '', row); check.type = 'checkbox'; check.checked = !item.error && !item.suggested && !item.collision; check.disabled = !!item.error; choices.set(item, check);
+                const check = make('input', '', row); check.type = 'checkbox'; check.checked = !item.error && !item.suggested; check.disabled = !!item.error; choices.set(item, check);
                 if (!item.error) { const img = make('img', '', row); img.src = item.url; img.alt = ''; img.style.cssText = 'width:64px;height:48px;object-fit:contain;background:#0b1020;'; }
                 const info = make('span', item.name, row);
-                if (item.collision) make('div', `Name exists. Check to keep both as: ${item.filename}`, info);
+                if (item.collision) make('div', `Name exists. Keep both as: ${item.filename}`, info);
                 else if (item.filename && item.filename !== item.name) make('div', `Project filename: ${item.filename}`, info);
                 if (item.suggested) make('div', 'Suggested project image — not selected automatically', info);
                 if (item.error) make('div', `Excluded: ${item.error}`, info);
@@ -97,22 +119,21 @@
             }
             const order = make('ol'); order.setAttribute('aria-label', 'Final frame order'); order.hidden = !frames;
             const warning = make('div'); warning.style.cssText = 'color:#fbbf24;white-space:pre-line;margin:12px 0;'; warning.setAttribute('role', 'status');
-            const ackLabel = make('label'); const ack = make('input', '', ackLabel); ack.type = 'checkbox'; make('span', ' I reviewed the warnings and excluded images.', ackLabel);
-            const controls = make('div'); controls.style.cssText = 'display:flex;gap:12px;margin-top:18px;';
+            const controls = make('div'); controls.style.cssText = 'display:flex;gap:12px;margin-top:18px;position:sticky;bottom:-22px;background:#172033;padding:12px 0;';
             const cancel = make('button', 'Cancel', controls), accept = make('button', frames ? 'Use this frame order' : 'Import checked images', controls);
             for (const b of [cancel, accept]) { b.type = 'button'; b.style.cssText = 'background:#243957;color:white;border:1px solid #94a3b8;border-radius:6px;padding:10px;cursor:pointer;'; }
-            let selected = [], needsAck = false;
+            let selected = [];
             function update() {
-                selected = sorted.filter(i => choices.get(i).checked && !i.error); ack.checked = false;
+                selected = sorted.filter(i => choices.get(i).checked && !i.error);
                 const final = (mode.value === 'append' ? existing : []).concat(selected.map(i => i.filename));
                 order.replaceChildren(); if (frames) for (const n of final) make('li', n, order);
                 const messages = frames ? warnings(selected.map(i => i.name)) : [];
                 if (frames && mode.value === 'append' && existing.length) messages.push(...warnings(final));
                 if (items.some(i => i.error)) messages.push('Invalid images are excluded. Review the errors above.');
-                warning.textContent = [...new Set(messages)].join('\n'); needsAck = messages.length > 0;
-                ackLabel.hidden = !needsAck; accept.disabled = !selected.length || needsAck;
+                if (!selected.length) messages.push('Select at least one image, or choose Cancel.');
+                warning.textContent = [...new Set(messages)].join('\n');
+                accept.disabled = !selected.length;
             }
-            ack.onchange = () => { accept.disabled = !selected.length || (needsAck && !ack.checked); };
             mode.onchange = update;
             const previous = document.activeElement;
             function finish(value) { dialog.close(); dialog.remove(); previous?.focus(); resolve(value); }
@@ -140,5 +161,5 @@
         if (!response.ok || result.status !== 'success') throw Error(result.message || 'Image import failed. No frame list was changed.');
         return result;
     }
-    return { key, naturalCompare, pattern, sameSequence, warnings, reserveName, review, decode, prepareWeb, commitWeb };
+    return { key, naturalCompare, pattern, sameSequence, warnings, reserveName, needsReview, resultMessage, showStatus, review, decode, prepareWeb, commitWeb };
 });

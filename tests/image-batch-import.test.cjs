@@ -5,7 +5,48 @@ const os = require('node:os');
 const path = require('node:path');
 const helper = require('../studio/maker/image-import.js');
 const { createWorkspaceService } = require('../desktop/services/workspace-service.cjs');
+const { createImageImportPreview } = require('../desktop/services/image-import-preview.cjs');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+
+test('native preview falls back to immutable browser image data for WebP, without accepting unknown types', () => {
+  const unsupported={createFromBuffer:()=>({isEmpty:()=>true})},bytes=Buffer.from('RIFF-test-WEBP');
+  assert.equal(createImageImportPreview(unsupported,bytes,'frame.webp'),'data:image/webp;base64,'+bytes.toString('base64'));
+  assert.equal(createImageImportPreview(unsupported,bytes,'frame.AVIF'),'data:image/avif;base64,'+bytes.toString('base64'));
+  assert.throws(()=>createImageImportPreview(unsupported,bytes,'unsafe.html'),/Unsupported/);
+  const supported={createFromBuffer:()=>({isEmpty:()=>false,resize:()=>({toDataURL:()=> 'data:image/png;base64,thumbnail'})})};
+  assert.equal(createImageImportPreview(supported,png,'frame.png'),'data:image/png;base64,thumbnail');
+});
+
+test('ordinary selected images bypass review; gaps and corrupt exclusions do not block import', () => {
+  const items = ['f10.png','f2.png','f1.png'].map(name=>({name,filename:name}));
+  assert.equal(helper.needsReview(items), false);
+  assert.equal(helper.needsReview(items,{frames:true}), false);
+  assert.equal(helper.needsReview([...items,{name:'broken.png',error:'Cannot decode'}],{frames:true}), false);
+  assert.match(helper.resultMessage([{name:'broken.png',error:'Cannot decode'}],3,{frames:true,names:items.map(i=>i.name)}),/Skipped broken.png/);
+  assert.match(helper.resultMessage(items,3,{frames:true,names:items.map(i=>i.name)}),/Missing numbers/);
+});
+
+test('conflicts, ambiguous frames and project suggestions still require an explicit decision', () => {
+  const item=name=>({name,filename:name});
+  assert.equal(helper.needsReview([{...item('f1.png'),collision:true}]),true);
+  assert.equal(helper.needsReview([item('f1.png'),{...item('f2.png'),suggested:true}],{frames:true}),true);
+  assert.equal(helper.needsReview([item('f1.png'),item('f01.png')],{frames:true}),true);
+  assert.equal(helper.needsReview([item('f1.png'),item('other2.png')],{frames:true}),true);
+  assert.equal(helper.needsReview([item('f1.png')],{frames:true,existing:['f1.png']}),true);
+  assert.equal(helper.needsReview([item('f1.png'),item('other2.png')]),false);
+});
+
+test('automatic import decodes files, skips failures and returns numeric order without creating a dialog', async () => {
+  const previous=global.Image;
+  global.Image=class { set src(value){queueMicrotask(()=>{this.naturalWidth=this.naturalHeight=12;value==='bad'?this.onerror():this.onload();});} };
+  try {
+    const items=['f10.png','f2.png','f1.png'].map(name=>({name,filename:name,url:'ok'}));
+    items.push({name:'broken.png',url:'bad'});
+    const result=await helper.review(items,{frames:true});
+    assert.equal(result.mode,'append');assert.deepEqual(result.items.map(i=>i.name),['f1.png','f2.png','f10.png']);
+    const empty=await helper.review([{name:'broken.png',url:'bad'}]);assert.deepEqual(empty.items,[]);
+  } finally {if(previous===undefined)delete global.Image;else global.Image=previous;}
+});
 
 test('natural ordering is numeric, deterministic and does not lose precision', () => {
   assert.deepEqual(['f10.png','f2.png','f1.png'].sort(helper.naturalCompare), ['f1.png','f2.png','f10.png']);

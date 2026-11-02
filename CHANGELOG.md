@@ -5,6 +5,13 @@ Movement is maintained and published by Redhead Couple. This file follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with numbered alpha
 prereleases.
 
+## 0.1.0-alpha.10 - 2026-11-02 - Local release candidate
+
+Native Foreground text and partial formatting; compact exclusive layer controls;
+HTTP text-entry fallback; protected online effect media; preserved image/audio,
+Appear, import, Frame Animation and link fixes. No publication or deployment.
+See [alpha.10 release notes](docs/RELEASE_NOTES_0.1.0-alpha.10.md).
+
 ## Hosted website update — 2026-10-21
 
 - Serve smaller WebP presentation copies after authorizing the original image;

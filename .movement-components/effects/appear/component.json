@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "type": "effect",
+  "id": "appear",
+  "name": "Appear",
+  "maker": "effects/appear-maker.html",
+  "engine": "effects/appear-engine.js",
+  "requires": {
+    "hostContract": "movement-effect-host-1",
+    "sharedFiles": [
+      "effects/effect-media.js",
+      "studio/maker/maker-engine.js",
+      "studio/maker/maker-theme.css"
+    ]
+  },
+  "license": "LICENSE"
+}

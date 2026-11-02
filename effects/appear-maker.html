@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <base href="../">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Appear Maker</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        .hint { color: #cbd5e1; font-size: 0.85rem; line-height: 1.5; margin: 6px 0; }
+        #emptyHint { position: absolute; padding: 24px; text-align: center; color: #cbd5e1; pointer-events: none; }
+        #stage { background: #101318; }
+        #cvs {
+            box-shadow: none;
+            background-image:
+                linear-gradient(45deg, #1c2230 25%, transparent 25%, transparent 75%, #1c2230 75%),
+                linear-gradient(45deg, #1c2230 25%, transparent 25%, transparent 75%, #1c2230 75%);
+            background-size: 24px 24px;
+            background-position: 0 0, 12px 12px;
+        }
+        .val { color: #93c5fd; font-variant-numeric: tabular-nums; }
+        .inline-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .num { width: 100%; margin-top: 4px; }
+        .time-row { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 10px; }
+        .time-row .word { color: #cbd5e1; font-size: 0.85rem; }
+        .sec { width: 64px; font-size: 1.05rem; }
+        .frac { width: 52px; font-size: 0.8rem; opacity: 0.6; }
+        .frac:focus { opacity: 1; }
+        select { width: 100%; }
+        @media (max-width: 620px) { body { grid-template-columns: 240px 1fr; } .sidebar { padding: 12px; } }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 style="margin: 0">Appear</h2>
+        <p class="hint">Created by Laura de Lange with Claude Code (2026).</p>
+        <p class="hint">Keep the layer image invisible until a chosen second of the slide, then bring it in smoothly — and optionally take it away again. A full-frame PNG from Prepare Image needs no repositioning: the defaults show it exactly as prepared.</p>
+        <div class="group">
+            <h4>Image</h4>
+            <label for="img1Input">Choose an image</label>
+            <input type="file" id="img1Input" accept="image/*">
+            <button type="button" onclick="window.openMediaLibrary('img')">Browse project images</button>
+            <div id="overrideContainer"></div>
+        </div>
+        <div class="group">
+            <h4>Timing</h4>
+            <div class="time-row">
+                <span class="word">Appears from</span>
+                <input type="number" id="fromSec" class="sec" min="0" max="600" step="1" value="1" aria-label="Appear second">
+                <input type="number" id="fromFrac" class="frac" min="0" max="99" step="1" value="0" aria-label="Appear hundredths of a second" title="Hundredths of a second">
+                <span class="word">s</span>
+            </div>
+            <div class="time-row">
+                <span class="word">to</span>
+                <input type="number" id="untilSec" class="sec" min="0" max="600" step="1" value="" placeholder="stays" aria-label="Disappear second">
+                <input type="number" id="untilFrac" class="frac" min="0" max="99" step="1" value="0" aria-label="Disappear hundredths of a second" title="Hundredths of a second">
+                <span class="word">s</span>
+            </div>
+            <p class="hint">Times count from the moment the slide has finished transitioning in, matching that slide's narration clip. Leave "to" empty and the image stays. The small boxes add hundredths for fine timing.</p>
+            <label for="style">Entrance style</label>
+            <select id="style">
+                <option value="fade" selected>Fade in</option>
+                <option value="grow">Grow in</option>
+                <option value="pop">Pop (overshoot)</option>
+                <option value="rise">Rise up</option>
+                <option value="paste">Paste (scrapbook)</option>
+                <option value="assemble">Assemble (pieces fly in)</option>
+            </select>
+            <div class="time-row">
+                <span class="word">over</span>
+                <input type="number" id="duration" class="sec" min="0.05" max="10" step="0.1" value="0.8" aria-label="Entrance duration in seconds">
+                <span class="word">s (the exit plays it in reverse)</span>
+            </div>
+        </div>
+        <div class="group">
+            <h4>Position &amp; Size</h4>
+            <div class="inline-row">
+                <div>
+                    <label for="x">Horizontal <span id="val-x" class="val"></span></label>
+                    <input type="range" id="x" min="-50" max="150" step="1" value="50">
+                    <input type="number" id="xExact" class="num" min="-50" max="150" step="0.1" value="50" aria-label="Exact horizontal position in percent">
+                </div>
+                <div>
+                    <label for="y">Vertical <span id="val-y" class="val"></span></label>
+                    <input type="range" id="y" min="-50" max="150" step="1" value="50">
+                    <input type="number" id="yExact" class="num" min="-50" max="150" step="0.1" value="50" aria-label="Exact vertical position in percent">
+                </div>
+            </div>
+            <label for="size">Size <span id="val-size" class="val"></span></label>
+            <input type="range" id="size" min="1" max="200" step="1" value="100">
+            <label for="opacity">Final opacity <span id="val-opacity" class="val"></span></label>
+            <input type="range" id="opacity" min="0" max="100" step="1" value="100">
+            <p class="hint">100% at 50/50 shows a prepared full-frame PNG exactly where you placed it.</p>
+        </div>
+        <button id="runBtn" class="run" type="button">Replay</button>
+        <button id="downloadBtn" type="button">Use Effect</button>
+    </aside>
+    <main class="preview" id="stage">
+        <p id="emptyHint">Choose a project image to preview Appear.</p>
+        <canvas id="cvs" aria-label="Appear preview"></canvas>
+    </main>
+    <script type="module">
+        import { mount, normalizeConfig, DEFAULTS } from '/effects/appear-engine.js';
+        const canvas = document.getElementById('cvs');
+        const context = canvas.getContext('2d');
+        const SLIDER_KEYS = ['x', 'y', 'size', 'opacity'];
+        const EXACT_KEYS = ['x', 'y'];
+        const TIME_IDS = ['fromSec', 'fromFrac', 'untilSec', 'untilFrac', 'duration'];
+        let cfg = normalizeConfig(DEFAULTS);
+        let controller = null, previewSource = '', savedImageRef = '', disposed = false;
+
+        function imageReference(value) {
+            if (typeof value !== 'string' || !value || /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(value)) return '';
+            const filename = value.startsWith('img/') ? value.slice(4) : value;
+            return filename && !/[\\/]/.test(filename) && filename !== '.' && filename !== '..' ? `img/${filename}` : '';
+        }
+        function clampNumber(value, min, max) {
+            const number = Number(value);
+            return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : 0;
+        }
+        function readTiming() {
+            const delay = clampNumber(document.getElementById('fromSec').value, 0, 600)
+                + clampNumber(document.getElementById('fromFrac').value, 0, 99) / 100;
+            const untilSec = document.getElementById('untilSec').value;
+            const until = untilSec === '' ? 0
+                : clampNumber(untilSec, 0, 600) + clampNumber(document.getElementById('untilFrac').value, 0, 99) / 100;
+            const duration = clampNumber(document.getElementById('duration').value || DEFAULTS.duration, 0.05, 10);
+            return { delay, until, duration };
+        }
+        function syncLabels() {
+            document.getElementById('val-x').textContent = `${Math.round(cfg.x * 10) / 10}%`;
+            document.getElementById('val-y').textContent = `${Math.round(cfg.y * 10) / 10}%`;
+            document.getElementById('val-size').textContent = `${Math.round(cfg.size)}%`;
+            document.getElementById('val-opacity').textContent = `${Math.round(cfg.opacity)}%`;
+        }
+        function syncControls() {
+            for (const key of SLIDER_KEYS) document.getElementById(key).value = cfg[key];
+            for (const key of EXACT_KEYS) document.getElementById(key + 'Exact').value = cfg[key];
+            document.getElementById('fromSec').value = Math.floor(cfg.delay);
+            document.getElementById('fromFrac').value = Math.round((cfg.delay % 1) * 100);
+            document.getElementById('untilSec').value = cfg.until > 0 ? Math.floor(cfg.until) : '';
+            document.getElementById('untilFrac').value = cfg.until > 0 ? Math.round((cfg.until % 1) * 100) : 0;
+            document.getElementById('duration').value = cfg.duration;
+            document.getElementById('style').value = cfg.style;
+            syncLabels();
+        }
+        function run() {
+            if (disposed) return;
+            const source = window.img1Data || window.imgData || '';
+            document.getElementById('emptyHint').hidden = Boolean(source);
+            if (!source) return;
+            if (controller && source === previewSource) { controller.update(cfg); return; }
+            if (controller) controller();
+            previewSource = source;
+            controller = mount(canvas, context, { ...cfg, imgSrc: source });
+        }
+        function replay() {
+            if (disposed) return;
+            // An explicit replay remounts so the full timed cycle runs again.
+            if (controller) { controller(); controller = null; previewSource = ''; }
+            run();
+        }
+        for (const key of SLIDER_KEYS) {
+            document.getElementById(key).addEventListener('input', event => {
+                cfg = normalizeConfig({ ...cfg, [key]: event.target.value });
+                syncControls();
+                if (controller) controller.update(cfg);
+            });
+        }
+        for (const key of EXACT_KEYS) {
+            const exact = document.getElementById(key + 'Exact');
+            // While typing, update the slider and preview but never rewrite the
+            // box itself; snap the normalized value back on change (blur/Enter).
+            exact.addEventListener('input', event => {
+                if (event.target.value === '' || event.target.value === '-') return;
+                cfg = normalizeConfig({ ...cfg, [key]: event.target.value });
+                document.getElementById(key).value = cfg[key];
+                syncLabels();
+                if (controller) controller.update(cfg);
+            });
+            exact.addEventListener('change', () => syncControls());
+        }
+        for (const id of TIME_IDS) {
+            document.getElementById(id).addEventListener('input', () => {
+                cfg = normalizeConfig({ ...cfg, ...readTiming() });
+                if (controller) controller.update(cfg);
+            });
+        }
+        document.getElementById('style').addEventListener('change', event => {
+            cfg = normalizeConfig({ ...cfg, style: event.target.value });
+            if (controller) controller.update(cfg);
+        });
+        document.getElementById('runBtn').addEventListener('click', replay);
+        window.MakerAPI = {
+            run,
+            onImageLoaded: run,
+            loadEditConfig(input) {
+                cfg = normalizeConfig(input);
+                savedImageRef = imageReference(input?.imgSrc);
+                syncControls();
+                run();
+            },
+            getExportJSON() {
+                return {
+                    enabled: true, name: 'Appear', engine: 'appear',
+                    maker: 'effects/appear-maker.html',
+                    config: { imgSrc: imageReference(window.imgName || window.name1) || savedImageRef,
+                        x: cfg.x, y: cfg.y, size: cfg.size, opacity: cfg.opacity,
+                        delay: cfg.delay, until: cfg.until, duration: cfg.duration, style: cfg.style }
+                };
+            }
+        };
+        window.addEventListener('pagehide', () => {
+            disposed = true;
+            if (controller) controller();
+            controller = null; previewSource = '';
+        }, { once: true });
+        syncControls();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

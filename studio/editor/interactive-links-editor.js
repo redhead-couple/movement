@@ -17,7 +17,16 @@ function savedLink(link) {
     return url ? { type: 'url', url } : null;
 }
 
-function newSlideLinkId() { return 'slide-' + crypto.randomUUID(); }
+function newSlideLinkId() {
+    if (typeof crypto.randomUUID === 'function') return 'slide-' + crypto.randomUUID();
+    // Custom HTTP development hosts lack randomUUID; getRandomValues remains available.
+    // Keep the same UUIDv4 format and cryptographic randomness without changing saved IDs.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return 'slide-' + [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
 
 function ensureSlideLinkIds() {
     state.slides.forEach(slide => { if (!slide.id) slide.id = newSlideLinkId(); });
@@ -130,6 +139,13 @@ function renderTextLinksEditor(expandedIndex = -1) {
     const list = document.getElementById('textLinksList');
     if (!list) return;
     const slide = state.slides[activeSlideIndex]; list.replaceChildren();
+    const section = document.getElementById('legacyTextLinksSection');
+    const details = document.getElementById('legacyTextLinksDetails');
+    const hasLinks = !!slide.textLinks?.length;
+    if (section.dataset.slideIndex !== String(activeSlideIndex) || !hasLinks) details.open = false;
+    section.dataset.slideIndex = String(activeSlideIndex);
+    section.hidden = !hasLinks; section.style.display = hasLinks ? '' : 'none';
+    document.getElementById('legacyTextLinksSummary').textContent = `Existing text links (${slide.textLinks?.length || 0})`;
     (slide.textLinks || []).forEach((item, index) => {
         const row = document.createElement('div'); row.style.cssText = 'display:grid;gap:8px;padding:10px;border:1px solid var(--border-color);min-width:0';
         const label = document.createElement('input'); label.type = 'text'; label.value = item.label || ''; label.maxLength = 500;
@@ -140,15 +156,38 @@ function renderTextLinksEditor(expandedIndex = -1) {
         remove.addEventListener('click', () => { slide.textLinks.splice(index, 1); markUnsaved(); renderTextLinksEditor(); });
         row.append(remove); list.append(row);
     });
-    document.getElementById('addTextLinkBtn').onclick = () => {
-        if (!slide.textLinks) slide.textLinks = [];
-        slide.textLinks.push({ label: 'Link', link: null }); markUnsaved(); renderTextLinksEditor(slide.textLinks.length - 1);
-    };
     // Surface broken links anywhere in the presentation, including after deleting a target.
     const warnings = [];
     state.slides.forEach((s, i) => {
         const links = [...(s.textLinks || []).map(item => item.link), ...(s.foregroundLayers || []).map(layer => layer.link)];
         if (links.some(link => linkWarning(link))) warnings.push(String(i + 1));
     });
-    document.getElementById('presentationLinkWarnings').textContent = warnings.length ? `Check links on slides: ${warnings.join(', ')}.` : '';
+    const warning = document.getElementById('presentationLinkWarnings');
+    warning.textContent = warnings.length ? `Check links on slides: ${warnings.join(', ')}.` : '';
+    warning.hidden = !warnings.length; warning.style.display = warnings.length ? '' : 'none';
+}
+
+
+function renderForegroundTextFields(row, index) {
+    const layer = getForegroundLayer(state.slides[activeSlideIndex], index);
+    const summary = document.createElement('div');
+    summary.className = 'foreground-text-summary';
+    summary.textContent = layer.text || 'Empty text'; summary.title = layer.text || 'Empty text';
+    summary.dir = layer.style?.direction || 'auto';
+    summary.style.cssText = 'white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;opacity:.85';
+    row.style.minWidth = '0'; row.append(summary);
+}
+
+function renderForegroundTextButton(row, index) {
+    if (!row) return;
+    row.querySelector('[data-fg-text]')?.remove();
+    const layer = getForegroundLayer(state.slides[activeSlideIndex], index);
+    if (layer.kind !== 'text' && (layer.src || layer.effect)) return;
+    const header = row.querySelector('.interactive-link-header'); if (!header) return;
+    header.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0';
+    const button = document.createElement('button'); button.type = 'button';
+    button.className = 'btn outline'; button.textContent = layer.kind === 'text' ? 'Edit Text' : 'Text'; button.dataset.fgText = String(index);
+    button.title = layer.kind === 'text' ? 'Edit this text layer' : 'Use this empty layer for text';
+    button.addEventListener('click', () => openForegroundTextEditor(index));
+    header.querySelector('button').after(button);
 }

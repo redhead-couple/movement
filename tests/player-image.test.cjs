@@ -55,7 +55,7 @@ test('media controller authorizes cached copies on every request and keeps origi
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'movement-image-http-'));
   let child, closed;
   try {
-    for (const file of ['media.php', 'player.php', 'server/core/player-image.php', 'server/core/project-paths.php', 'server/core/config-loader.php', 'server/core/web-session.php', 'server/core/response.php', 'templates/player/player-page-template.php', 'studio/player/player-runtime.js']) {
+    for (const file of ['media.php', 'player.php', 'server/core/player-image.php', 'server/core/project-paths.php', 'server/core/config-loader.php', 'server/core/web-session.php', 'server/core/response.php', 'templates/player/player-page-template.php', 'studio/player/foreground-text.js', 'studio/player/player-runtime.js']) {
       const target = path.join(dir, file); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.copyFileSync(path.join(root, file), target);
     }
     fs.writeFileSync(path.join(dir, 'server/core/app-config.php'), '<?php $APP_ENVIRONMENT="development";');

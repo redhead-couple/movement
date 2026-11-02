@@ -176,3 +176,120 @@ If maintaining legacy systems or writing converters, observe these property tran
 | `slide.foreground` (string) | `slide.foregroundLayers[0].src` (string) | Array hydration required. |
 | `slide.speech` (string) | `slide.audioLayers[0].src` (string) | Audio is now an array structure. |
 | N/A | `slide.transitionDraft` | Advanced configs replace raw strings. |
+
+
+## Native Foreground text (optional schema-v2 extension)
+
+Foreground arrays may contain text alongside existing image/effect entries. A missing
+kind retains the existing image/effect behavior. A text layer has kind: "text";
+it is not an effect engine. Array order is back to front. Existing slide.text
+captions and slide.textLinks below-stage navigation remain unchanged.
+
+Example text entry:
+
+~~~json
+{
+  "kind": "text",
+  "name": "Sail label",
+  "text": "Main sail\nמפרש ראשי",
+  "layout": { "x": 10, "y": 15, "width": 40 },
+  "style": {
+    "fontSize": 40,
+    "fontFamily": "sans",
+    "fontWeight": "normal",
+    "italic": false,
+    "underline": false,
+    "color": "#ffffff",
+    "align": "start",
+    "direction": "auto",
+    "backgroundColor": null
+  },
+  "timing": { "startDelay": 0, "duration": null, "fadeIn": 0, "fadeOut": 0 },
+  "link": { "type": "slide", "slideId": "slide-target-id" }
+}
+~~~
+
+- link is optional and follows the existing interactive-link contract. New text
+  does not create slide IDs unless an internal link is added. No migration runs
+  when an old project is opened.
+- text is plain Unicode, limited to 4000 UTF-16 code units. Newlines and spaces
+  are preserved; long words wrap inside the text box. HTML is never executed.
+- x/y are top-left percentages of the displayed stage (-100 through 200); width
+  is a percentage (1 through 200). Offstage content is clipped by the player.
+  Font size is 8 through 300 design pixels at a 1000px-wide stage and scales
+  proportionally with the stage. Text height is automatic. Explicit RTL/LTR and
+  auto paragraph direction are supported independently of start/center/end alignment.
+- Colors accept six-digit hex values only. A null background is transparent.
+  fontFamily accepts sans (Arial/Helvetica), serif (Georgia/Times/Arial), mono
+  (Courier New/Courier), or system (system-ui/Apple/Segoe UI), with generic safe
+  fallbacks. Unknown/missing values default to sans. fontWeight is normal or bold
+  (default normal); italic and underline are strict booleans (default false).
+  These style fields are layer defaults. Optional validated runs override only
+  fontSize/fontWeight/italic/underline for individual characters (see below).
+  Defaults and runs survive save/import/export through the shared text module.
+  Fonts are local, not embedded or
+  downloaded. Substitution and line wrapping may differ on Windows, Mac and
+  portable playback; no exact font metric parity is promised. Arbitrary font
+  URLs, custom font assets and HTML/CSS input are unsupported.
+- Times are seconds. Delay and duration are clamped to 0..86400; fades to 0..60.
+  Null duration means through slide end. Zero duration is never shown. Fades are
+  contained within the visibility interval and may overlap; the smaller opacity
+  wins. An unknown narration duration cannot provide a predicted end fade.
+- Playback starts the text clock with slide timing. With narration, its currentTime
+  controls the text clock and its duration defines the slide-end fade. Without
+  narration, the slide timer controls it. Navigation clears the old clock. Pause
+  freezes text, while Resume restarts the slide as the existing player does.
+- Slides containing native text preserve the background image aspect ratio,
+  background effect canvas ratio, or 16:9 without a visual background. The visual
+  text workspace and local/portable player fit that stage into available space.
+  Image-only slides retain their existing player layout behavior. Selection
+  borders, handles and editing history are transient editor UI, never flow data.
+- Editor thumbnails and the visual workspace show every text layer regardless of delay. Use
+  Play Slideshow/Play from Current Slide for timing and image effects.
+- Text link hit areas are the text box including its optional background. Hidden
+  boxes are not interactive or tab stops. Layer order and image opacity masks
+  govern occlusion; unsupported effect geometry keeps the existing conservative
+  link restrictions. Text is never passed through a canvas alpha-mask readback.
+- Existing schema-v2 editors/players do not support this extension: an old player
+  omits text and saving in an old editor may remove it. Keep backups and use the
+  updated editor. Re-export portable HTML to include the updated shared renderer.
+
+### Optional inline text runs
+
+Native text layers may add a runs array while retaining their authoritative plain
+text string. Example (other layer fields omitted):
+
+~~~json
+{
+  "kind": "text",
+  "text": "Hello שלום",
+  "runs": [
+    { "text": "Hello ", "fontSize": 40, "fontWeight": "normal", "italic": false, "underline": false },
+    { "text": "שלום", "fontSize": 64, "fontWeight": "bold", "italic": true, "underline": false }
+  ]
+}
+~~~
+
+- Concatenated run text must exactly equal text, including whitespace, newlines
+  and Unicode. At most 4000 UTF-16 units and 4000 runs are accepted. Malformed
+  arrays or mismatched coverage fall back to the plain text, never replace it.
+- Each normalized run contains only text, fontSize (8..300 design pixels),
+  fontWeight (normal/bold), italic and underline (booleans). Missing or invalid
+  mark values inherit validated layer defaults. Adjacent identical runs merge;
+  empty runs are removed. Unknown properties, HTML, URLs, handlers and arbitrary
+  CSS are never used. Run strings are rendered with textContent into safe spans.
+- Font size is absolute in the same 1000px-wide design space as the layer size.
+  Corner scaling multiplies all run sizes and the base size by one common factor,
+  constrained so every size remains 8..300; relative sizes remain unchanged.
+  Width-only resizing changes wrapping, not sizes.
+- Family, color, alignment, direction, background, position, timing and optional
+  link remain layer-level. No per-run links or font downloads are supported.
+  Existing clickable-layer underlining remains a whole-link affordance.
+- Plain legacy layers need no runs and retain their defaults. On editing, the
+  structured runs are generated as needed. A previous native-text player can
+  still show the text string without partial formatting; saving in an earlier
+  editor may discard runs. Use this source and re-export portable presentations.
+- The editor uses a transient contenteditable DOM, never stored HTML. Paste/copy
+  use plain text. Browser-inserted input is reconciled back to the bounded model;
+  only supported marks survive. Run-aware save/reopen, preview, player and both
+  exporters share MovementText.normalize and MovementText.mount.

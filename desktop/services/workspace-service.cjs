@@ -658,7 +658,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
         if (total > 256 * 1024 * 1024) throw new Error('The batch exceeds 256 MB. Select fewer images.');
         const bytes = fs.readFileSync(sourcePath);
         if (bytes.length !== size || !hasMediaSignature(path.extname(sourcePath).toLowerCase(), bytes.subarray(0, 32))) throw new Error('Image changed while preparing the review. Select it again.');
-        const preview = decodeImage(bytes);
+        const preview = decodeImage(bytes, item.name);
         if (!preview) throw new Error('Image cannot be decoded.');
         const clean = cleanMediaFilename(sourcePath);
         item.filename = imageImport.reserveName(clean, occupied);
