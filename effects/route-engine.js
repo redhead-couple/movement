@@ -1,6 +1,6 @@
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let animationId = null;
     let lastTime = performance.now();
@@ -151,7 +151,7 @@ export function mount(canvas, ctx, config) {
 
     function drawBackground(w, h) {
         ctx.clearRect(0, 0, w, h);
-        if (bgReady && bgImage.src) {
+        if (bgReady && bgImage?.src) {
             ctx.drawImage(bgImage, 0, 0, w, h);
         } else {
             ctx.fillStyle = '#000';
@@ -215,4 +215,8 @@ export function mount(canvas, ctx, config) {
         active = false;
         if (animationId) cancelAnimationFrame(animationId);
     };
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

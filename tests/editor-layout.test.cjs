@@ -21,6 +21,9 @@ test('online and offline editors share collapsible Project Settings and toolbar 
     ['online', onlineEditor],
     ['offline', offlineEditor]
   ]) {
+    for (const id of ['undoBtn', 'redoBtn', 'editDurationMode', 'editDuration', 'durationSpeech', 'durationTotal', 'durationHint']) {
+      assert.ok(editor.includes(`id="${id}"`), `${mode} editor needs ${id}`);
+    }
     assert.match(editor, /href="\/studio\/editor\/editor-layout\.css"/);
     assert.match(editor, /id="editorToolbar"/);
     assert.match(editor, /id="editorWorkspace"/);
@@ -41,6 +44,7 @@ test('online and offline editors share collapsible Project Settings and toolbar 
       `${mode} Save Slideshow should remain in the toolbar above the workspace`
     );
     assert.match(editor, /src="\/studio\/editor\/editor-layout\.js"/);
+    assert.match(editor, /src="\/studio\/editor\/editor-history\.js/);
   }
 
   assert.match(
@@ -80,6 +84,7 @@ test('desktop Save Slideshow keeps the bridge, publication state and revision gu
   const calls = [];
   let cleared = false;
   const context = {
+    window: {},
     DESKTOP_MODE: true,
     DESKTOP_BRIDGE: { async saveProjectFlow(...args) { calls.push(args); return { revision: 'next' }; } },
     PROJECT_CONTEXT: { workspaceId: 'workspace', project: 'project' },

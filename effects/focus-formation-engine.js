@@ -1,4 +1,4 @@
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
 export const MAX_TOTAL_SURFACE_PIXELS = 2073600;
 export const SPRITE_CELL_SIZE = 128;
@@ -53,7 +53,7 @@ export function normalizeConfig(config) {
     const inputDest = input.destination && typeof input.destination === 'object' ? input.destination : {};
     return {
         startDelay: clamp(safeNumber(input.startDelay, DEFAULTS.startDelay), 0, 5),
-        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, 8),
+        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, plannerEffectDuration(input) || 8),
         randomness: clamp(safeNumber(input.randomness, DEFAULTS.randomness), 0, 100),
         size: clamp(safeNumber(input.size, DEFAULTS.size), 12, 72),
         count: Math.round(clamp(safeNumber(input.count, DEFAULTS.count), 8, MAX_ORB_COUNT)),
@@ -181,7 +181,7 @@ function smoothstep(value) {
     return value * value * (3 - 2 * value);
 }
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let cleaned = false;
     let cfg = normalizeConfig(config);
@@ -510,4 +510,8 @@ export function mount(canvas, ctx, config) {
 
     cleanup.restart = restart;
     return cleanup;
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

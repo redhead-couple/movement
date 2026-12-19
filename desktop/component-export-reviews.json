@@ -12,8 +12,8 @@
       ],
       "hostContract": "movement-effect-host-1",
       "assets": [],
-      "makerSha256": "2d277b8f27255ff2824f875d0194aa93207eb9c1bf409d18a76739318c3a86ea",
-      "engineSha256": "3dc66f7c91ad9622447298e6771066e249de22e83a3ede0b36652142c6a88b3a",
+      "makerSha256": "3715714d5c2d49db05b33fdc6206ad0d7782d7492e9748056830d5fa84fa1853",
+      "engineSha256": "dcca2b69f9c170b68414e55b11d90b6fc165869ddc2e5a29afab7ac77d3b511d",
       "license": {
         "source": "LICENSE",
         "sha256": "91a692cad618082b6e1a7f7f078ed01dcd89bb3edd00094b8bd8920e186fc6a3"
@@ -36,7 +36,7 @@
     {
       "type": "effect",
       "id": "soft-glow",
-      "name": "Soft Glow",
+      "name": "Glow & Light",
       "sharedFiles": [
         "effects/effect-media.js",
         "studio/maker/maker-engine.js",
@@ -44,8 +44,8 @@
       ],
       "hostContract": "movement-effect-host-1",
       "assets": [],
-      "makerSha256": "760df564367ef33fc55e3dbc1253cbab9f27b22da70f56957e47f675ff807919",
-      "engineSha256": "43d7bf87c6e537a853eb4addca942f1faf5f2464dd97ab1e715a2092480852d8",
+      "makerSha256": "901a54e2b851910c44767fa28f3d5d556b7f2621960f0002ff44b346ae53a3fb",
+      "engineSha256": "73d68cbda35f5243e46ab6d498bd422012dedebec817b049cba4903b2e93d270",
       "license": {
         "source": "LICENSE",
         "sha256": "91a692cad618082b6e1a7f7f078ed01dcd89bb3edd00094b8bd8920e186fc6a3"

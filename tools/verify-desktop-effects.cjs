@@ -23,6 +23,8 @@ async function verifyDesktopEffects(unpackedRoot) {
   const files = [
     ...makers.map(name => `effects/${name}`),
     'studio/maker/maker-engine.js', 'effects/effect-media.js',
+    'studio/maker/morph-match.js', 'studio/maker/morph-faces.js',
+    ...fs.readdirSync(path.join(repositoryRoot, 'studio/maker/mediapipe')).map(name => 'studio/maker/mediapipe/' + name),
     'desktop/main.cjs', 'desktop/preload.cjs',
     'desktop/services/workspace-service.cjs', 'desktop/services/portable-project-service.cjs',
     'desktop/services/media-trash-service.cjs', 'desktop/component-export-reviews.json',

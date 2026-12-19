@@ -37,7 +37,7 @@ function harness() {
   const slides = [0, 1].map(() => ({ audio: 'speech/A.wav', duration: 9,
     audioLayers: [{ name: 'Speech', src: 'speech/A.wav', volume: .7 },
       { name: 'Music', src: 'audio/A.wav', volume: .35 }], bgImage: 'keep.png' }));
-  const c = { File, Audio, console, setTimeout() {}, state: { slides }, activeSlideIndex: 0,
+  const c = { File, Audio, AbortController, clearTimeout, console, setTimeout() {}, state: { slides }, activeSlideIndex: 0,
     URL: { createObjectURL: f => `blob:${f.name}`, revokeObjectURL: u => revoked.push(u) },
     window: {}, document: { getElementById: el, querySelector: s => el('play-' + s.match(/audio-index="(\d+)"/)[1]) },
     DESKTOP_MODE: true, PROJECT_CONTEXT: { workspaceId: 'test', project: 'test' },
@@ -135,4 +135,31 @@ test('same-name overwrite matches exact project folder, not an external URL base
   h.c.DESKTOP_BRIDGE.chooseProjectMedia = async () => ({ status: 'success', filename: 'A.wav', disposition: 'replaced' });
   await h.c.chooseDesktopProjectMedia('speech', '', false);
   assert.equal(h.current(), a); assert.equal(a.paused, false);
+});
+
+test('live totals ignore stale metadata and distinguish missing duration from silent slides', async () => {
+  const { c, slides, el, audios } = harness();
+  const controls = c.els;
+  for (const name of ['durationMode', 'durationField', 'durationLabel', 'durationSpeech', 'durationTotal', 'durationHint']) {
+    controls[name] = el(name);
+  }
+  controls.duration.setAttribute = () => {};
+  controls.durationHint.classList = { toggle() {} };
+  Object.defineProperty(controls.duration, 'valueAsNumber', { get() { return Number(this.value); } });
+  Object.assign(slides[0], { duration: null, afterSpeechSeconds: 2 });
+  const replace = src => c.setAudioLayerValue(0, { src });
+  replace('speech/old.wav'); const old = audios.at(-1);
+  replace('speech/new.wav'); const current = audios.at(-1);
+  assert.equal(controls.durationTotal.textContent, 'Loading…');
+  current.duration = 12.4; await current.onloadedmetadata();
+  old.duration = 40; await old.onloadedmetadata();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(controls.durationTotal.textContent, '14.4 s');
+  replace('speech/broken.wav'); audios.at(-1).onerror();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(controls.durationTotal.textContent, 'Unavailable');
+  replace(null);
+  assert.equal(controls.durationSpeech.textContent, '0 s');
+  assert.equal(controls.durationTotal.textContent, '2 s');
+  assert.equal(slides[0].afterSpeechSeconds, 2);
 });

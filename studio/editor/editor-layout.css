@@ -124,9 +124,59 @@
     transform: rotate(180deg);
 }
 
+#editorToolbar {
+    flex-wrap: wrap;
+}
+
+.editor-history {
+    display: inline-flex;
+    align-self: center;
+    gap: 1px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
+.editor-history button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 10px;
+    border: 0;
+    color: var(--text-main);
+    background: var(--tab-inactive);
+    font-family: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.editor-history button span {
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.editor-history button:disabled {
+    color: var(--text-muted);
+    opacity: .6;
+    cursor: default;
+}
+
+.editor-history button:enabled:hover {
+    background: var(--tab-active);
+}
+
+.editor-history button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
 .editor-save-group {
     margin-left: auto;
     display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     align-items: center;
     gap: 10px;
 }
@@ -147,4 +197,67 @@
 
 .editor-save:hover {
     background: linear-gradient(135deg, #d18a73, #c56f5a);
+}
+.audio-clip-file {
+    flex: 1;
+    min-width: 0;
+}
+
+.audio-clip-file input {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.audio-clip-length {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.audio-clip-length:empty {
+    display: none;
+}
+
+.timing-controls, .timing-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+}
+
+.timing-controls label {
+    flex: 1 1 145px;
+    min-width: 0;
+}
+
+.timing-controls select, .timing-controls input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 6px;
+    font-weight: normal;
+}
+
+.timing-summary, #durationHint {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.timing-summary {
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    margin-top: 3px;
+}
+
+.timing-summary strong {
+    margin-left: 4px;
+    color: var(--text-main);
+}
+
+#durationTotal {
+    color: var(--primary);
+}
+
+#durationHint.warning {
+    color: var(--danger);
 }

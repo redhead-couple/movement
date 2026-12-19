@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./project-library.css">
   <script src="./platform-adapter.js" defer></script>
   <script src="./creator-tools.js" defer></script>
+  <script src="./cover-art.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -252,7 +253,7 @@
   <template id="project-card-template">
     <article class="project-card">
       <div class="project-image">
-        <img alt="" loading="lazy">
+        <img class="opening-cover" alt="" loading="lazy">
         <div class="project-placeholder" aria-hidden="true">
           <span></span><span></span><span></span>
         </div>
@@ -404,6 +405,10 @@
         <span>Slideshow title</span>
         <input name="title" maxlength="100" autocomplete="off" required>
       </label>
+      <label class="dialog-field"><span>Name on cover (optional)</span>
+        <input name="coverCredit" maxlength="120" autocomplete="off" aria-describedby="starter-cover-hint">
+      </label>
+      <p class="dialog-copy" id="starter-cover-hint">Start with a temporary title card. Choose your final cover later.</p>
       <p class="dialog-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="button" type="button" data-close-dialog>Cancel</button>

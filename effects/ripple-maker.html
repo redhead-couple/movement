@@ -1,267 +1,664 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <base href="../">
-    <title>Ripple Generator v4 (Pro)</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Ripple</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{grid-template-columns:clamp(266px,27vw,320px) minmax(0,1fr);background:#0b1322;font:14px "Segoe UI",sans-serif}
+        .sidebar{background:#142034;padding:14px;gap:10px;scrollbar-color:#445773 transparent;scrollbar-width:thin}
+        h2,h3,p{margin:0}
+        h2{font-size:19px}
+        h3,summary{font-size:14px;font-weight:650}
+        summary{cursor:pointer}
+        .group{background:#0c1628;border-color:#30415a;border-radius:10px;padding:12px}
+        .row{display:flex;align-items:center;gap:7px}
+        .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        button,input[type=text],input[type=number],select{width:100%;min-width:0;margin:0;padding:7px 8px;background:#182941;border:1px solid #3c5370;border-radius:6px;color:#f1f6ff;font:500 13px "Segoe UI",sans-serif}
+        input[type=number]{background:#101e34;font-variant-numeric:tabular-nums}
+        button{font-weight:600;white-space:nowrap}
+        button:hover:not(:disabled){background:#254568;border-color:#5880a4}
+        button:disabled,select:disabled{cursor:default;opacity:.45;background:#182941}
+        button[aria-pressed=true]{background:#104252;color:#8affec;border-color:#34d4c6}
+        button.run{background:#2563eb;min-width:78px}
+        button.run:hover:not(:disabled){background:#3475ff}
+        :focus-visible{outline:2px solid #75f8ef;outline-offset:2px}
+        label{display:flex;align-items:center;gap:6px;margin:9px 0 5px;font-size:13px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input{accent-color:#36d5c3}
+        input[type=range]{margin:0}
+        select,.space{margin-top:9px}
+        output{color:#78eadd;font-size:13px;font-variant-numeric:tabular-nums}
+        p,small{font-size:12px;color:#b6c6db;line-height:1.45}
+        main{display:flex;flex-direction:column;padding:14px 18px;gap:12px;min-width:0}
+        main button{width:auto}
+        .bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+        #stage{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px;touch-action:none;user-select:none}
+        #surface{position:relative;flex:none;background:repeating-conic-gradient(#243147 0 25%,#1d283a 0 50%) 0 0/22px 22px;outline:1px solid #405069}
+        #cvs{max-width:none;max-height:none;width:100%;height:100%;position:absolute;inset:0;display:block;box-shadow:none;pointer-events:none;object-fit:contain}
+
+        #surface {touch-action:none;cursor:crosshair}
+        #cvs {pointer-events:auto}
+        #pins{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+        #pins button {pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;
+            background:#132441;color:white;border:2px solid white;box-shadow:0 2px 5px #0007;cursor:grab;padding:0}
+        #pins button.active{background:#55edda;color:#07202d;z-index:3}
+        #order{display:flex;overflow-x:auto;gap:4px;margin:9px 0 0;padding-bottom:3px;scrollbar-width:thin}
+        #order button{min-width:31px;width:auto;padding:6px}
+        #count{font-size:12px;color:#78eadd}
+        p{margin-top:8px}
+        #hint{text-align:center;min-height:18px;margin:0}
+        #pad{background:#111e32;border:1px solid #30415a;padding:12px;border-radius:10px}
+        #track{position:relative;height:23px;touch-action:none;cursor:pointer;margin:0 7px 8px}
+        #track:before{content:"";position:absolute;left:0;right:0;top:10px;background:#38516b;height:3px}
+        #track button{position:absolute;top:4px;width:14px;height:14px;padding:0;border-radius:50%;background:#2dd4bf;transform:translateX(-50%);border:2px solid #103442}
+        #track button{cursor:ew-resize;touch-action:none}
+        #track button:hover,#track button:focus-visible,#track button.held{background:#ffd166;z-index:3}
+        #track button:after{content:"";position:absolute;inset:-6px}
+        #needle{position:absolute;top:0;bottom:0;width:2px;background:white;pointer-events:none}
+        #scrub{flex:1;min-width:50px}
+        #clock{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+        #export input,#export button{width:50%;font-size:12px}
+        input[type=color]{width:45px;height:25px;border:0;padding:0;background:none}
+        hr{border:0;border-top:1px solid #2d3b54;margin:12px 0}
+        @media(max-width:850px){main{padding:9px}.bar{gap:5px}.sidebar{padding:9px}#scrub{order:5;flex-basis:100%}}
+        #overlay{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;opacity:.45;box-shadow:none;pointer-events:none}
+        #ring{border:1.5px dashed #d2fffa;position:absolute;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #1235}
+        #pins #handle{width:17px;height:17px;background:#ffd166;border-color:#604419;cursor:nwse-resize;z-index:4}
+        #brushTip{position:absolute;pointer-events:none;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 1px 1px #222;border-radius:50%}
+        #surface{overflow:visible}
+        #area{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+        #direction,#shape,#preset{margin-top:0}
+        #remove{color:#ffc5c7}
+        #mode{margin-left:auto;color:#85dfda;font-size:12px}
+        #track button.active{outline:2px solid #c2fff7;z-index:2}
+        #track button{width:20px;height:20px;top:1px;font-size:11px;font-weight:bold;color:#082237}
+        #track{margin:0 12px 10px}
+        #order{flex-wrap:wrap}
+        #areaTools{flex-wrap:wrap}
+        #areaTools input{width:130px}
+        #brushTip,#overlay{background:transparent}
+        .row h3{flex:1}
+        #duration{width:90px}
+        .inline{justify-content:space-between}
+        #legacy{color:#ffdc95}
+        #horizonLine{position:absolute;left:0;right:0;width:100%;height:18px;padding:0;border:0;background:transparent;cursor:ns-resize;transform:translateY(-50%);touch-action:none}
+        #horizonLine:before{content:'';position:absolute;left:0;right:0;top:50%;border-top:2px dashed #fff9ba;filter:drop-shadow(0 1px 2px #213547)}
+        #horizonLine span{position:absolute;left:7px;top:0;background:#fff1ac;color:#233347;border-radius:4px;padding:2px 7px;font-size:11px}
+        #surface.original #area,#surface.original #pins,#surface.original #horizonLine{visibility:hidden}
+        #compare{touch-action:none;user-select:none}
+        #compare:active{background:#104252}
+        #detailsFloat,#pathTools{margin-top:10px}
+        #pathTools button{white-space:normal}
+        #float,#unfloat{white-space:normal}
+        #advanced hr{border:0;border-top:1px solid #30415a;margin:12px 0}
+        #overlay.route{opacity:1}
+        #overlay{pointer-events:none}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Ripple Designer</h2>
-
-        <div class="group">
-            <h4>1. Target Image</h4>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
-            </div>
+    <aside class="sidebar">
+        <h2>Ripple</h2>
+        <section id="imageGroup" class="group">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Choose image</button><button onclick="window.openMediaLibrary('img','img1')">Library</button></div>
             <div id="overrideContainer"></div>
-
-            <div style="font-size:0.75rem; color:#64748b; margin-top:6px; line-height: 1.3;">
-                Pick a file from your computer to test.<br>
-                * Ensure this file exists in your project's <b>img/</b> folder.
+        </section>
+        <section class="group">
+            <label for="preset" style="margin-top:0">Preset</label>
+            <select id="preset">
+                <option value="water">Water Drop</option><option value="pond">Gentle Pond</option>
+                <option value="rain">Rain</option><option value="splash">Stone Splash</option>
+                <option value="underwater">Underwater</option><option value="portal">Magic Portal</option>
+                <option value="shock">Shockwave</option><option value="dream">Dream</option>
+                <option value="heartbeat">Heartbeat</option>
+            </select>
+            <label for="strength">Strength <output id="val-strength"></output></label>
+            <input id="strength" type="range" min="0" max="100" value="55">
+            <label for="speed">Speed <output id="val-speed"></output></label>
+            <input id="speed" type="range" min="20" max="250" step="5" value="100">
+            <label for="size">Size <output id="val-size"></output></label>
+            <input id="size" type="range" min="10" max="160" value="65">
+            <label class="inline" for="duration">Duration (s)<input id="duration" type="number" min=".3" max="86400" step="any"></label>
+            <p id="legacy" hidden>Original playback is preserved until you edit. This preview shows the updated style.</p>
+        </section>
+        <section class="group">
+            <div class="row"><h3>Ripple points</h3><span id="count"></span></div>
+            <div id="order"></div>
+            <div id="selected">
+                <div class="row"><label for="at" style="white-space:nowrap">Start (s)</label>
+                    <input id="at" type="number" min="0" step="any"><button id="remove">Delete</button></div>
+                <p id="scale"></p>
+            </div>
+            <p id="empty" hidden>Click the image to add a ripple.</p>
+        </section>
+        <section class="group">
+            <div class="row"><h3>Affected area</h3><output id="coverage"></output></div>
+            <div class="row space"><button id="paint">Paint area</button><button id="erase">Erase</button></div>
+            <div id="softRow">
+                <label for="softness">Soft edges <output id="val-softness"></output></label>
+                <input id="softness" type="range" min="0" max="100" value="30">
+            </div>
+            <button class="space" id="resetMask">Use whole image</button>
+        </section>
+        <details id="motion" class="group">
+            <summary>Ripple path &amp; floating objects</summary>
+            <div class="row" id="pathTools"><button id="path">Draw path</button><button id="clearPath">Clear path</button></div>
+            <p>Drag across the water to leave a trail of ripples.</p>
+            <div id="detailsFloat">
+                <div class="row"><button id="float">Paint object</button><button id="unfloat">Erase object</button></div>
+                <p>Paint over a boat or leaf to make it bob gently.</p>
+                <div id="floatRow">
+                    <label for="bob">Bobbing <output id="val-bob"></output></label>
+                    <input id="bob" type="range" min="0" max="100" value="45">
+                    <button id="resetFloat" class="space">Clear floating selection</button>
+                </div>
+            </div>
+        </details>
+        <details id="advanced" class="group">
+            <summary>Advanced settings</summary>
+            <label for="direction">Direction</label>
+            <select id="direction"><option value="out">Outward</option><option value="in">Inward</option><option value="alternate">Alternate</option></select>
+            <label for="shape">Shape</label>
+            <select id="shape"><option value="circle">Circle</option><option value="ellipse">Ellipse</option><option value="perspective">Perspective</option></select>
+            <p id="perspectiveHelp">Drag the horizon line on the image. Ripples near it appear smaller.</p>
+            <label for="light">Reflections <output id="val-light"></output></label>
+            <input id="light" type="range" min="0" max="100" value="36">
+            <label for="variation">Natural variation <output id="val-variation"></output></label>
+            <input id="variation" type="range" min="0" max="100" value="0">
+            <label class="check"><input type="checkbox" id="seamless">Seamless loop</label>
+            <label class="check"><input type="checkbox" id="repeat">Repeat ripples</label>
+            <label class="inline" for="interval" id="intervalRow">Interval (s)<input type="number" id="interval" min=".2" max="20" step=".1" style="width:90px"></label>
+            <label class="check"><input type="checkbox" id="rain">Automatic raindrops</label>
+            <div id="rainRow">
+                <label for="density">Drops per second <output id="val-density"></output></label>
+                <input id="density" type="range" min="1" max="10" value="4">
+                <button id="shuffle" class="space">New rain pattern</button>
+            </div>
+            <hr>
+            <label for="sound">Water sound</label>
+            <select id="sound"><option value="off">Muted</option><option value="drops">Raindrops</option><option value="splash">Splash</option><option value="water">Gentle water</option></select>
+            <div id="volumeRow"><label for="volume">Volume <output id="val-volume"></output></label>
+                <input id="volume" type="range" min="0" max="100" value="30"></div>
+        </details>
+        <div class="group row" id="export"><input type="text" id="filename" value="ripple.json" aria-label="Filename"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <button id="edit">Edit points</button><button id="reverse">⇄ Reverse</button>
+            <button id="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl+Y)">↷ Redo</button>
+            <button id="compare" title="Hold to show the original image">Hold for original</button>
+            <span id="mode"></span>
+        </div>
+        <div class="bar" id="areaTools" hidden>
+            <label for="brush" style="margin:0">Brush size</label><input id="brush" type="range" min="1" max="48" value="14">
+            <button id="done" class="run">Done</button>
+        </div>
+        <div id="stage" class="preview">
+            <div id="surface">
+                <canvas id="cvs"></canvas>
+                <div id="area"><canvas id="overlay" hidden></canvas><div id="ring"></div><div id="brushTip" hidden></div></div>
+                <button id="horizonLine" hidden title="Move horizon"><span>↕ Horizon</span></button>
+                <div id="pins"></div>
             </div>
         </div>
-
-        <div class="group">
-            <h4>2. Animation Controls</h4>
-            <button class="play" id="previewBtn">▶ Run Preview</button>
+        <p id="hint"></p>
+        <div id="pad">
+            <div id="track"><div id="needle"></div></div>
+            <div class="bar">
+                <button id="previewBtn" class="run">▶ Play</button><button id="restart">↺ Restart</button>
+                <input type="range" min="0" step="any" id="scrub" value="0" aria-label="Preview time"><span id="clock"></span>
+                <label class="check"><input type="checkbox" id="loop">Loop preview</label>
+            </div>
         </div>
-
-        <div class="group">
-            <h4>3. Timing & Count</h4>
-
-            <div class="param-row">
-                <label>Start X</label>
-                <input type="number" id="n-x" class="num-input" step="0.01" value="0.5">
-            </div>
-            <div class="param-row">
-                <label>Start Y</label>
-                <input type="number" id="n-y" class="num-input" step="0.01" value="0.5">
-            </div>
-            <div style="font-size:0.7rem; color:#64748b; margin-bottom:8px;">(Or click image to set position)</div>
-
-            <div class="param-row">
-                <label>Start Delay (ms)</label>
-                <input type="number" id="n-start" class="num-input" step="100" value="0">
-            </div>
-            <input type="range" id="start" min="0" max="5000" step="100" value="0">
-
-            <div class="param-row">
-                <label>Count (-1 = Infinite)</label>
-                <input type="number" id="count" class="num-input" value="1" style="width:100%">
-            </div>
-            <div style="margin-bottom:10px"></div>
-
-            <div class="param-row">
-                <label>Interval (ms)</label>
-                <input type="number" id="n-interval" class="num-input" step="50" value="800">
-            </div>
-            <input type="range" id="interval" min="100" max="3000" step="50" value="800">
-        </div>
-
-        <div class="group">
-            <h4>4. Physics</h4>
-
-            <div class="param-row">
-                <label>Frequency (Thickness)</label>
-                <input type="number" id="n-freq" class="num-input" step="0.001" value="0.02">
-            </div>
-            <input type="range" id="freq" min="0.005" max="0.1" step="0.001" value="0.02">
-
-            <div class="param-row">
-                <label>Speed (Expansion)</label>
-                <input type="number" id="n-speed" class="num-input" step="1" value="15">
-            </div>
-            <input type="range" id="speed" min="5" max="50" value="15">
-
-            <div class="param-row">
-                <label>Strength (Amp)</label>
-                <input type="number" id="n-amp" class="num-input" step="1" value="20">
-            </div>
-            <input type="range" id="amp" min="1" max="100" value="20">
-
-            <div class="param-row">
-                <label>Fade Out (Decay)</label>
-                <input type="number" id="n-decay" class="num-input" step="0.001" value="0.03">
-            </div>
-            <input type="range" id="decay" min="0.001" max="0.1" step="0.001" value="0.03">
-        </div>
-
-        <div class="group">
-            <h4>5. Export</h4>
-            <label>Filename</label>
-            <input type="text" id="filename" value="my-ripple.json">
-            <button id="downloadBtn">Download Effect File</button>
-        </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <div id="marker"></div>
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+    </main>
     <script type="module">
-        const ENGINE_PATH = '/effects/ripple-engine.js';
-        const ENGINE = 'ripple';
-        import { runRipple } from '/effects/ripple-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        const marker = document.getElementById('marker');
-        let cleanupFunc = null;
-
-        // Default Config
-        const config = {
-            x: 0.5, y: 0.5, startTime: 0,
-            count: 1, interval: 800,
-            freq: 0.02, speed: 15, amp: 20, decay: 0.03
+        import { mount, rippleConfig, paintRippleMask, depthScale } from '/effects/ripple-engine.js';
+        const ENGINE='ripple', $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d'),surface=$('surface'),overlay=$('overlay');
+        const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)), round=n=>Number(n.toFixed(4));
+        const speech=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const initial=speech>0?Math.min(86400,round(speech+2)):5;
+        const presets={
+            water:{},pond:{shape:'perspective',strength:32,speed:55,size:94,repeat:true,interval:1.8,light:25},
+            rain:{rain:true,shape:'ellipse',size:46,strength:56,speed:110,light:55},
+            splash:{strength:90,speed:115,size:90,shape:'ellipse',light:65},
+            underwater:{strength:43,speed:45,size:140,light:31,repeat:true,interval:2.4,direction:'alternate'},
+            portal:{strength:86,speed:90,size:92,light:74,direction:'in',repeat:true,interval:1.5},
+            shock:{strength:100,speed:215,size:128,light:58},
+            dream:{strength:36,speed:30,size:130,light:22,repeat:true,interval:2.7,direction:'alternate'},
+            heartbeat:{strength:73,speed:170,size:57,repeat:true,interval:1.35,light:44}
         };
-
-        // Image preloading and upload wiring are handled centrally by maker-engine.js.
-        function updateMarkerPosition() {
-            marker.style.left = `${config.x * 100}%`;
-            marker.style.top = `${config.y * 100}%`;
+        const fields=['softness','variation','seamless','sound','volume','bob','strength','speed','size','duration','direction','shape','light','repeat','interval','rain','density'];
+        let config=rippleConfig({duration:initial,horizon:.35,softness:30}),legacy=null,source=null,savedImage='',controller,chosen=0;
+        let mode='edit',playing=false,t=0,frame=null,epoch=0,last=-Infinity,drag=null,pending=null,refresh=null,resize=null;
+        const history=[],future=[];
+        const active=()=>config.points[chosen];
+        const objectMode=()=>mode==='float'||mode==='unfloat';
+        const masking=()=>mode==='paint'||mode==='erase'||objectMode();
+        const strokes=()=>objectMode()?config.floating:config.strokes;
+        const hasMotion=()=>config.rain||config.points.length||config.path.length>1||config.floating.length;
+        let comparing=false;
+        function compare(value){
+            comparing=value;surface.classList.toggle('original',value);
+            controller?.compare(value);
         }
-
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-            const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-
-            config.x = parseFloat(x.toFixed(3));
-            config.y = parseFloat(y.toFixed(3));
-
-            const xInput = document.getElementById('n-x');
-            const yInput = document.getElementById('n-y');
-            if (xInput) xInput.value = config.x;
-            if (yInput) yInput.value = config.y;
-
-            updateMarkerPosition();
-            runPreview();
-        });
-
-        window.runPreview = runPreview;
-        function runPreview() {
-            if (cleanupFunc) cleanupFunc();
-            updateMarkerPosition();
-            cleanupFunc = runRipple(canvas, ctx, {
-                ...config,
-                imgSrc: window.imgData
-            });
+        const original=$('compare');
+        original.onpointerdown=e=>{if(e.button===0){original.setPointerCapture(e.pointerId);compare(true);}};
+        original.onlostpointercapture=original.onpointerup=original.onpointercancel=()=>compare(false);
+        original.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();compare(true);}};
+        original.onkeyup=original.onblur=()=>{if(comparing)compare(false);};
+        window.addEventListener('blur',()=>{if(comparing)compare(false);});
+        const snapshot=()=>JSON.stringify({config,chosen,legacy});
+        function changed() {canvas.dispatchEvent(new Event('change',{bubbles:true}));}
+        function remember(old) {
+            if(!old||old===snapshot())return;
+            history.push(old);if(history.length>36)history.shift();future.length=0;
+            buttons();changed();
         }
-
-
-        function bind(id, key, isFloat = false) {
-            const range = document.getElementById(id);
-            const num = document.getElementById('n-' + id);
-            if (range) {
-                range.addEventListener('input', () => {
-                    let val = isFloat ? parseFloat(range.value) : parseInt(range.value);
-                    config[key] = val;
-                    if (num) num.value = val;
-                    runPreview();
-                });
+        function commit() {remember(pending);pending=null;}
+        function restore(from,to){
+            if(drag)return;
+            commit();if(!from.length)return;
+            to.push(snapshot());({config,chosen,legacy}=JSON.parse(from.pop()));
+            edit(masking()?mode:'edit');changed();
+        }
+        function change(fn,next='edit') {
+            commit();const old=snapshot();fn();legacy=null;edit(next);remember(old);
+        }
+        function place(el,x,y){el.style.left=x*100+'%';el.style.top=y*100+'%';}
+        function layout(){
+            const stage=$('stage'),s=Math.max(.001,Math.min((stage.clientWidth-44)/canvas.width,(stage.clientHeight-44)/canvas.height));
+            surface.style.width=canvas.width*s+'px';surface.style.height=canvas.height*s+'px';
+            const scale=Math.min(1,768/Math.max(canvas.width,canvas.height));
+            overlay.width=Math.max(1,Math.round(canvas.width*scale));overlay.height=Math.max(1,Math.round(canvas.height*scale));
+            showOverlay();geometry();
+        }
+        function showMask(){paintRippleMask(overlay,strokes(),objectMode()?'#ffbe4b':'#3ef0d5');}
+        function showOverlay(){
+            overlay.classList.toggle('route',!masking());
+            overlay.hidden=mode==='preview'||(!masking()&&!config.path.length);
+            if(masking()){showMask();return;}
+            if(overlay.hidden)return;
+            const g=overlay.getContext('2d'),w=overlay.width,h=overlay.height;
+            g.clearRect(0,0,w,h);g.save();
+            g.beginPath();
+            for(const [x,y] of config.path)g.lineTo(x*w,y*h);
+            g.lineWidth=4;g.strokeStyle='#0c2b4baa';g.stroke();
+            g.lineWidth=2;g.strokeStyle='#7dfcef';g.setLineDash([6,4]);g.stroke();
+            g.fillStyle='#7dfcef';
+            const end=config.path.at(-1);
+            g.beginPath();g.arc(end[0]*w,end[1]*h,4,0,Math.PI*2);g.fill();g.restore();
+        }
+        function syncEngine() {
+            if(refresh!==null)cancelAnimationFrame(refresh);refresh=null;
+            const src=window.img1Data||window.imgData||savedImage;
+            if(source!==src||!controller) {
+                controller?.();source=src;
+                controller=mount(canvas,ctx,{...config,imgSrc:src,ripplePreview:true,onResize:layout});
+            } else controller.update(config);
+        }
+        function clock(){
+            $('scrub').max=config.duration;$('scrub').value=t;
+            $('needle').style.left=t/config.duration*100+'%';
+            $('clock').textContent=t.toFixed(2)+' / '+Number(config.duration.toFixed(2))+' s';
+        }
+        function buttons(){
+            $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+            $('previewBtn').textContent=playing?'Ⅱ Pause':t>=config.duration?'▶ Replay':'▶ Play';
+            $('previewBtn').disabled=$('restart').disabled=!hasMotion();
+            for(const id of ['edit','paint','erase','path','float','unfloat'])$(id).setAttribute('aria-pressed',mode===id);
+            $('areaTools').hidden=!masking();
+            if(mode==='preview')overlay.hidden=true;
+            $('horizonLine').hidden=mode!=='edit'||config.shape!=='perspective';
+            $('horizonLine').style.top=(config.horizon??.35)*100+'%';
+            $('clearPath').disabled=!config.path.length;
+            $('unfloat').disabled=!config.floating.length;
+            $('softRow').hidden=!config.strokes.length;
+            $('floatRow').hidden=!config.floating.length;
+            $('pins').hidden=mode!=='edit';$('ring').hidden=mode!=='edit'||!active();
+            $('brushTip').hidden=true;
+            $('erase').disabled=$('resetMask').disabled=!config.strokes.length;
+            $('coverage').textContent=config.strokes.length?'Painted area':'Whole image';
+            $('mode').textContent=mode==='path'?'Draw path':objectMode()?'Floating object':masking()?(mode==='paint'?'Paint area':'Eraser'):mode==='edit'?'Edit points':playing?'Playing':'Preview';
+            $('hint').textContent=mode==='path'?'Draw a line on the water to replace the ripple path · Esc cancels':
+                masking()?(strokes().length>=72?'Stroke limit reached · Undo or clear this selection':
+                objectMode()?'Paint the object in gold, including its edges · Choose Done to see it float':
+                'Ripples appear only in the turquoise area · Choose Done to see the result'):
+                mode!=='edit'?'Select Edit points to make changes':
+                'Click to add · Drag a point to move it · Drag the gold handle to resize · Drag timeline markers to set timing';
+        }
+        function geometry(){
+            const p=active(),handle=$('handle');
+            if(!p||!handle)return;
+            const w=surface.clientWidth,h=surface.clientHeight;
+            const r=Math.min(w,h)*p.size*config.size*depthScale(config,p.y)/100;
+            const aspect=config.shape==='perspective' ? .46:config.shape==='ellipse' ? .63:1;
+            const ring=$('ring');
+            place(ring,p.x,p.y);ring.style.width=r*2+'px';ring.style.height=r*2*aspect+'px';
+            const sign=p.x<=.5?1:-1;
+            const offset=Math.min(Math.max(29,r),Math.max(p.x,1-p.x)*w-6);
+            place(handle,p.x+sign*offset/w,p.y);
+            handle.dataset.sign=sign;
+            $('scale').textContent='Point '+(chosen+1)+' · Size '+Math.round(p.size*100)+'%';
+        }
+        function labels(){
+            for(const key of fields) {
+                const el=$(key);
+                if(el.type==='checkbox')el.checked=config[key];else el.value=config[key];
+                const out=$('val-'+key);if(out)out.textContent=config[key]+(key==='density'?'':'%');
             }
-            if (num) {
-                num.addEventListener('input', () => {
-                    let val = isFloat ? parseFloat(num.value) : parseInt(num.value);
-                    if (isNaN(val)) return;
-                    config[key] = val;
-                    if (range) range.value = val;
-                    runPreview();
-                });
-            }
+            $('perspectiveHelp').hidden=config.shape!=='perspective';
+            $('volumeRow').hidden=config.sound==='off';
+            $('loop').disabled=config.seamless;
+            if(config.seamless)$('loop').checked=true;
+            $('duration').disabled=!!window.PlannerEffectTiming;
+            $('preset').value=config.preset;
+            $('intervalRow').hidden=!config.repeat;$('rainRow').hidden=!config.rain;
+            $('legacy').hidden=!legacy;
+            $('count').textContent=config.points.length+' / 12';
+            $('selected').hidden=!active();$('empty').hidden=!!active();
+            $('at').max=config.duration-.01;
+            if(active())$('at').value=Number(active().at.toFixed(2));
+            $('reverse').setAttribute('aria-pressed',config.direction==='in'||config.reverse);
         }
-
-        // Bind all controls
-        bind('start', 'startTime');
-        bind('interval', 'interval');
-        bind('freq', 'freq', true);
-        bind('speed', 'speed');
-        bind('amp', 'amp');
-        bind('decay', 'decay', true);
-
-        // Position inputs manually (since they have no slider)
-        bind('x', 'x', true);
-        bind('y', 'y', true);
-
-        // Count is special (no slider)
-        document.getElementById('count').addEventListener('input', (e) => {
-            config.count = parseInt(e.target.value);
-        });
-
-        // --- 4. Preview ---
-        document.getElementById('previewBtn').addEventListener('click', () => {
-            if (cleanupFunc) cleanupFunc();
-            cleanupFunc = runRipple(canvas, ctx, { ...config, imgSrc: window.imgData });
-        });
-
-        // --- 5. Download ---
-        // Rename the download button if running inside the Hub Iframe
-
-
-
-
-
-        function syncControl(id, value) {
-            const range = document.getElementById(id);
-            const num = document.getElementById('n-' + id);
-            if (range) range.value = value;
-            if (num) num.value = value;
-        }
-
-        window.MakerAPI = {
-            onImageLoaded: () => { if(typeof runPreview === 'function') { runPreview(); } else if(typeof run === 'function') { run(); } },
-            run: () => { if(typeof runPreview === 'function') { runPreview(); } else if(typeof run === 'function') { run(); } },
-            loadEditConfig: (incomingConfig = {}) => {
-                const numericKeys = ['x', 'y', 'startTime', 'count', 'interval', 'freq', 'speed', 'amp', 'decay'];
-                numericKeys.forEach((key) => {
-                    if (incomingConfig[key] === undefined) return;
-                    const nextValue = Number(incomingConfig[key]);
-                    if (Number.isNaN(nextValue)) return;
-                    config[key] = nextValue;
-                });
-
-                syncControl('x', config.x);
-                syncControl('y', config.y);
-                syncControl('start', config.startTime);
-                syncControl('interval', config.interval);
-                syncControl('freq', config.freq);
-                syncControl('speed', config.speed);
-                syncControl('amp', config.amp);
-                syncControl('decay', config.decay);
-
-                const countInput = document.getElementById('count');
-                if (countInput) countInput.value = config.count;
-
-                updateMarkerPosition();
-            },
-            getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.imgName}`,
-                    x: Number(config.x.toFixed(3)),
-                    y: Number(config.y.toFixed(3)),
-                    startTime: config.startTime,
-                    count: config.count,
-                    interval: config.interval,
-                    freq: config.freq,
-                    speed: config.speed,
-                    amp: config.amp,
-                    decay: config.decay
+        function markerTime(el,p){el.style.left=p.at/config.duration*100+'%';el.title='Point '+el.textContent+' · '+Number(p.at.toFixed(2))+' s';}
+        function markers(){
+            const pins=$('pins'),list=$('order'),track=$('track');
+            pins.replaceChildren();list.replaceChildren();track.replaceChildren($('needle'));
+            for(const [i,p] of config.points.entries()){
+                const pin=document.createElement('button'),btn=document.createElement('button'),dot=document.createElement('button');
+                pin.textContent=btn.textContent=dot.textContent=i+1;
+                pin.dataset.index=dot.dataset.index=i;
+                pin.classList.toggle('active',chosen===i);dot.classList.toggle('active',chosen===i);
+                btn.setAttribute('aria-pressed',chosen===i);
+                pin.title='Move ripple '+(i+1);place(pin,p.x,p.y);markerTime(dot,p);
+                btn.onclick=()=>{chosen=i;edit();};
+                pin.onkeydown=e=>{
+                    if(!e.key.startsWith('Arrow'))return;
+                    e.preventDefault();const n=e.shiftKey ? .05:.01;
+                    change(()=>{chosen=i;
+                        p.x=clamp(p.x+(e.key==='ArrowLeft'?-n:e.key==='ArrowRight'?n:0),0,1);
+                        p.y=clamp(p.y+(e.key==='ArrowUp'?-n:e.key==='ArrowDown'?n:0),0,1);
+                    });
+                    pins.children[i].focus();
                 };
-                return { engine: ENGINE, config: configObj };
+                dot.onkeydown=e=>{
+                    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+                    e.preventDefault();
+                    change(()=>{chosen=i;p.at=round(clamp(p.at+(e.key==='ArrowLeft'?-.1:.1),0,config.duration-.01));});
+                    track.children[i+1].focus();
+                };
+                pins.appendChild(pin);list.appendChild(btn);track.appendChild(dot);
+            }
+            if(active()){
+                const grip=document.createElement('button');grip.id='handle';grip.title='Resize this ripple';
+                grip.setAttribute('aria-label',grip.title);
+                grip.onkeydown=e=>{
+                    if(!e.key.startsWith('Arrow'))return;
+                    e.preventDefault();
+                    change(()=>active().size=round(clamp(active().size+(['ArrowUp','ArrowRight'].includes(e.key) ? .1:-.1),.1,3)));
+                    $('handle').focus();
+                };
+                pins.appendChild(grip);geometry();
+            }
+        }
+        function pause(){
+            if(frame!==null)cancelAnimationFrame(frame);
+            if(playing)controller?.pauseAudio();
+            frame=null;playing=false;
+        }
+        function sample(){
+            const start=active()?.at||0;
+            t=masking()?0:Math.min(start+Math.min((config.duration-start)*.48,75/config.speed),config.duration);
+            controller.paint(masking()?-1:t);clock();
+        }
+        function edit(next='edit'){
+            pause();mode=next;syncEngine();labels();markers();buttons();
+            showOverlay();sample();
+        }
+        function seek(value){
+            pause();mode='preview';t=clamp(value,0,config.duration);
+            controller.paint(t);clock();buttons();
+        }
+        function tick(now){
+            frame=null;
+            if(!playing)return;
+            if(now-last>=1000/30-.5){
+                t=clamp((now-epoch)/1000,0,config.duration);last=now;
+                controller.paint(t,true);clock();
+                if(t>=config.duration){
+                    if(!$('loop').checked){pause();buttons();return;}
+                    epoch+=config.duration*1000;
+                }
+            }
+            frame=requestAnimationFrame(tick);
+        }
+        function play(restart){
+            if(!hasMotion())return;
+            if(refresh!==null)syncEngine();
+            seek(restart||mode!=='preview'||t>=config.duration?0:t);
+            controller.playAudio();playing=true;epoch=performance.now()-t*1000;last=-Infinity;
+            buttons();frame=requestAnimationFrame(tick);
+        }
+        $('previewBtn').onclick=()=>{if(playing){pause();buttons();}else play(false);};
+        $('restart').onclick=()=>play(true);
+        $('scrub').oninput=e=>seek(+e.target.value);
+        $('edit').onclick=$('done').onclick=()=>edit();
+        $('paint').onclick=()=>edit('paint');$('erase').onclick=()=>edit('erase');
+        $('path').onclick=()=>edit('path');
+        $('clearPath').onclick=()=>change(()=>config.path=[]);
+        $('float').onclick=()=>edit('float');$('unfloat').onclick=()=>edit('unfloat');
+        $('resetFloat').onclick=()=>change(()=>config.floating=[]);
+        $('horizonLine').onkeydown=e=>{
+            if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+            e.preventDefault();
+            change(()=>config.horizon=round(clamp((config.horizon??.35)+(e.key==='ArrowDown' ? .01:-.01),0,.95)));
+        };
+        $('resetMask').onclick=()=>change(()=>config.strokes=[]);
+        $('choose').onclick=()=>$('img1Input').click();
+        $('undo').onclick=()=>restore(history,future);$('redo').onclick=()=>restore(future,history);
+        $('remove').onclick=()=>change(()=>{config.points.splice(chosen,1);chosen=Math.min(chosen,config.points.length-1);});
+        $('shuffle').onclick=()=>change(()=>config.seed=config.seed%100000+1);
+        $('reverse').onclick=()=>change(()=>{
+            if(config.direction==='alternate')config.reverse=!config.reverse;
+            else config.direction=config.direction==='in'?'out':'in';
+        });
+        $('preset').onchange=e=>change(()=>{
+            const preset=e.target.value;
+            const {points,strokes,duration,seed,floating,path,bob,softness,horizon,variation,seamless,sound,volume}=config;
+            config=rippleConfig({preset,...presets[preset],points,strokes,duration,seed,
+                floating,path,bob,softness,horizon:horizon??.35,variation,seamless,sound,volume});
+        });
+        $('at').onchange=e=>change(()=>active().at=round(clamp(+e.target.value,0,config.duration-.01)));
+        for(const key of fields) {
+            const el=$(key);
+            if(el.type==='range')el.oninput=()=>{
+                pending??=snapshot();pause();legacy=null;config[key]=+el.value;mode='edit';
+                labels();geometry();buttons();
+                if(refresh===null)refresh=requestAnimationFrame(()=>{refresh=null;syncEngine();sample();});
+            };
+            el.onchange=()=>{
+                const old=pending??snapshot();pending=null;
+                if(key==='duration'){
+                    const duration=clamp(+el.value||config.duration,.3,86400);
+                    for(const p of config.points)p.at=round(Math.min(duration-.01,p.at*duration/config.duration));
+                    config.duration=duration;
+                } else if(el.type==='checkbox')config[key]=el.checked;
+                else if(el.type==='range'||el.type==='number')config[key]=clamp(+el.value,+el.min,+el.max);
+                else config[key]=el.value;
+                if(key==='shape'&&config.shape==='perspective')config.horizon??=.35;
+                if(key==='seamless')$('loop').checked=config.seamless;
+                if(key==='direction'){
+                    config.reverse=false;
+                    if(config.direction==='alternate')config.repeat=true;
+                }
+                legacy=null;edit();remember(old);
+            };
+        }
+        function locationOf(e){
+            const b=surface.getBoundingClientRect();
+            return [round(clamp((e.clientX-b.left)/b.width,0,1)),round(clamp((e.clientY-b.top)/b.height,0,1))];
+        }
+        surface.onpointerdown=e=>{
+            if(drag||!e.isPrimary||e.button!==0)return;
+            e.preventDefault();
+            if(mode==='preview'){edit();return;}
+            commit();const before=snapshot(),[x,y]=locationOf(e);
+            if(mode==='path'){
+                config.path=[[x,y]];drag={route:true};showOverlay();
+            } else if(e.target.closest('#horizonLine')){
+                drag={horizon:true,initial:config.horizon??.35};
+            } else if(masking()){
+                if(strokes().length>=72)return;
+                const stroke={width:+$('brush').value/100,erase:mode==='erase'||mode==='unfloat',points:[[x,y]]};
+                strokes().push(stroke);drag={stroke};showMask();
+            } else if(e.target.id==='handle') {
+                drag={size:active().size,sign:+e.target.dataset.sign,clientX:e.clientX};
+            } else if(e.target.dataset.index!=null) {
+                chosen=Number(e.target.dataset.index);
+                drag={pin:e.target,point:{...active()}};
+            } else {
+                if(config.points.length>=12){$('hint').textContent='Delete a point to add another.';return;}
+                let at=0;
+                const spacing=Math.min(.45,config.duration/12);
+                while(config.points.some(p=>Math.abs(p.at-at)<spacing*.45))at+=spacing;
+                at=Math.min(config.duration-.01,at);
+                config.points.push({x,y,size:1,at:round(at)});chosen=config.points.length-1;
+                markers();drag={pin:$('pins').children[chosen],point:{...active()},added:true};
+            }
+            Object.assign(drag,{id:e.pointerId,before,x,y});
+            surface.setPointerCapture(e.pointerId);
+        };
+        surface.onpointermove=e=>{
+            if(!drag&&!masking())return;
+            const [x,y]=locationOf(e);
+            if(masking()){
+                const tip=$('brushTip');tip.hidden=false;place(tip,x,y);
+                tip.style.width=tip.style.height=+ $('brush').value*.01*Math.min(surface.clientWidth,surface.clientHeight)+'px';
+            }
+            if(drag?.id!==e.pointerId)return;
+            const d=drag;
+            if(d.stroke||d.route) {
+                const pts=d.route?config.path:d.stroke.points,prev=pts.at(-1);
+                if(Math.hypot(x-prev[0],y-prev[1])<.002)return;
+                if(pts.length>=256)pts.splice(0,pts.length,...pts.filter((_,i)=>i%2===0));
+                pts.push([x,y]);showOverlay();
+            } else {
+                const p=active();
+                if(d.horizon) {
+                    config.horizon=round(clamp(d.initial+y-d.y,0,.95));
+                    $('horizonLine').style.top=config.horizon*100+'%';
+                } else if(d.size) {
+                    const ratio=surface.clientWidth/Math.min(surface.clientWidth,surface.clientHeight)/depthScale(config,p.y);
+                    p.size=round(clamp(d.size+d.sign*(e.clientX-d.clientX)/surface.clientWidth*ratio*100/config.size,.1,3));
+                } else {
+                    p.x=round(clamp(d.point.x+x-d.x,0,1));p.y=round(clamp(d.point.y+y-d.y,0,1));
+                    place(d.pin,p.x,p.y);
+                }
+                geometry();
+                if(refresh===null)refresh=requestAnimationFrame(()=>{refresh=null;syncEngine();sample();});
             }
         };
+        surface.onpointerleave=()=>$('brushTip').hidden=true;
+        surface.onpointerup=e=>{
+            if(drag?.id!==e.pointerId)return;
+            surface.onpointermove(e);
+            const d=drag;drag=null;
+            if(d.route&&config.path.length<2){
+                ({config,chosen,legacy}=JSON.parse(d.before));edit('path');return;
+            }
+            const moved=d.route||d.horizon&&d.initial!==config.horizon||d.added||d.stroke||d.size&&d.size!==active().size||d.pin&&(d.point.x!==active().x||d.point.y!==active().y);
+            if(moved)legacy=null;
+            edit(d.route?'edit':mode);if(moved)remember(d.before);
+            if(d.route)play(true);
+        };
+        function abortDrag(){
+            if(!drag)return;
+            ({config,chosen,legacy}=JSON.parse(drag.before));drag=null;edit(mode);
+        }
+        surface.onlostpointercapture=surface.onpointercancel=abortDrag;
+        const track=$('track');
+        track.onpointerdown=e=>{
+            if(drag||!e.isPrimary||e.button!==0)return;
+            e.preventDefault();pause();
+            drag={id:e.pointerId,before:snapshot(),dot:e.target.closest('button'),track:true,x:e.clientX};
+            track.setPointerCapture(e.pointerId);
+            if(drag.dot)chosen=Number(drag.dot.dataset.index);
+            else track.onpointermove(e);
+        };
+        track.onpointermove=e=>{
+            if(drag?.id!==e.pointerId||!drag.track)return;
+            const rect=track.getBoundingClientRect();
+            const value=clamp((e.clientX-rect.left)/rect.width,0,1)*config.duration;
+            if(!drag.dot){seek(value);return;}
+            if(!drag.moved&&Math.abs(e.clientX-drag.x)<3)return;
+            drag.moved=true;
+            t=active().at=round(Math.min(value,config.duration-.01));
+            markerTime(drag.dot,active());$('at').value=t;clock();
+            $('hint').textContent='Point '+(chosen+1)+' starts at '+t+' s';
+        };
+        track.onpointerup=e=>{
+            if(drag?.id!==e.pointerId||!drag.track)return;
+            track.onpointermove(e);
+            const d=drag;drag=null;
+            if(!d.dot)return;
+            if(d.moved)legacy=null;
+            edit();if(d.moved)remember(d.before);
+        };
+        track.onlostpointercapture=track.onpointercancel=abortDrag;
+        document.addEventListener('keydown',e=>{
+            if(e.key==='Escape'){if(drag)abortDrag();else edit();return;}
+            if(drag||e.target.matches('input,textarea,select'))return;
+            const k=e.key.toLowerCase();
+            if((e.metaKey||e.ctrlKey)&&(k==='y'||k==='z')){
+                e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click();
+            } else if(k==='delete'&&active()&&mode==='edit')$('remove').click();
+        });
+        function loadEditConfig(input={}) {
+            history.length=future.length=0;pending=drag=null;
+            savedImage=typeof input.imgSrc==='string'?input.imgSrc:'';
+            const timing=window.PlannerEffectTiming?.plannerDuration;
+            legacy=null;
+            if(input.version!==2 && ('count' in input||'amp' in input||'x' in input)) {
+                legacy={x:.5,y:.5,startTime:0,count:1,interval:800,freq:.02,speed:15,amp:20,decay:.03};
+                for(const key of Object.keys(legacy))if(Number.isFinite(+input[key]))legacy[key]=+input[key];
+                config=rippleConfig({duration:timing||initial,points:[{x:legacy.x,y:legacy.y,at:legacy.startTime/1000}],
+                    strength:Math.abs(legacy.amp)*2.75,speed:legacy.speed*100/15,
+                    repeat:legacy.count>1||legacy.count<0,interval:legacy.interval/1000});
+            } else config=rippleConfig({duration:initial,...input,plannerDuration:timing});
+            $('loop').checked=config.seamless;
+            chosen=config.points.length?0:-1;edit();
+        }
+        window.MakerAPI={
+            run(){edit();if(window.PlannerEffectTiming)play(true);},
+            onImageLoaded:()=>edit(),loadEditConfig,
+            getExportJSON: () => {
+                const file=window.name1||window.imgName||savedImage;
+                const imgSrc=file&&!file.includes('/')?'img/'+file:file;
+                const value=typeof legacy!=='undefined'&&legacy||config;
+                if(value.version===2)return {enabled:true,name:'Ripple',engine:ENGINE,maker:'effects/ripple-maker.html',
+                    config:{...JSON.parse(JSON.stringify(value)),imgSrc}};
+                return {engine:ENGINE,config:{imgSrc,x:Number(value.x.toFixed(3)),y:Number(value.y.toFixed(3)),
+                    startTime:value.startTime,count:value.count,interval:value.interval,freq:value.freq,
+                    speed:value.speed,amp:value.amp,decay:value.decay}};
+            }
+        };
+        const observer=new ResizeObserver(()=>{cancelAnimationFrame(resize);resize=requestAnimationFrame(layout);});
+        observer.observe($('stage'));
+        document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();buttons();}});
+        window.addEventListener('pagehide',()=>{
+            observer.disconnect();cancelAnimationFrame(resize);cancelAnimationFrame(refresh);
+            pause();controller?.();
+        });
+        if(window.parent!==window)$('export').hidden=true;
+        edit();
     </script>
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

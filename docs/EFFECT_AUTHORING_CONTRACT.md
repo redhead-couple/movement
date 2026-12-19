@@ -82,6 +82,19 @@ export function mount(canvas, ctx, config) {
 
 During player playback, `config.preloadedImages` contains independent decoded image nodes prepared for that effect instance. `createEffectImage` consumes those nodes without starting another request. In maker preview or a standalone mount, it safely falls back to a new browser image. If the engine has a `normalizeConfig` function, it must preserve `preloadedImages` as a map-like runtime value; never serialize it into exported effect JSON. The web player imports the helper normally, and both portable exporters inline it automatically.
 
+### Optional slide playback clock
+
+Player mounts supply a runtime-only `config.playbackClock.getTime(rafTimestamp)`
+in seconds. The per-slide clock stays at zero during preparation, follows the
+primary slide audio (including buffering and seeks), and uses monotonic elapsed
+time for slides without audio. Pausing freezes the last rendered time; restarting
+or navigating creates a fresh clock. Pass the rAF timestamp to share exactly the
+same sample with foreground text and other consumers in that browser frame.
+Frame animation uses this optional clock; older/custom engines may ignore it.
+Standalone/maker hosts need not provide it and engines must retain a local-clock
+fallback. Never serialize the clock into effect JSON. Transition timing and the
+existing `playbackStartDelayMs` hint for other engines are unchanged.
+
 ## 4. Maker contract
 
 The maker is a small visual editor, not a developer configuration screen. It should:

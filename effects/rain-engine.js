@@ -1,8 +1,8 @@
 // effects/rain-engine.js
 
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let particles = [];
     let animationId = null;
@@ -171,4 +171,8 @@ export function mount(canvas, ctx, config) {
         active = false;
         cancelAnimationFrame(animationId);
     };
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

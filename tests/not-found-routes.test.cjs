@@ -10,7 +10,8 @@ const test = require('node:test');
 const { sessionData, databaseSource } = require('./helpers/session-fixture.cjs');
 
 const applicationRoot = path.resolve(__dirname, '..');
-const diagnostics = /\b(?:fatal error|warning|notice|deprecated|parse error)(?:<\/b>)?:|\b(?:stack trace:|uncaught (?:error|exception)|undefined constant)\b/i;
+// A hyphenated CSS selector such as .ending-notice:not([hidden]) is not a PHP notice.
+const diagnostics = /\b(?:fatal error|warning|(?<!-)notice|deprecated|parse error)(?:<\/b>)?:|\b(?:stack trace:|uncaught (?:error|exception)|undefined constant)\b/i;
 const privateMarkers = ['M06_PRIVATE_TITLE', 'M06_PRIVATE_DESCRIPTION', 'M06_PRIVATE_MEDIA', 'M06_CONFIG_SECRET'];
 
 function request(port, requestPath, cookie) {

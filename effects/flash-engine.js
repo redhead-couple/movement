@@ -1,8 +1,8 @@
 // effects/flash-engine.js
 
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let animationId = null;
     let baseImage = null;
@@ -27,6 +27,7 @@ export function mount(canvas, ctx, config) {
     let currentExposure = cfg.triggerAtStart ? 0 : cfg.intensity;
     let state = 'attack'; // 'attack' (getting bright), 'hold', 'decay' (fading)
     let holdTimer = 0;
+    let plannerStart = null;
 
     // 1. Load Image
     if (cfg.imgSrc) {
@@ -46,7 +47,7 @@ export function mount(canvas, ctx, config) {
         }
     }
 
-    function loop() {
+    function loop(timestamp) {
         if (!active) return;
         const w = canvas.width;
         const h = canvas.height;
@@ -76,6 +77,15 @@ export function mount(canvas, ctx, config) {
             if (currentExposure < 0.01) currentExposure = 0;
         }
 
+        // A planner flash stretches the complete attack/hold/decay curve.
+        if (plannerEffectDuration(config)) {
+            if (plannerStart === null) plannerStart = timestamp;
+            const attack = Math.max(1, cfg.intensity / Math.max(.01, cfg.speed * .1));
+            const hold = Math.max(0, cfg.hold);
+            const decay = Math.log(.01 / Math.max(.01, cfg.intensity)) / Math.log(Math.max(.01, Math.min(.999, cfg.decay)));
+            const frame = Math.min(1, (timestamp - plannerStart) / (plannerEffectDuration(config) * 1000)) * (attack + hold + decay);
+            currentExposure = frame < attack ? cfg.intensity * frame / attack : frame < attack + hold ? cfg.intensity : cfg.intensity * Math.pow(Math.max(.01, Math.min(.999, cfg.decay)), frame - attack - hold);
+        }
         // --- DRAW ---
         ctx.globalCompositeOperation = 'source-over';
 
@@ -123,4 +133,8 @@ export function mount(canvas, ctx, config) {
         active = false;
         cancelAnimationFrame(animationId);
     };
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

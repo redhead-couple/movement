@@ -37,6 +37,6 @@
     },
     {
         "Category": "Experimental",
-        "engines": "soft-glow"
+        "engines": "soft-glow, adding-items-into-area"
     }
 ]

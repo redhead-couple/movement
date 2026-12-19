@@ -1,4 +1,4 @@
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
 export const MAX_ANIMATED_PIXELS = 2073600;
 export const MAX_ANIMATED_DIMENSION = 4096;
@@ -43,7 +43,7 @@ export function normalizeConfig(config) {
     return {
         imgSrc: typeof input.imgSrc === 'string' ? input.imgSrc.trim() : DEFAULTS.imgSrc,
         startDelay: clamp(safeNumber(input.startDelay, DEFAULTS.startDelay), 0, 5),
-        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, 20),
+        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, plannerEffectDuration(input) || 20),
         pulseCount: Math.round(clamp(safeNumber(input.pulseCount, DEFAULTS.pulseCount), 1, 12)),
         pulseSpeed: clamp(safeNumber(input.pulseSpeed, DEFAULTS.pulseSpeed), 20, 100),
         spacing: clamp(safeNumber(input.spacing, DEFAULTS.spacing), 0, 70),
@@ -94,7 +94,7 @@ export function calculatePulseEnvelope(progress, config) {
     return pulseEnvelopeForConfig(clamp(safeNumber(progress, 0), 0, 1), normalizeConfig(config));
 }
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let cleaned = false;
     let cfg = normalizeConfig(config);
@@ -405,4 +405,8 @@ export function mount(canvas, ctx, config) {
         };
     };
     return cleanup;
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

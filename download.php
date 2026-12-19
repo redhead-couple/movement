@@ -5,17 +5,15 @@ require_once __DIR__ . '/server/core/web-session.php';
 enforceProductionHttps();
 setWebPageDiscovery(true);
 
-// Deploy this page together with the versioned files in downloads/.
-$version = '0.1.0-alpha.8';
+// Use the published GitHub release and its exact asset names.
+$version = '0.1.0-alpha.12';
 $repositoryUrl = 'https://github.com/redhead-couple/movement';
-$downloadBase = '/downloads/' . $version . '/';
-$releaseName = "Movement Timeline Studio-Authoring-Kit-{$version}-x64.zip";
-$installerName = "Movement Timeline Studio-Setup-{$version}-x64.exe";
-$releaseUrl = $downloadBase . rawurlencode($releaseName);
-$installerUrl = $downloadBase . rawurlencode($installerName);
+$downloadBase = "{$repositoryUrl}/releases/download/v{$version}";
+$releaseUrl = "{$downloadBase}/Movement.Timeline.Studio-Authoring-Kit-{$version}-x64.zip";
+$installerUrl = "{$downloadBase}/Movement.Timeline.Studio-Setup-{$version}-x64.exe";
 $checksumUrl = $releaseUrl . '.sha256';
 $installerChecksumUrl = $installerUrl . '.sha256';
-$releasePageUrl = $downloadBase . 'release-notes.txt';
+$releasePageUrl = "{$repositoryUrl}/releases/tag/v{$version}";
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -365,19 +363,19 @@ $releasePageUrl = $downloadBase . 'release-notes.txt';
                     </div>
 
                     <a class="button-primary download-button" href="<?= htmlspecialchars($releaseUrl, ENT_QUOTES, 'UTF-8') ?>">
-                        Download the Windows x64 Authoring Kit
+                        Download Authoring Kit (ZIP)
                     </a>
                     <a class="button-secondary download-button" href="<?= htmlspecialchars($installerUrl, ENT_QUOTES, 'UTF-8') ?>">
-                        Download the Windows x64 Installer
+                        Download Installer (EXE)
                     </a>
-                    <p class="release-note">The recommended Windows download. Extract the complete ZIP, then run <strong>Movement Timeline Studio.exe</strong>.</p>
-                    <p class="release-note">Prefer an installed app? Run the Installer to install or update Movement on your computer.</p>
+                    <p class="release-note">Choose the portable ZIP for editable source files. Extract it into a new folder and run <strong>Movement Timeline Studio.exe</strong>.</p>
+                    <p class="release-note">Choose the installer for Windows shortcuts. Close Movement before installing or updating.</p>
                     <div class="release-links">
                         <a href="<?= htmlspecialchars($checksumUrl, ENT_QUOTES, 'UTF-8') ?>">Authoring Kit checksum</a>
                         <a href="<?= htmlspecialchars($installerChecksumUrl, ENT_QUOTES, 'UTF-8') ?>">Installer checksum</a>
                         <a href="<?= htmlspecialchars($releasePageUrl, ENT_QUOTES, 'UTF-8') ?>">Release notes</a>
                     </div>
-                    <p class="release-note">Each download has a SHA-256 checksum file for verifying its integrity.</p>
+                    <p class="release-note">Both downloads are hosted on GitHub and include separate SHA-256 checksum files.</p>
                     <p class="release-note">This Windows Alpha build is currently unsigned. Windows may show an Unknown Publisher or SmartScreen warning.</p>
                 </aside>
             </div>
@@ -387,7 +385,7 @@ $releasePageUrl = $downloadBase . 'release-notes.txt';
             <div class="wrap">
                 <div class="download-section-heading">
                     <div>
-                        <p class="eyebrow">Start in three steps</p>
+                        <p class="eyebrow">Portable Authoring Kit</p>
                         <h2>From download to a local workspace.</h2>
                     </div>
                     <p>
@@ -432,7 +430,7 @@ $releasePageUrl = $downloadBase . 'release-notes.txt';
                             <p class="eyebrow">Requirements</p>
                             <h3>Built for Windows x64</h3>
                             <p>
-                                Normal use does not require PHP, MySQL, Node.js, or an internet connection. Keep backups of important work before replacing the extracted application folder with a newer release.
+                                Normal use does not require PHP, MySQL, Node.js, or an internet connection. Back up your projects and custom components before updating. Keep your old Kit and its workspace intact. Extract the new ZIP into a separate folder. Follow the <a href="<?= htmlspecialchars($releasePageUrl, ENT_QUOTES, 'UTF-8') ?>">release notes</a> to copy your workspace or transfer slideshows between editions.
                             </p>
                         </div>
                     </section>

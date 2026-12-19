@@ -51,8 +51,17 @@ interface Slide {
     /** The rich-text or plaintext body for the slide's caption/content */
     text: string;
 
-    /** The duration of the slide in seconds */
-    seconds: number;
+    /** Fixed duration in seconds. A positive value takes precedence over afterSpeechSeconds.
+     * A shorter override stops remaining slide audio; a longer one holds after speech.
+     */
+    seconds?: number;
+
+    /** Nonnegative delay after speech ends, including zero for immediate advance.
+     * Without speech (audioLayers[0].src), this is the entire slide duration.
+     * Omit both timing fields for Auto, which waits 0.8 seconds after speech
+     * or shows a slide without speech for 5 seconds. Other audio does not set timing.
+     */
+    afterSpeechSeconds?: number;
 
     /** Fallback string identifier for the transition type */
     transition: string;
@@ -235,9 +244,10 @@ Example text entry:
   Null duration means through slide end. Zero duration is never shown. Fades are
   contained within the visibility interval and may overlap; the smaller opacity
   wins. An unknown narration duration cannot provide a predicted end fade.
-- Playback starts the text clock with slide timing. With narration, its currentTime
-  controls the text clock and its duration defines the slide-end fade. Without
-  narration, the slide timer controls it. Navigation clears the old clock. Pause
+- Playback starts the text clock with slide timing. Auto follows narration through
+  its end. After speech continues the clock for the specified delay and includes
+  it in the slide-end fade. Fixed duration and slides without narration use the
+  slide timer. Navigation clears the old clock. Pause
   freezes text, while Resume restarts the slide as the existing player does.
 - Slides containing native text preserve the background image aspect ratio,
   background effect canvas ratio, or 16:9 without a visual background. The visual

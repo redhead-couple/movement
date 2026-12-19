@@ -75,7 +75,7 @@ function loadEngineHarness({ reducedMotion = false, hidden = false } = {}) {
 
   const source = loadEffectEngineSource(enginePath)
     + '\n;globalThis.__zoom = {'
-    + 'MAX_ANIMATED_PIXELS, TARGET_FPS, DEFAULTS, normalizeConfig, calculateCappedSize, mount};';
+    + 'MAX_ANIMATED_PIXELS, TARGET_FPS, DEFAULTS, normalizeConfig, calculateCappedSize, zoomImageRect, resizeZoomState, mount};';
   const sandbox = {
     Image: FakeImage,
     document,
@@ -169,6 +169,7 @@ test('normalization preserves legacy opacity and bounds malformed input and anim
   assert.equal(legacy.startOpacity, 1);
   assert.equal(legacy.endOpacity, 1);
   assert.equal(legacy.duration, 0.5);
+  assert.equal(api.normalizeConfig({duration:92.75}).duration,92.75,'long speech timing must not be capped at 20 seconds');
 
   const malformed = api.normalizeConfig({
     zoomStart: 0,
@@ -311,7 +312,7 @@ test('replay reuses decoded media, instances stay local, missing media stays idl
   reduced();
 });
 
-test('maker exports and restores both opacity controls with matched defaults and a debounced reusable preview', () => {
+test('maker restores legacy settings and switches between independent Start, End and animation modes', () => {
   const maker = fs.readFileSync(makerPath, 'utf8');
   const { api } = loadEngineHarness();
   const expectedControls = {
@@ -330,12 +331,12 @@ test('maker exports and restores both opacity controls with matched defaults and
     assert.match(maker, new RegExp(`${key}: cfg\\.${key}`));
   }
   const startControls = maker.match(/<div class="group" id="startControls">([\s\S]*?)<\/div>\s*<div class="group" id="endControls">/);
-  const endControls = maker.match(/<div class="group" id="endControls">([\s\S]*?)<\/div>\s*<div class="group">\s*<h4>4\. Timing/);
+  const endControls = maker.match(/<div class="group" id="endControls">([\s\S]*?)<\/div>\s*<\/details>/);
   assert.ok(startControls && /Start Opacity/.test(startControls[1]), 'Start Opacity must be visible in the START State group');
   assert.ok(endControls && /End Opacity/.test(endControls[1]), 'End Opacity must be visible in the END State group');
   assert.doesNotMatch(maker, /id="advancedControls"/);
   assert.match(maker, /const PREVIEW_DEBOUNCE_MS = 140/);
-  assert.match(maker, /controller\.restart\(previewConfig\(\)\)/);
+  assert.match(maker, /preview\.render\(window.imgData \|\| savedImageRef, mode\)/);
   assert.match(maker, /addEventListener\('input',[\s\S]*?schedulePreview\(\)/);
   assert.match(maker, /function loadEditConfig\(config\)/);
   assert.match(maker, /CONTROL_KEYS\.forEach\(key => setControlValue\(key, normalized\[key\]\)\)/);
@@ -354,6 +355,10 @@ test('maker exports and restores both opacity controls with matched defaults and
       id,
       value: '',
       textContent: '',
+      hidden: false,
+      attributes: {},
+      style: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
       listeners: new Map(),
       addEventListener(type, listener) { this.listeners.set(type, listener); }
     };
@@ -364,33 +369,46 @@ test('maker exports and restores both opacity controls with matched defaults and
     element(key);
     element(`val-${key}`);
   }
-  for (const id of ['easing', 'runBtn', 'copyStartToEnd']) element(id);
+  for (const id of ['easing', 'runBtn', 'copyStartToEnd', 'swapStartEnd', 'startBtn', 'endBtn', 'startControls', 'endControls', 'preview-help', 'preciseAdjustments']) element(id);
   const canvas = element('cvs');
   canvas.getContext = () => createContextRecorder();
   const mounts = [];
-  function mountStub(_canvas, _ctx, config) {
-    const controller = () => {};
-    controller.restart = nextConfig => mounts.push(nextConfig);
-    mounts.push(config);
-    return controller;
-  }
   const makerWindow = {
     imgData: '',
     imgName: '',
+    location: { search: '?soundSeconds=7.392' },
     addEventListener() {}
   };
   const moduleSource = maker.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
-    .replace(/^\s*import[^\n]+\n/, '');
+    .replace(/^\s*import[^\n]+\n/gm, '');
   const makerSandbox = {
     DEFAULTS: api.DEFAULTS,
     normalizeConfig: api.normalizeConfig,
-    mount: mountStub,
+    createZoomPreview: (_canvas, config) => ({render(source, mode) { mounts.push({ ...config, source, mode }); }, dispose() {}}),
     document: { getElementById: id => elements.get(id) || null },
     window: makerWindow,
+    URLSearchParams,
     setTimeout: () => 1,
     clearTimeout() {}
   };
   vm.runInNewContext(moduleSource, makerSandbox, { filename: makerPath });
+  assert.equal(elements.get('duration').value, '9.4');
+  assert.equal(makerWindow.MakerAPI.getExportJSON().config.duration, 9.4);
+  assert.equal(mounts.at(-1).mode, 'start');
+  assert.equal(elements.get('endControls').hidden, true);
+  const click = id => elements.get(id).listeners.get('click')();
+  click('endBtn');
+  assert.equal(mounts.at(-1).mode, 'end');
+  assert.equal(elements.get('startControls').hidden, true);
+  assert.equal(elements.get('endControls').hidden, false);
+  const before = JSON.stringify(makerWindow.MakerAPI.getExportJSON());
+  click('runBtn');
+  assert.equal(mounts.at(-1).mode, 'play');
+  assert.equal(elements.get('startControls').hidden, true);
+  assert.equal(elements.get('endControls').hidden, true);
+  click('startBtn');
+  assert.equal(mounts.at(-1).mode, 'start');
+  assert.equal(JSON.stringify(makerWindow.MakerAPI.getExportJSON()), before);
 
   const oldConfig = {
     imgSrc: 'img/legacy.jpg',
@@ -419,7 +437,56 @@ test('maker exports and restores both opacity controls with matched defaults and
   const opacityExport = makerWindow.MakerAPI.getExportJSON();
   assert.equal(opacityExport.config.startOpacity, 0.15);
   assert.equal(opacityExport.config.endOpacity, 0.85);
+  click('copyStartToEnd');
+  assert.equal(mounts.at(-1).mode, 'end');
+  const copied = makerWindow.MakerAPI.getExportJSON().config;
+  assert.equal(copied.zoomEnd, copied.zoomStart);
+  assert.equal(copied.endOpacity, copied.startOpacity);
   assert.equal(mounts.length >= 3, true);
+});
+
+test('static state preview survives pending images, delay, visibility and reduced motion without scheduling animation', () => {
+  for (const reducedMotion of [false, true]) {
+    const h = loadEngineHarness({ reducedMotion });
+    const canvas = {}, ctx = createContextRecorder();
+    const controller = h.api.mount(canvas, ctx, { imgSrc: 'image', startDelay: 3, startOpacity: .2, endOpacity: .8 });
+    controller.showState(1);
+    h.loadImage(0, 1600, 900);
+    assert.equal(ctx.opacityAssignments.at(-2), .8);
+    assert.equal(h.frames.size + h.timers.size, 0);
+    controller.showState(0, { zoomStart: .5 });
+    assert.equal(ctx.opacityAssignments.at(-2), .2);
+    assert.equal(ctx.drawCalls.at(-1)[3], 3200);
+    h.document.hidden = true; h.listeners.get('visibilitychange')();
+    h.document.hidden = false; h.listeners.get('visibilitychange')();
+    assert.equal(h.frames.size + h.timers.size, 0);
+    controller.restart();
+    assert.equal(h.images.length, 1, 'state changes reuse the decoded surface');
+    if (!reducedMotion) assert.equal(h.timers.size, 1);
+    controller.showState(1);
+    assert.equal(h.frames.size + h.timers.size, 0, 'switching modes cancels playback');
+    controller();
+    const count = ctx.drawCalls.length;
+    controller.showState(0); assert.equal(ctx.drawCalls.length, count);
+  }
+});
+
+test('corner resizing keeps the opposite image corner fixed and obeys zoom/pan limits', () => {
+  const { api } = loadEngineHarness();
+  const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`);
+  const corners = [[0,0],[1,0],[1,1],[0,1]];
+  for (const zoom of [.1,.6,1,2.4,5]) for (const x of [0,.25,.5,1]) for (const y of [0,.5,1]) for (let corner=0;corner<4;corner++) {
+    for (const delta of [-500,75,10000]) {
+      const initial = {zoom,x,y}, rect = api.zoomImageRect(zoom,x,y,1600,900);
+      const result = api.resizeZoomState(initial,corner,delta,delta/2,1600,900);
+      const after = api.zoomImageRect(result.zoom,result.x,result.y,1600,900);
+      const [fx,fy] = corners[(corner+2)%4];
+      near(rect.x+fx*rect.width, after.x+fx*after.width);
+      near(rect.y+fy*rect.height, after.y+fy*after.height);
+      assert.ok(result.zoom >= .1 && result.zoom <= 5);
+      assert.ok(result.x >= 0 && result.x <= 1 && result.y >= 0 && result.y <= 1);
+    }
+  }
 });
 
 test('portable player includes the same Zoom engine once for background and foreground placements', () => {

@@ -1,4 +1,4 @@
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
 export const MAX_ANIMATED_PIXELS = 2073600;
 export const MAX_ANIMATED_DIMENSION = 4096;
@@ -39,7 +39,7 @@ export function normalizeConfig(config) {
         imgSrc: typeof input.imgSrc === 'string' ? input.imgSrc.trim() : DEFAULTS.imgSrc,
         count: Math.round(clamp(safeNumber(input.count, DEFAULTS.count), 12, MAX_FRAGMENT_COUNT)),
         spread: clamp(safeNumber(input.spread, DEFAULTS.spread), 40, 180),
-        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, 8),
+        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, plannerEffectDuration(input) || 8),
         randomness: clamp(safeNumber(input.randomness, DEFAULTS.randomness), 0, 100),
         startDelay: clamp(safeNumber(input.startDelay, DEFAULTS.startDelay), 0, 5),
         preloadedImages: input.preloadedImages && typeof input.preloadedImages.get === 'function' ? input.preloadedImages : new Map(),
@@ -135,7 +135,7 @@ function smoothstep(value) {
     return value * value * (3 - 2 * value);
 }
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let cleaned = false;
     let cfg = normalizeConfig(config);
@@ -443,4 +443,8 @@ export function mount(canvas, ctx, config) {
 
     cleanup.restart = restart;
     return cleanup;
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

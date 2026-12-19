@@ -53,6 +53,20 @@ if ($example !== '') {
         respondNotFoundPage();
     }
 
+    // A library launch checks the current saved flow after the existing access checks.
+    // Editor previews and direct/public playback retain their existing policy.
+    if ($isOwner && ($_GET['fromLibrary'] ?? '') === '1'
+        && (!is_string($data['openingImage'] ?? null) || trim($data['openingImage']) === '')) {
+        setWebPageDiscovery(false);
+        $editUrl = '/edit/' . rawurlencode($project) . '/';
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            . webRobotsMeta() . '<title>Opening Image required</title><link rel="stylesheet" href="/assets/app.css"></head><body>'
+            . '<main><h1>Opening Image required</h1><p>Add an Opening Image in Edit before playing the full presentation from the library.</p>'
+            . '<p>You can still save a draft and use Play from Current Slide.</p><a href="'
+            . htmlspecialchars($editUrl, ENT_QUOTES, 'UTF-8') . '">Edit slideshow</a> <a href="/dashboard.php">Back to library</a></main></body></html>';
+        exit;
+    }
+
     $mediaBase = $paths['mediaWebDir'];
 }
 

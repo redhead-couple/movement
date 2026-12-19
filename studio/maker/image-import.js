@@ -18,7 +18,9 @@
         return aa.length - bb.length || (a < b ? -1 : a > b ? 1 : 0);
     }
     function pattern(name) {
-        const m = String(name).match(/^(.*?)(\d+)(\.[^.]+)$/);
+        // Exported frames can carry a delay after their index (frame_000_delay-0.03s.webp).
+        // Keep that suffix exact so unrelated names/extensions are not grouped together.
+        const m = String(name).match(/^(.*?)(\d+)((?:_delay-\d+(?:\.\d+)?s)?\.[^.]+)$/);
         return m ? { prefix: m[1], number: BigInt(m[2]), suffix: m[3] } : null;
     }
     function sameSequence(a, b) {

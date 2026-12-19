@@ -1,4 +1,4 @@
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
 export const MAX_TOTAL_SURFACE_PIXELS = 2073600;
 export const CURSOR_CELL_SIZE = 160;
@@ -166,7 +166,7 @@ function createCursorAtlas() {
     return atlas;
 }
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let cleaned = false;
     let cfg = normalizeConfig(config);
@@ -325,7 +325,7 @@ export function mount(canvas, ctx, config) {
         if (!active || isHidden()) return;
         if (!startTimestamp) startTimestamp = timestamp;
         const elapsedMs = Math.max(0, timestamp - startTimestamp);
-        const elapsedSeconds = elapsedMs / 1000;
+        const elapsedSeconds = elapsedMs / 1000 * (plannerEffectDuration(config) ? cycleDuration() / plannerEffectDuration(config) : 1);
         const completed = elapsedSeconds >= cycleDuration();
         if (!lastPaintTimestamp || timestamp - lastPaintTimestamp >= frameInterval || completed) {
             renderFrame(completed ? cycleDuration() : elapsedSeconds);
@@ -514,4 +514,402 @@ export function mount(canvas, ctx, config) {
 
     cleanup.restart = restart;
     return cleanup;
+}
+
+
+// Multiple actions use a seekable timeline. Slides without an actions array
+// continue to use the original pointer-to-hand animation above.
+const actionTypes=['click','double','right','hover','hold','drag'];
+const cursorTypes=['arrow','pointer','hand','finger','pencil','laser'];
+const effects=['ring','ripple','flash','pulse','press'];
+const seconds=v=>clamp(safeNumber(v,0),0,86400);
+const fraction=v=>clamp(safeNumber(v,0),0,1);
+const point=p=>({x:fraction(p?.x),y:fraction(p?.y)});
+
+function cleanPath(path) {
+    if (!Array.isArray(path)) return [];
+    // Endpoints come from the editable markers, never from a stale recording.
+    const list=[];
+    for (const p of path.slice(0,240)) {
+        if (!Array.isArray(p) || !(p[0]>(list.at(-1)?.[0]||0) && p[0]<1)) continue;
+        list.push([fraction(p[0]),fraction(p[1]),fraction(p[2])]);
+    }
+    return list;
+}
+
+export function cursorPlan(input={}) {
+    const base=normalizeConfig(input);
+    const total=plannerEffectDuration(input)||clamp(safeNumber(input.duration,5),.15,86400);
+    const entrance=['fade','pop'].includes(input.entrance)?input.entrance:'instant';
+    const exit=['instant','pop'].includes(input.exit)?input.exit:'fade';
+    // Keep the sequence inside the slide window, including visible pauses.
+    // Leave room for motion even when Planner shortens a saved sequence.
+    const before=seconds(input.pauseBefore),after=seconds(input.pauseAfter);
+    const exitReserve=after && base.disappearAfterClick && exit!=='instant'?Math.min(.25,total*.08):0;
+    const available=total-exitReserve-Math.min(.15,total*.2);
+    const fit=before+after>available?available/(before+after):1;
+    const pauseBefore=before*fit,pauseAfter=after*fit;
+    const motion=total-pauseBefore-pauseAfter-exitReserve;
+    const actions=Array.isArray(input.actions)?input.actions.slice(0,120):[];
+    const steps=[];
+    let from=point(input.startPosition||base.startPosition), fixed=0, automatic=0;
+    for(const a of actions) {
+        const type=actionTypes.includes(a?.type)?a.type:'click';
+        const target=point(a);
+        const to=type==='drag'&&a.to?point(a.to):target;
+        const travel=a?.travel==null?null:seconds(a.travel);
+        const hold=a?.hold==null?null:seconds(a.hold);
+        const pause=type==='double' ? .55 : type==='drag'||type==='hold'||type==='hover'?1:.38;
+        fixed+=(travel||0)+(hold||0);
+        if(travel===null)automatic+=1;
+        if(hold===null)automatic+=pause;
+        steps.push({type,from,target,to,travel,hold,pause,path:cleanPath(a?.path),
+            curve:a?.curve?point(a.curve):null,dragCurve:a?.dragCurve?point(a.dragCurve):null,
+            dragPath:cleanPath(a?.dragPath),gap:clamp(safeNumber(a?.gap,.18),.05,.6)});
+        from=to;
+    }
+    // Fill the time left by explicit segments. Fully recorded paths stretch
+    // proportionally when their duration is changed or fitted in Planner.
+    const unit=automatic?Math.max(.04,(motion-fixed)/automatic):0;
+    const scale=motion/(fixed+unit*automatic || 1);
+    let t=pauseBefore;
+    for (const s of steps) {
+        s.begin=t;
+        s.at=t+(s.travel??unit)*scale;
+        s.end=s.at+(s.hold??s.pause*unit)*scale;
+        s.second=s.type==='double'?s.at+Math.min(s.gap*scale,(s.end-s.at)*.65):Infinity;
+        t=s.end;
+    }
+    return {...base,steps,total,pauseBefore,pauseAfter,entrance,exit,exitReserve,
+        autoPointer:input.autoPointer===true,startPosition:point(input.startPosition||base.startPosition),
+        cursor:cursorTypes.includes(input.cursor)?input.cursor:'arrow',
+        clickEffect:effects.includes(input.clickEffect)?input.clickEffect:'ring',
+        cursorSize:clamp(safeNumber(input.cursorSize,100),40,220),
+        natural:input.natural!==false,trail:input.trail===true,spotlight:input.spotlight===true,
+        lens:input.lens===true,zoom:clamp(safeNumber(input.zoom,2),1.2,4),
+        radius:clamp(safeNumber(input.radius,100),40,240),darkness:fraction(input.darkness??.55),
+        sound:['mouse','touch'].includes(input.sound)?input.sound:'off',volume:fraction(input.volume??.45)};
+}
+
+function follow(from,to,path,p,natural,out,curve) {
+    if (path.length) {
+        let low=0,high=path.length;
+        while(low<high) {
+            const mid=(low+high)>>1;
+            if(path[mid][0]<p)low=mid+1;else high=mid;
+        }
+        const a=path[low-1],b=path[low];
+        const start=a?.[0]??0, u=(p-start)/((b?.[0]??1)-start);
+        const x=a?.[1]??from.x,y=a?.[2]??from.y;
+        out.x=x+((b?.[1]??to.x)-x)*u;
+        out.y=y+((b?.[2]??to.y)-y)*u;
+    } else {
+        const u=natural?p*p*(3-2*p):p;
+        const dx=to.x-from.x,dy=to.y-from.y;
+        // The draggable diamond is the point halfway along a quadratic curve.
+        const bend=4*u*(1-u);
+        const bx=curve?curve.x-(from.x+to.x)/2:natural?-.09*dy:0;
+        const by=curve?curve.y-(from.y+to.y)/2:natural ? .09*dx:0;
+        out.x=clamp(from.x+dx*u+bx*bend,0,1);
+        out.y=clamp(from.y+dy*u+by*bend,0,1);
+    }
+}
+
+export function cursorAt(plan,time,out={}) {
+    const steps=plan.steps;
+    let lo=0,hi=steps.length-1;
+    while(lo<hi) {
+        const mid=(lo+hi)>>1;
+        if(time<steps[mid].end)hi=mid;else lo=mid+1;
+    }
+    const s=steps[lo];
+    out.index=lo;out.down=false;out.press=0;out.alpha=1;out.size=1;out.hand=false;
+    if(!s) {out.x=plan.startPosition.x;out.y=plan.startPosition.y;return out;}
+    if(time<s.at) {
+        const p=clamp((time-s.begin)/(s.at-s.begin||1),0,1);
+        follow(s.from,s.target,s.path,p,plan.natural,out,s.curve);
+    } else {
+        out.x=s.target.x;out.y=s.target.y;
+        if(s.type==='drag')follow(s.target,s.to,s.dragPath,clamp((time-s.at)/(s.end-s.at||.001),0,1),plan.natural,out,s.dragCurve);
+        const age=time-(time>=s.second?s.second:s.at);
+        const held=s.type==='drag'||s.type==='hold';
+        out.down=s.type!=='hover' && time<s.end && (held || age<.14);
+        if(out.down)out.press=held?1:Math.sin(Math.PI*age/.14);
+    }
+    out.hand=plan.autoPointer && plan.cursor==='arrow' && s.type!=='hover'
+        && time>=Math.max(s.begin,s.at-HAND_LEAD_SECONDS) && time<s.end;
+    if(plan.entrance!=='instant') {
+        const p=clamp(time/Math.min(.25,plan.total*.25),0,1);
+        out.alpha=p;
+        if(plan.entrance==='pop')out.size=easeOutCubic(p)+.17*Math.sin(Math.PI*p);
+    }
+    if(plan.disappearAfterClick) {
+        const final=steps.at(-1);
+        const length=plan.exit==='instant'?0:plan.exitReserve||Math.min(.3,(final.end-final.at)*.45);
+        const p=length?clamp((plan.total-time)/length,0,1):time>=plan.total?0:1;
+        out.alpha*=p;
+        if(plan.exit==='pop')out.size*=easeOutCubic(p)+.12*Math.sin(Math.PI*p);
+    }
+    return out;
+}
+
+// One sprite for the selected tool, generated locally at edit/load time.
+function cursorSprite(type) {
+    if(type==='arrow'||type==='pointer') {
+        const hand=type==='pointer';
+        return {image:createCursorAtlas(),left:hand?160:0,x:hand?52:24,y:hand?18:16};
+    }
+    const image=document.createElement('canvas');
+    image.width=image.height=160;
+    const g=image.getContext('2d');
+    g.lineJoin=g.lineCap='round';
+    function shape(path,fill,stroke='#3a2630',width=3) {
+        const p=new Path2D(path);
+        g.fillStyle=fill;g.fill(p);
+        if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke(p);}
+    }
+    let x=55,y=12;
+    if(type==='laser') {
+        x=y=80;
+        const glow=g.createRadialGradient(80,80,2,80,80,60);
+        for(const [p,c] of [[0,'white'],[.12,'#ffdddd'],[.18,'#ff172b'],[1,'#ff192200']])glow.addColorStop(p,c);
+        g.fillStyle=glow;g.fillRect(0,0,160,160);
+    } else if(type==='pencil') {
+        x=9;y=151;
+        shape('M9 151 L21 118 127 12 Q134 5 141 12 L149 20 Q155 26 148 33 L42 139Z','#fbbf24');
+        shape('M9 151 21 118 42 139Z','#ffe5b6');
+        shape('M9 151 14 137 23 146Z','#192135');
+        shape('M114 25 126 13 147 34 135 46Z','#fb7185');
+        shape('M108 31 116 23 137 44 129 52Z','#cbd5e1');
+        shape('M29 117 110 36 115 41 34 122Z','#fff3b0',null);
+    } else {
+        const skin=type==='hand'?'#f4b782':'#84c7ff';
+        shape('M49 82 L43 28 C39 6 63 4 66 23 L72 57 C78 49 90 52 93 61 C101 54 113 58 115 69 C126 63 136 72 136 85 L132 111 Q130 121 120 137 L69 142 C59 134 48 124 37 107 L16 83 C7 71 21 57 34 68Z',skin);
+        shape('M73 58 76 78 M93 61 95 80 M115 69 116 84','transparent','#82524d',2.5);
+        if(type==='hand') {
+            shape('M47 28 Q45 13 55 14 Q63 14 62 27 Q55 32 47 28Z','#ffdec1','#b7775c',1.5);
+            shape('M48 84 Q66 88 71 109 M64 121 Q87 132 112 118','transparent','#b56b50',2);
+            shape('M68 136 122 130 126 151 72 156Z','#3977d1');
+        } else shape('M65 137 122 131 123 150 70 156Z','#30649f');
+    }
+    return {image,left:0,x,y};
+}
+
+// No network or microphone. The Web Audio context is created only when enabled.
+function clickAudio() {
+    let audio;
+    function unlock() {
+        try {
+            if(!globalThis.AudioContext)return;
+            audio??=new AudioContext();
+            if(audio.state==='suspended')audio.resume().catch(()=>{});
+        } catch { /* A blocked audio device must not interrupt the animation. */ }
+    }
+    function play(kind,volume,right) {
+        if(!volume||kind==='off')return;
+        unlock();
+        if(!audio||audio.state!=='running')return;
+        const start=audio.currentTime;
+        const tone=audio.createOscillator(),gain=audio.createGain();
+        const mouse=kind==='mouse', length=mouse ? .038 : .09;
+        tone.type=mouse?'triangle':'sine';
+        tone.frequency.setValueAtTime((mouse?1800:850)*(right ? .72 : 1),start);
+        tone.frequency.exponentialRampToValueAtTime(mouse?250:490,start+length);
+        gain.gain.setValueAtTime(.0001,start);
+        gain.gain.exponentialRampToValueAtTime(volume*.35,start+.002);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+length);
+        tone.connect(gain);gain.connect(audio.destination);tone.start(start);tone.stop(start+length);
+    }
+    return {unlock,play,close(){audio?.close().catch(()=>{});audio=null;}};
+}
+
+function mountActions(canvas,ctx,config) {
+    const preview=config.cursorPreview===true, foreground=!preview && config.layerPlacement==='foreground';
+    const reduced=!preview && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let plan=cursorPlan(config),sprite=cursorSprite(plan.cursor),surface=null,mask=null;
+    const source=foreground?config.slideBackgroundImage:null;
+    const resource=source?{image:source,isPreloaded:true}:createEffectImage(config,config.imgSrc);
+    const sound=clickAudio(),pose={},ghost={};
+    let active=true,ready=false,frame=null,epoch=0,hiddenAt=null,last=-Infinity,previous=-1,previewTime=0,previewEdit=true;
+    let w,h,r,unit;
+    const step=1000/TARGET_FPS;
+    function maskSettings() {
+        r=plan.radius*unit;
+        mask=null;
+        if(plan.spotlight) {
+            mask=ctx.createRadialGradient(0,0,r*.68,0,0,r*1.25);
+            mask.addColorStop(0,'rgba(0,0,0,0)');
+            mask.addColorStop(1,'rgba(0,0,0,'+plan.darkness+')');
+        }
+    }
+    function circle(x,y,radius) {
+        ctx.beginPath();ctx.arc(x,y,Math.max(0,radius),0,Math.PI*2);
+    }
+    function feedback(s,age,x,y) {
+        if(age<0 || age>=plan.highlightDuration || plan.clickEffect==='press')return;
+        const p=age/plan.highlightDuration, radius=plan.highlightSize*unit/2;
+        ctx.globalAlpha=1-p;ctx.strokeStyle=ctx.fillStyle=plan.highlightColor;
+        ctx.lineWidth=Math.max(2,5*unit);
+        if(plan.clickEffect==='flash'||plan.clickEffect==='pulse'){
+            ctx.globalAlpha*=(plan.clickEffect==='flash' ? .85 : .45);
+            circle(x,y,radius*(plan.clickEffect==='flash'?1:.4+.6*Math.sin(p*Math.PI)));ctx.fill();
+        } else {
+            circle(x,y,radius*(.22+.78*easeOutCubic(p)));ctx.stroke();
+            if(plan.clickEffect==='ripple' && p>.18) {
+                circle(x,y,radius*easeOutCubic((p-.18)/.82)*.72);ctx.stroke();
+            }
+        }
+        if(s.type==='right') {
+            ctx.font='bold '+Math.max(12,22*unit)+'px sans-serif';
+            ctx.fillText('R',x+radius*.6,y-radius*.6);
+        }
+    }
+    function paint(seconds,audible=false,edit=false) {
+        previewTime=seconds;previewEdit=edit;
+        if(!ready || !active)return;
+        const t=seconds-plan.startDelay;
+        ctx.clearRect(0,0,w,h);
+        if(surface && !foreground)ctx.drawImage(surface,0,0);
+        if((t<0 || !plan.steps.length) && !edit){previous=t;return;}
+        const time=reduced?plan.total:Math.min(plan.total,Math.max(0,t));
+        cursorAt(plan,time,pose);
+        if(reduced||edit){pose.alpha=pose.size=1;pose.hand=false;}
+        const x=pose.x*w,y=pose.y*h;
+        ctx.save();
+        if(mask && pose.alpha) {
+            ctx.save();ctx.translate(x,y);ctx.globalAlpha=pose.alpha;
+            ctx.fillStyle=mask;ctx.fillRect(-x,-y,w,h);ctx.restore();
+        }
+        if(plan.lens && surface && pose.alpha) {
+            ctx.save();ctx.globalAlpha=pose.alpha;
+            circle(x,y,r);ctx.clip();
+            ctx.drawImage(surface,x*(1-plan.zoom),y*(1-plan.zoom),w*plan.zoom,h*plan.zoom);
+            ctx.restore();
+            ctx.globalAlpha=pose.alpha;ctx.strokeStyle='white';ctx.lineWidth=4*unit;
+            circle(x,y,r);ctx.stroke();
+        }
+        if(plan.trail && !reduced && !edit && time<plan.total) {
+            ctx.fillStyle=plan.highlightColor;
+            for(let i=10;i>=1;i--) {
+                if(time-i*.032<plan.pauseBefore || time>plan.steps.at(-1).end+.32)continue;
+                cursorAt(plan,time-i*.032,ghost);
+                const k=1-i/11;
+                ctx.globalAlpha=k*.72*pose.alpha;circle(ghost.x*w,ghost.y*h,(3+7*k)*unit);ctx.fill();
+            }
+        }
+        if(!edit && !reduced) {
+            for(let i=0;i<plan.steps.length;i++){
+                const s=plan.steps[i];
+                if(s.at>time)break;
+                if(s.type==='hover')continue;
+                if(audible && time>previous && previous<s.at)sound.play(plan.sound,plan.volume,s.type==='right');
+                if(audible && previous<s.second && time>=s.second)sound.play(plan.sound,plan.volume,false);
+                if(time>=plan.total)continue;
+                feedback(s,time-s.at,s.target.x*w,s.target.y*h);
+                if(s.type==='double')feedback(s,time-s.second,s.target.x*w,s.target.y*h);
+                if(s.type==='drag' && time>=s.end)feedback(s,time-s.end,s.to.x*w,s.to.y*h);
+            }
+        }
+        if(pose.down && !reduced && !edit){
+            ctx.globalAlpha=.65;ctx.strokeStyle=plan.highlightColor;ctx.lineWidth=4*unit;
+            circle(x,y,17*unit);ctx.stroke();
+        }
+        const size=clamp(Math.min(w,h)*.12,40,115)*plan.cursorSize/100*pose.size*(1-(edit?0:pose.press)*.19);
+        ctx.globalAlpha=pose.alpha;
+        // The arrow atlas already contains the pointing hand. Both share the tip.
+        if(pose.alpha>0)ctx.drawImage(sprite.image,pose.hand?160:sprite.left,0,160,160,
+            x-(pose.hand?52:sprite.x)*size/160,y-(pose.hand?18:sprite.y)*size/160,size,size);
+        ctx.restore();previous=time;
+    }
+    function schedule() {
+        if(active && frame===null && !document.hidden)frame=requestAnimationFrame(tick);
+    }
+    function tick(now) {
+        frame=null;
+        if(!active||document.hidden)return;
+        if(now-last<step-.5){schedule();return;}
+        last=now;
+        const t=config.playbackClock?.getTime?config.playbackClock.getTime(now):(now-epoch)/1000;
+        const relative=t-plan.startDelay;
+        // Keep polling the playback clock during visible pauses without
+        // redrawing the entire slide until the next change.
+        const motionEnd=plan.steps.at(-1)?.end??0;
+        const settled=motionEnd+Math.max(plan.highlightDuration,.32);
+        const stillBefore=previous>=.25 && previous<plan.pauseBefore && relative>=.25 && relative<plan.pauseBefore;
+        const stillAfter=plan.pauseAfter>0 && previous>=settled && relative>=settled
+            && previous<plan.total-plan.exitReserve && relative<plan.total-plan.exitReserve;
+        if(!stillBefore&&!stillAfter&&relative!==previous&&(relative>=0||previous>=0))paint(t,true);
+        if(relative<plan.total)schedule();
+    }
+    function cancel() {
+        if(frame!==null)cancelAnimationFrame(frame);
+        frame=null;
+    }
+    function visibility() {
+        if(document.hidden){cancel();hiddenAt=performance.now();}
+        else {
+            if(hiddenAt!==null)epoch+=performance.now()-hiddenAt;
+            hiddenAt=null;
+            if(previous<plan.total)schedule();
+        }
+    }
+    function start(img) {
+        if(!active||ready)return;
+        const size=calculateCappedSize(img?.naturalWidth||img?.width||1920,img?.naturalHeight||img?.height||1080);
+        w=canvas.width=size.width;h=canvas.height=size.height;
+        unit=Math.max(.45,Math.min(w/1920,h/1080));
+        if(img) {
+            surface=document.createElement('canvas');surface.width=w;surface.height=h;
+            surface.getContext('2d').drawImage(img,0,0,w,h);
+        }
+        maskSettings();ready=true;
+        config.onResize?.(canvas);
+        if(preview)paint(previewTime,false,previewEdit);
+        else {
+            epoch=performance.now()+(Number(config.playbackStartDelayMs)||0);
+            paint(reduced?plan.total+plan.startDelay:-1);
+            config.onTransparentFrame?.();
+            if(!reduced && plan.steps.length) {
+                document.addEventListener('visibilitychange',visibility);
+                if(plan.sound!=='off')sound.unlock();
+                schedule();
+            }
+        }
+    }
+    const img=resource.image;
+    if(resource.isPreloaded)start(img);
+    else if(img && config.imgSrc && (!foreground||plan.lens)) {
+        img.onload=()=>start(img);
+        img.onerror=()=>start(null);
+        img.src=config.imgSrc;
+    } else start(null);
+    function cleanup() {
+        if(!active)return;
+        active=false;cancel();sound.close();
+        document.removeEventListener('visibilitychange',visibility);
+        if(img&&!resource.isPreloaded)img.onload=img.onerror=null;
+        if(surface)surface.width=surface.height=1;
+        sprite=surface=mask=null;
+    }
+    cleanup.restart=changes=>{
+        if(!active)return;
+        const old=plan;
+        plan=cursorPlan({...config,...changes});
+        if(old.cursor!==plan.cursor)sprite=cursorSprite(plan.cursor);
+        if(!ready)return;
+        if(old.radius!==plan.radius||old.spotlight!==plan.spotlight||old.darkness!==plan.darkness)maskSettings();
+        previous=-1;
+        if(preview)paint(0,false,true);
+        else {cancel();epoch=performance.now();schedule();}
+    };
+    if(preview) {
+        cleanup.paint=paint;
+        cleanup.playFrom=t=>{previous=t-plan.startDelay-.00001;if(plan.sound!=='off')sound.unlock();};
+    }
+    return cleanup;
+}
+
+export function mount(canvas, ctx, config) {
+    if(Array.isArray(config?.actions))return mountActions(canvas,ctx,config);
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

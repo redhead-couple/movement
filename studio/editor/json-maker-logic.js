@@ -40,6 +40,11 @@ let activePublicationState = { isPublished: false, publishedAt: null };
 // Helper to mark changes
 function markUnsaved() {
     changeVersion += 1;
+    if (window.editorHistory && !window.editorHistory.record()) return clearUnsaved();
+    showUnsaved();
+}
+
+function showUnsaved() {
     unsavedChanges = true;
     const saveBtn = document.getElementById('saveProjectBtn');
     if (saveBtn && saveBtn.textContent === "Save Slideshow") {
@@ -62,8 +67,9 @@ function markUnsaved() {
 }
 
 // Helper to clear changes mark
-function clearUnsaved() {
+function clearUnsaved(resetHistory = false) {
     unsavedChanges = false;
+    if (resetHistory) window.editorHistory?.reset();
     const saveBtn = document.getElementById('saveProjectBtn');
     if (saveBtn && saveBtn.textContent === "* Save Slideshow") {
         saveBtn.textContent = "Save Slideshow";
@@ -84,10 +90,12 @@ function clearUnsaved() {
     }
 }
 
-function completeProjectSave(savedChangeVersion, message) {
+function completeProjectSave(savedChangeVersion, message, savedSnapshot) {
     // A successful response acknowledges only the snapshot sent in that request.
     // Edits made while awaiting IPC, HTTP, or replacement confirmation still need saving.
-    if (changeVersion === savedChangeVersion) clearUnsaved();
+    const matches = savedSnapshot ? window.editorHistory.acknowledge(savedSnapshot) : changeVersion === savedChangeVersion;
+    if (matches) clearUnsaved();
+    else showUnsaved();
     els.saveStatus.textContent = unsavedChanges
         ? `${message}. New changes are not saved yet.`
         : message;
@@ -265,6 +273,9 @@ async function postUploadWithConfirmation(file, replaceExisting = false, mediaKi
         return postUploadWithConfirmation(file, true, mediaKind);
     }
 
+    if (replaceExisting && res.ok && data.status === 'success' && (mediaKind === 'speech' || mediaKind === 'audio')) {
+        clipDurations.delete(resolveAudioPreviewUrl(data.filename, mediaKind === 'speech' ? 0 : 1));
+    }
     return { res, data };
 }
 
@@ -351,6 +362,10 @@ async function chooseDesktopProjectMedia(type, targetInputId = '', assignToTarge
     // A confirmed overwrite changes the media even when the stored path is unchanged.
     if ((type === 'speech' || type === 'audio') && result.disposition === 'replaced') {
         invalidateReplacedAudioPreviewFile(type, result.filename);
+        const speech = state.slides[activeSlideIndex]?.audio;
+        if (!assignToTarget && type === 'speech' && audioPreviewSourceKey(speech, 0) === `speech/${result.filename}`) {
+            showAudioDuration('audioDuration-0', speech, 0);
+        }
     }
     if (assignToTarget && targetInputId) {
         activeMediaLibType = type === 'img' ? 'img' : 'audio';
@@ -509,7 +524,13 @@ const els = {
     foregroundLayersList: document.getElementById('foregroundLayersList'),
     addForegroundLayerBtn: document.getElementById('addForegroundLayerBtn'),
 
+    durationMode: document.getElementById('editDurationMode'),
     duration: document.getElementById('editDuration'),
+    durationField: document.getElementById('durationField'),
+    durationLabel: document.getElementById('durationLabel'),
+    durationSpeech: document.getElementById('durationSpeech'),
+    durationTotal: document.getElementById('durationTotal'),
+    durationHint: document.getElementById('durationHint'),
     transition: document.getElementById('editTransition'),
     transitionAdvancedName: document.getElementById('transitionAdvancedName'),
     transitionHubBtn: document.getElementById('transitionHubBtn'),
@@ -580,6 +601,7 @@ function init() {
     bindEditorEvents();
     addSlide(); // Start with 1 empty slide
     renderAll();
+    window.editorHistory = createEditorHistory();
 }
 
 function createEmptySlide() {
@@ -592,6 +614,7 @@ function createEmptySlide() {
         audio: null,
         audioLayers: [],
         duration: null,
+        afterSpeechSeconds: null,
         bgEffect: null, // Will store {name: "morph-effect", json: {...}}
         fgEffect: null,
         transition: "fade",
@@ -672,6 +695,7 @@ function setAudioLayerValue(index, patch) {
     }
     Object.assign(layer, patch);
     if (index === 0) slide.audio = layer.src || null;
+    if ('src' in patch) showAudioDuration('audioDuration-' + index, layer.src, index);
     markUnsaved();
     renderTimeline();
 }
@@ -700,6 +724,7 @@ function setGlobalAudioLayerValue(index, patch) {
         layers.push({ name: `Global Audio ${layers.length + 1}`, src: null, volume: 1, allSlides: true, startSlide: 1, endSlide: null, loop: true });
     }
     layers[index] = { ...layers[index], ...patch };
+    if ('src' in patch) showAudioDuration('globalAudioDuration-' + index, patch.src, 1);
     markUnsaved();
 }
 
@@ -750,7 +775,7 @@ const LAYER_IMAGE_EFFECT_ENGINES = new Set([
     'transform', 'zoom', 'blur', 'darken', 'sequencer', 'flash', 'color-spread',
     'frame-animation', 'wipe', 'slide', 'morph', 'rain', 'affection', 'ghost',
     'highlight', 'pulses', 'focus-formation', 'scattered-idea', 'diverge', 'route',
-    'cursor-move-and-click', 'ripple', 'wave', 'soft-glow', 'appear'
+    'cursor-move-and-click', 'ripple', 'wave', 'soft-glow', 'appear', 'adding-items-into-area'
 ]);
 
 function syncEffectLayerImage(effect, previousSource, nextSource) {
@@ -782,7 +807,7 @@ function setBackgroundImage(slide, source) {
     slide.bgImage = source;
 }
 
-function setForegroundLayerValue(index, patch) {
+function setForegroundLayerValue(index, patch, deferChange = false) {
     const slide = state.slides[activeSlideIndex];
     if (!slide) return;
 
@@ -796,6 +821,7 @@ function setForegroundLayerValue(index, patch) {
         slide.fgImage = layer.src || null;
         slide.fgEffect = layer.effect || null;
     }
+    if (deferChange) return;
     markUnsaved();
     renderTimeline();
 }
@@ -1073,7 +1099,25 @@ function bindEditorEvents() {
     };
 
     els.slideText.addEventListener('input', e => updateActive('text', e.target.value));
-    els.duration.addEventListener('input', e => updateActive('duration', e.target.value ? parseFloat(e.target.value) : null));
+    els.durationMode?.addEventListener('change', () => {
+        const slide = state.slides[activeSlideIndex];
+        const mode = els.durationMode.value;
+        const total = slideTotalSeconds(slide, speechSeconds);
+        slide.duration = mode === 'fixed' ? Number(total?.toFixed(3)) || 5 : null;
+        slide.afterSpeechSeconds = mode === 'after' ? (slide.audio ? 0.8 : 5) : null;
+        markUnsaved();
+        renderDurationControls();
+    });
+    els.duration.addEventListener('input', () => {
+        const mode = els.durationMode.value;
+        if (mode === 'auto') return;
+        const seconds = els.duration.valueAsNumber;
+        if (validDurationInput(mode, seconds)) {
+            updateActive(mode === 'after' ? 'afterSpeechSeconds' : 'duration', seconds);
+        }
+        renderDurationSummary();
+    });
+    els.duration.addEventListener('blur', () => renderDurationControls());
     els.transition.addEventListener('change', e => updateActive('transition', e.target.value));
     bindTransitionDraftEvents();
     if (els.audioVolume) {
@@ -1104,12 +1148,12 @@ function bindEditorEvents() {
                     }
                     if (res.ok && data.status === 'success') {
                         // Keep the local File object in state for drag & drop indexing, but we know it's on the server now
-                        updateActive(stateKey, file);
                         if (stateKey === 'audio') {
                             setAudioLayerValue(0, { src: file, name: 'Speech' });
-                        }
-                        if (stateKey === 'fgImage') {
+                        } else if (stateKey === 'fgImage') {
                             setForegroundLayerValue(0, { src: file, name: 'Foreground 1' });
+                        } else {
+                            updateActive(stateKey, file);
                         }
                         displayEl.value = file.name;
                         if (isImage) updatePreview();
@@ -1203,6 +1247,127 @@ function transitionDraftLabel(value) {
 }
 
 // --- Audio Preview ---
+const clipDurations = new Map();
+const durationRequests = new WeakMap();
+
+function readClipDuration(src, url) {
+    return new Promise(resolve => {
+        const probe = new Audio();
+        let objectUrl = src instanceof File ? URL.createObjectURL(src) : null;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => finish(null), 15000);
+        function finish(seconds) {
+            clearTimeout(timeout);
+            controller.abort();
+            probe.onloadedmetadata = probe.onerror = null;
+            probe.removeAttribute('src');
+            probe.load();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            resolve(seconds);
+        }
+        probe.onloadedmetadata = async () => {
+            if (Number.isFinite(probe.duration)) return finish(probe.duration);
+            if (objectUrl) return finish(null);
+            // Some project MP3s report an unbounded stream until the browser has the complete file.
+            try {
+                const response = await fetch(url, { signal: controller.signal });
+                if (!response.ok) return finish(null);
+                const blob = await response.blob();
+                if (controller.signal.aborted) return;
+                objectUrl = URL.createObjectURL(blob);
+                probe.src = objectUrl;
+            } catch {
+                if (!controller.signal.aborted) finish(null);
+            }
+        };
+        probe.onerror = () => finish(null);
+        probe.preload = 'metadata';
+        probe.src = objectUrl || url;
+    });
+}
+
+function getClipDuration(src, key) {
+    let request = clipDurations.get(key);
+    if (!request) {
+        request = readClipDuration(src, key).then(seconds => {
+            if (seconds === null && clipDurations.get(key) === request) clipDurations.delete(key);
+            return seconds;
+        });
+        if (clipDurations.size >= 128) clipDurations.delete(clipDurations.keys().next().value);
+        clipDurations.set(key, request);
+    }
+    return request;
+}
+
+// Only the selected slide's speech metadata is needed. Never store an estimated
+// total in the flow, since replacing the narration must change that total.
+let speechSeconds = 0;
+
+function slideTotalSeconds(slide, speech) {
+    if (slide.duration != null) return slide.duration;
+    if (speech == null) return null;
+    return speech + (slide.afterSpeechSeconds ?? (slide.audio ? 0.8 : 5));
+}
+
+function validDurationInput(mode, seconds) {
+    return Number.isFinite(seconds) && (mode === 'after' ? seconds >= 0 : seconds > 0);
+}
+
+function renderDurationControls() {
+    const slide = state.slides[activeSlideIndex];
+    if (!slide || !els.durationMode) return;
+    const mode = slide.duration != null ? 'fixed' : slide.afterSpeechSeconds != null ? 'after' : 'auto';
+    els.durationMode.value = mode;
+    els.durationField.hidden = els.duration.disabled = mode === 'auto';
+    els.durationLabel.textContent = mode === 'fixed' ? 'Total time (s)'
+        : slide.audio ? 'Extra time (s)' : 'Slide duration (s)';
+    els.duration.value = slide.duration ?? slide.afterSpeechSeconds ?? '';
+    renderDurationSummary();
+}
+
+function renderDurationSummary() {
+    const slide = state.slides[activeSlideIndex];
+    const mode = els.durationMode.value;
+    const invalid = mode !== 'auto' && !validDurationInput(mode, els.duration.valueAsNumber);
+    const format = seconds => seconds == null ? (speechSeconds === undefined ? 'Loading…' : 'Unavailable')
+        : Number(seconds.toFixed(3)) + ' s';
+    const cutsSpeech = mode === 'fixed' && speechSeconds > slide.duration;
+    els.duration.setAttribute('aria-invalid', String(invalid));
+    els.durationSpeech.textContent = format(speechSeconds);
+    els.durationTotal.textContent = invalid ? '—' : format(slideTotalSeconds(slide, speechSeconds));
+    els.durationHint.classList.toggle('warning', invalid || cutsSpeech);
+    if (invalid) els.durationHint.textContent = mode === 'fixed' ? 'Enter a positive duration.' : 'Enter 0 or more seconds.';
+    else if (mode === 'auto') els.durationHint.textContent = slide.audio
+        ? 'Advances 0.8 s after speech ends.' : 'Without speech, Auto lasts 5 s.';
+    else if (mode === 'after') els.durationHint.textContent = slide.audio
+        ? 'Extra time starts when speech ends.' : 'Without speech, timing starts at the beginning of the slide.';
+    else els.durationHint.textContent = cutsSpeech ? 'This duration cuts speech short.'
+        : 'The total stays fixed when speech changes.';
+}
+
+function showAudioDuration(id, src, layerIndex) {
+    const label = document.getElementById(id);
+    if (!label) return;
+    const key = src instanceof File ? src : resolveAudioPreviewUrl(src, layerIndex);
+    const request = key ? getClipDuration(src, key) : null;
+    durationRequests.set(label, request);
+    label.textContent = '';
+    const speech = id === 'audioDuration-0' && els.durationMode;
+    if (speech) {
+        speechSeconds = key ? undefined : 0;
+        renderDurationControls();
+    }
+    if (!request) return;
+    request.then(seconds => {
+        if (durationRequests.get(label) !== request) return;
+        if (seconds !== null) label.textContent = 'Length: ' + seconds.toFixed(1) + ' s';
+        if (speech) {
+            speechSeconds = seconds;
+            renderDurationSummary();
+        }
+    });
+}
+
 let currentAudioPreview = null;
 let currentAudioPreviewOwner = null;
 
@@ -1335,6 +1500,7 @@ function duplicateCurrentSlide() {
 
 function selectSlide(index) {
     activeSlideIndex = index;
+    window.editorHistory?.select(index);
     renderTimeline(); // update active class
     renderEditor();
 
@@ -1423,6 +1589,7 @@ function renderEditor() {
     els.bgName.value = getFileName(slide.bgImage) || '';
     if (els.fgName) els.fgName.value = getFileName(primaryForeground.src) || '';
     els.audioName.value = getFileName(primaryAudio.src) || '';
+    showAudioDuration('audioDuration-0', primaryAudio.src, 0);
     if (els.audioVolume) els.audioVolume.value = primaryAudio.volume != null ? primaryAudio.volume : 1;
     if (els.audioVolumeValue) els.audioVolumeValue.textContent = `${Math.round((primaryAudio.volume != null ? primaryAudio.volume : 1) * 100)}%`;
 
@@ -1437,7 +1604,6 @@ function renderEditor() {
 
     renderAudioLayers();
 
-    els.duration.value = slide.duration || '';
     els.transition.value = slide.transition || 'fade';
     renderTransitionDraft();
 
@@ -1481,7 +1647,10 @@ function renderGlobalAudioLayers() {
                 <button class="btn outline" type="button" data-global-audio-action="remove" data-global-audio-index="${index}" style="width:auto; padding:6px 10px;">Remove</button>
             </div>
             <div style="display:grid; gap:8px; min-width:0;">
-                <input type="text" id="globalAudioLayerName-${index}" data-global-audio-action="name" data-global-audio-index="${index}" value="${escapeHtml(getFileName(layer.src) || '')}" placeholder="No file selected" title="${escapeHtml(layer.src || '')}" style="width:100%; min-width:0;">
+                <div class="audio-clip-file">
+                    <input type="text" id="globalAudioLayerName-${index}" data-global-audio-action="name" data-global-audio-index="${index}" value="${escapeHtml(getFileName(layer.src) || '')}" placeholder="No file selected" title="${escapeHtml(layer.src || '')}" aria-describedby="globalAudioDuration-${index}">
+                    <small class="audio-clip-length" id="globalAudioDuration-${index}"></small>
+                </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; min-width:0;">
                     <button class="btn outline" type="button" data-global-audio-action="upload" data-global-audio-index="${index}" style="width:100%; min-width:0;">Choose Audio</button>
                     <button class="btn outline" type="button" data-global-audio-action="browse" data-global-audio-index="${index}" style="width:100%; min-width:0;">Browse Lib</button>
@@ -1503,6 +1672,7 @@ function renderGlobalAudioLayers() {
             </div>
         `;
         els.globalAudioLayersList.appendChild(row);
+        showAudioDuration('globalAudioDuration-' + index, layer.src, 1);
     });
 }
 
@@ -1613,7 +1783,10 @@ function renderAudioLayers() {
                 <button class="btn outline" type="button" data-audio-action="remove" data-audio-index="${index}" style="width:auto; padding:6px 10px;">Remove</button>
             </div>
             <div style="display:flex; gap:8px;">
-                <input type="text" id="audioLayerName-${index}" data-audio-action="name" data-audio-index="${index}" value="${escapeHtml(getFileName(layer.src) || '')}" placeholder="No file selected" style="flex:1;">
+                <div class="audio-clip-file">
+                    <input type="text" id="audioLayerName-${index}" data-audio-action="name" data-audio-index="${index}" value="${escapeHtml(getFileName(layer.src) || '')}" placeholder="No file selected" aria-describedby="audioDuration-${index}">
+                    <small class="audio-clip-length" id="audioDuration-${index}"></small>
+                </div>
                 <button class="btn outline" type="button" data-audio-action="upload" data-audio-index="${index}" style="width:auto;">Choose Audio</button>
                 <button class="btn outline" type="button" data-audio-action="browse" data-audio-index="${index}" style="width:auto;">Browse Lib</button>
                 <button class="btn outline" type="button" data-audio-action="play" data-audio-index="${index}" style="${layer.src ? '' : 'display:none;'} width:auto; padding:8px 12px;">Play</button>
@@ -1626,6 +1799,7 @@ function renderAudioLayers() {
             </div>
         `;
         els.audioLayersList.appendChild(row);
+        showAudioDuration('audioDuration-' + index, layer.src, index);
     });
 }
 
@@ -1870,24 +2044,42 @@ async function uploadAudioLayerFile(index, file) {
     }
 }
 
+// Show the starting pose in the slide editor without running a second animation
+// or drawing the foreground's saved reference photo over earlier layers.
+async function showFramePose(canvas, config, reference, cleanups) {
+    const { mount, frameSequence } = await import(buildLocalAwareUrl('/effects/frame-animation-engine.js').href);
+    if (!canvas.isConnected) return;
+    const frames = config.frames.filter(Boolean);
+    if (!frames.length) return;
+    const index = frameSequence(config, frames.length)(0).index;
+    const stop = mount(canvas, canvas.getContext('2d'), {
+        ...config, layerPlacement: 'foreground', editorPreview: true,
+        previewState: { mode: 'still', progress: 0, index: 0 },
+        imgSrc: reference, frames: [buildEffectsHubImageUrl(frames[index])],
+        frameEdits: [config.frameEdits?.[index]]
+    });
+    cleanups.push(stop);
+}
+
 function updatePreview() {
     const slide = state.slides[activeSlideIndex];
     if (!slide) return;
 
     const bgUrl = getObjectUrl(slide.bgImage);
     const foregroundLayers = normalizeForegroundLayersForSlide(slide);
-    const foregroundUrls = foregroundLayers
-        .map(layer => getObjectUrl(layer.src))
-        .filter(Boolean);
+    const hasFrameAnimation = foregroundLayers.some(layer => layer.effect?.json?.engine === 'frame-animation');
+    const frameReference = hasFrameAnimation && (buildEffectsHubImageUrl(slide.bgEffect?.json?.config?.imgSrc) || bgUrl);
+    const previewBackground = frameReference || bgUrl;
+    els.previewBg.style.objectFit = hasFrameAnimation ? 'contain' : 'cover';
 
-    if (bgUrl || foregroundUrls.length || foregroundLayers.some(layer => layer.kind === 'text')) {
+    if (previewBackground || hasFrameAnimation || foregroundLayers.some(layer => layer.kind === 'text' || getObjectUrl(layer.src))) {
         els.previewPlaceholder.style.display = 'none';
     } else {
         els.previewPlaceholder.style.display = 'block';
     }
 
-    if (bgUrl) {
-        els.previewBg.src = bgUrl;
+    if (previewBackground) {
+        els.previewBg.src = previewBackground;
         els.previewBg.style.display = 'block';
     } else {
         els.previewBg.style.display = 'none';
@@ -1905,20 +2097,29 @@ function updatePreview() {
         previewBox.style.position = 'relative';
     }
 
-    (previewBox._textCleanups || []).forEach(cleanup => cleanup()); previewBox._textCleanups = [];
+    (previewBox._previewCleanups || []).forEach(cleanup => cleanup()); previewBox._previewCleanups = [];
     previewBox.querySelectorAll('.preview-fg-layer').forEach(node => node.remove());
     foregroundLayers.forEach((layer, index) => {
         if (layer.kind === 'text') {
             const view = MovementText.mount(previewBox, layer, { preview: true });
             view.element.style.zIndex = String(2 + index);
-            previewBox._textCleanups.push(view.cleanup); return;
+            previewBox._previewCleanups.push(view.cleanup); return;
         }
-        const url = getObjectUrl(layer.src); if (!url) return;
-        const img = document.createElement('img');
-        img.className = 'preview-fg-layer';
-        img.src = url;
-        img.style.cssText = `position:absolute; inset:0; object-fit:contain; width:100%; height:100%; z-index:${2 + index}; pointer-events:none;`;
-        previewBox.appendChild(img);
+        const effect = layer.effect?.json;
+        const animated = effect?.engine === 'frame-animation';
+        const url = getObjectUrl(layer.src);
+        if (!animated && !url) return;
+        const visual = document.createElement(animated ? 'canvas' : 'img');
+        visual.className = 'preview-fg-layer';
+        visual.style.cssText = `position:absolute; inset:0; object-fit:contain; width:100%; height:100%; z-index:${2 + index}; pointer-events:none;`;
+        previewBox.appendChild(visual);
+        if (!animated) { visual.src = url; return; }
+        if (!Array.isArray(effect.config?.frames)) return;
+        visual.width = 1280;
+        visual.height = 720;
+        const reference = frameReference || buildEffectsHubImageUrl(effect.config.imgSrc) || url;
+        showFramePose(visual, effect.config, reference, previewBox._previewCleanups)
+            .catch(error => console.warn('Could not preview the animation frame.', error));
     });
 }
 
@@ -1930,22 +2131,13 @@ function handleDragOver(e) {
 function handleDrop(e) {
     e.preventDefault();
     const draggedIdx = parseInt(e.dataTransfer.getData('text/plain'));
-    if (isNaN(draggedIdx)) return;
+    if (!state.slides[draggedIdx]) return;
 
     // Find closest slide-item
     const targetElement = e.target.closest('.slide-item');
-    if (!targetElement) {
-        // Drop at the end if not dropped over a specific element
-        const item = state.slides.splice(draggedIdx, 1)[0];
-        state.slides.push(item);
-        if (activeSlideIndex === draggedIdx) activeSlideIndex = state.slides.length - 1;
-        renderAll();
-        return;
-    }
-
-    // Get index of target
+    // A drop in empty timeline space moves the slide to the end.
     const items = Array.from(els.timeline.children);
-    let targetIdx = items.indexOf(targetElement);
+    const targetIdx = targetElement ? items.indexOf(targetElement) : state.slides.length - 1;
 
     if (targetIdx === -1 || targetIdx === draggedIdx) return;
 
@@ -2029,6 +2221,43 @@ function handleTransitionMessage(event) {
 }
 
 // --- Effects Hub Integration ---
+window.getMakerPreviewBackground = function () {
+    const slide = state.slides[activeSlideIndex];
+    if (!slide || !activeEffectTarget || activeEffectTarget === 'bg') return null;
+    return {
+        src: buildEffectsHubImageUrl(slide.bgImage),
+        effect: normalizeRuntimeEffect(slide.bgEffect?.json || null)
+    };
+};
+
+function getSlideSoundDuration() {
+    const layers = state.slides[activeSlideIndex]?.audioLayers || [];
+    const index = layers.findIndex(layer => layer?.src);
+    if (index < 0) return null;
+    const src = layers[index].src;
+    const key = src instanceof File ? src : resolveAudioPreviewUrl(src, index);
+    return key ? getClipDuration(src, key) : null;
+}
+
+function getFrameSpeechDuration() {
+    const slide = state.slides[activeSlideIndex];
+    const src = slide?.audioLayers?.[0]?.src || slide?.audio;
+    if (!src) return getBlurSlideDuration();
+    const key = src instanceof File ? src : resolveAudioPreviewUrl(src, 0);
+    return key ? getClipDuration(src, key) : null;
+}
+
+function getBlurSlideDuration() {
+    const slide = state.slides[activeSlideIndex];
+    if (!slide) return null;
+    const seconds = Number(slide.duration);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds;
+    if (!slide.audio) return slide.afterSpeechSeconds ?? 5;
+    const duration = getSlideSoundDuration();
+    if (slide.afterSpeechSeconds == null || !duration) return duration;
+    return duration.then(seconds => seconds == null ? null : seconds + slide.afterSpeechSeconds);
+}
+
 function buildEffectsHubImageUrl(src) {
     if (!src) return '';
     if (src instanceof File) return getObjectUrl(src) || '';
@@ -2300,7 +2529,7 @@ async function handleEffectMessage(e) {
 
     if (activeEffectTarget && state.slides[activeSlideIndex]) {
         // Derive a name using the engine and current time to ensure uniqueness
-        const effectName = `${effectData.engine}-effect-${Date.now()}`;
+        const effectName = `${effectData.engine === 'highlight' ? 'draw-and-annotate' : effectData.engine}-effect-${Date.now()}`;
 
         const effectObj = {
             name: effectName,
@@ -2321,7 +2550,7 @@ async function handleEffectMessage(e) {
 
         } else if (activeEffectTarget === 'fg' || (typeof activeEffectTarget === 'string' && activeEffectTarget.startsWith('fg:'))) {
             const foregroundIndex = parseForegroundTarget(activeEffectTarget);
-            setForegroundLayerValue(foregroundIndex, { effect: effectObj });
+            setForegroundLayerValue(foregroundIndex, { effect: effectObj }, true);
             if (foregroundIndex === 0 && els.fgEffect) els.fgEffect.value = effectName;
 
             // Re-show edit option buttons immediately
@@ -2345,7 +2574,7 @@ async function handleEffectMessage(e) {
             } else {
                 fileObj = base64ToFile(raw1, rawFilename);
                 const foregroundIndex = parseForegroundTarget(activeEffectTarget);
-                setForegroundLayerValue(foregroundIndex, { src: fileObj });
+                setForegroundLayerValue(foregroundIndex, { src: fileObj }, true);
                 if (foregroundIndex === 0 && els.fgName) els.fgName.value = rawFilename;
             }
             await uploadMediaImmediately(fileObj);
@@ -2526,6 +2755,7 @@ function generateFinalJSON() {
         }));
         if (s.text) beat.text = s.text.trim();
         if (s.duration) beat.seconds = s.duration;
+        else if (s.afterSpeechSeconds != null) beat.afterSpeechSeconds = s.afterSpeechSeconds;
         if (s.transition && s.transition !== 'fade') beat.transition = s.transition;
         const transitionDraft = normalizeTransitionDraft(s);
         if (transitionDraft.enabled) {
@@ -2557,7 +2787,8 @@ function generateFinalJSON() {
 
         beat.audioLayers = normalizeAudioLayersForSlide(s)
             .map((layer, originalIndex) => ({ layer, originalIndex }))
-            .filter(({ layer }) => layer.src)
+            // Keep the speech slot even when silent, so music retains its audio folder.
+            .filter(({ layer, originalIndex }) => originalIndex === 0 || layer.src)
             .map(({ layer, originalIndex }) => ({
                 name: layer.name || (originalIndex === 0 ? 'Speech' : `Audio ${originalIndex + 1}`),
                 src: mediaSrcForFolder(layer.src, originalIndex === 0 ? 'speech' : 'audio'),
@@ -2664,7 +2895,7 @@ function generateRuntimePreviewJSON() {
             });
         }
 
-        const audioLayers = normalizeAudioLayersForSlide(slideState).filter(layer => layer.src);
+        const audioLayers = normalizeAudioLayersForSlide(slideState).filter((layer, index) => index === 0 || layer.src);
         if (Array.isArray(slideObj.audioLayers)) {
             slideObj.audioLayers.forEach((layer, layerIndex) => {
                 layer.src = getRuntimeMediaRef(audioLayers[layerIndex] ? audioLayers[layerIndex].src : layer.src, layerIndex === 0 ? 'speech' : 'audio');
@@ -2851,7 +3082,7 @@ async function generatePortableJSON() {
             }
         }
 
-        const audioLayers = normalizeAudioLayersForSlide(slideState).filter(layer => layer.src);
+        const audioLayers = normalizeAudioLayersForSlide(slideState).filter((layer, index) => index === 0 || layer.src);
         if (Array.isArray(slideObj.audioLayers)) {
             for (let j = 0; j < slideObj.audioLayers.length; j++) {
                 if (audioLayers[j]) {
@@ -2881,16 +3112,12 @@ async function saveProject() {
         return;
     }
 
-    if (!state.openingImage && !DESKTOP_MODE) {
-        alert("Please provide an Opening Image before saving.");
-        return;
-    }
-
     // Safety guard to prevent saving an empty project over an existing flow.json
     // Check if we only have 1 slide, and that slide has absolutely no data (empty text, no images, etc)
     if (state.slides.length === 0 || (state.slides.length === 1 &&
         !state.slides[0].text && !state.slides[0].bgImage &&
-        normalizeForegroundLayersForSlide(state.slides[0]).every(layer => !layer.src && !layer.effect) && normalizeAudioLayersForSlide(state.slides[0]).every(layer => !layer.src) && !state.slides[0].duration)) {
+        normalizeForegroundLayersForSlide(state.slides[0]).every(layer => !layer.src && !layer.effect) && normalizeAudioLayersForSlide(state.slides[0]).every(layer => !layer.src) &&
+        !state.slides[0].duration && state.slides[0].afterSpeechSeconds == null)) {
 
         if (!confirm("This project appears completely empty. Are you sure you want to save and overwrite the existing timeline?")) {
             return;
@@ -2898,6 +3125,7 @@ async function saveProject() {
     }
 
     const savedChangeVersion = changeVersion;
+    const savedSnapshot = window.editorHistory?.checkpoint();
     els.saveBtn.textContent = "Saving...";
     els.saveBtn.disabled = true;
 
@@ -2922,7 +3150,7 @@ async function saveProject() {
                 activeProjectRevision
             );
             activeProjectRevision = result.revision;
-            completeProjectSave(savedChangeVersion, "Saved to flow.json at " + new Date().toLocaleTimeString());
+            completeProjectSave(savedChangeVersion, "Saved to flow.json at " + new Date().toLocaleTimeString(), savedSnapshot);
         } catch (err) {
             console.error(err);
             alert(err && err.message ? err.message : "Could not save this project.");
@@ -2994,7 +3222,7 @@ async function saveProject() {
         if (!res.ok || data.status === 'error') {
             throw new Error(data.message || 'Could not save the project.');
         }
-        completeProjectSave(savedChangeVersion, "Saved " + new Date().toLocaleTimeString());
+        completeProjectSave(savedChangeVersion, "Saved " + new Date().toLocaleTimeString(), savedSnapshot);
     } catch (err) {
         console.error(err);
         alert(err && err.message ? err.message : "Error saving project. Check console.");
@@ -3068,6 +3296,8 @@ function loadFromObject(obj) {
             const firstForeground = foregroundLayers[0] || {};
             const audioLayers = Array.isArray(s.audioLayers) ? s.audioLayers : [];
             const firstAudio = audioLayers[0] || {};
+            const fixed = typeof s.seconds === 'string' ? Number(s.seconds) : s.seconds;
+            const duration = Number.isFinite(fixed) && fixed > 0 ? fixed : null;
             const normalizeEditorEffect = effect => effect
                 ? (typeof effect === 'string' ? { name: effect } : { name: effect.name, json: { ...effect } })
                 : null;
@@ -3095,7 +3325,9 @@ function loadFromObject(obj) {
                     src: layer ? (layer.src || null) : null,
                     volume: Math.max(0, Math.min(1, Number(layer && layer.volume != null ? layer.volume : 1)))
                 })),
-                duration: s.seconds || null,
+                duration,
+                afterSpeechSeconds: duration == null && Number.isFinite(s.afterSpeechSeconds) && s.afterSpeechSeconds >= 0
+                    ? s.afterSpeechSeconds : null,
                 bgEffect: normalizeEditorEffect(background.effect),
                 fgEffect: normalizeEditorEffect(firstForeground.effect),
                 transition: simpleTransition || "fade",
@@ -3106,8 +3338,8 @@ function loadFromObject(obj) {
         });
         activeSlideIndex = 0;
     }
-    clearUnsaved(); // Clean slate when newly loaded
     renderAll();
+    clearUnsaved(true); // Only loading a project starts a new undo history.
 }
 
 function resetEditorStateForProjectLoad() {

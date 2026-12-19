@@ -472,6 +472,10 @@ document.addEventListener('DOMContentLoaded', () => {
         let modal = document.getElementById('media-library-modal');
         if (modal) modal.style.display = 'none';
 
+        if (inputId === 'replaceFrame' && typeof window.replaceLibraryFrame === 'function') {
+            window.replaceLibraryFrame(filename);
+            return;
+        }
         if (inputId === 'frames' && typeof window.handleFrameLibrarySelection === 'function') {
             window.handleFrameLibrarySelection(filename);
             return;
@@ -536,7 +540,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Export Logic ---
     const downloadBtn = document.getElementById('downloadBtn');
     if (downloadBtn) {
-        downloadBtn.addEventListener('click', () => {
+        downloadBtn.addEventListener('click', async () => {
+            if (window.MakerAPI?.whenMatched) await window.MakerAPI.whenMatched();
             if (!window.MakerAPI || !window.MakerAPI.getExportJSON) {
                 console.error("MakerEngine: No MakerAPI exporter configured on this page.");
                 return;

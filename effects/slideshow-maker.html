@@ -108,12 +108,11 @@
         <div class="group">
             <h4>1. Select Images</h4>
             <div class="upload-panel">
-                <p>Choose one or more images, then choose more anytime to add to the slideshow.</p>
+                <p>Add images from your library or upload new images. You can add more anytime.</p>
                 <div class="upload-actions">
-                    <label class="small upload-button" for="slideshowFilesInput">Choose Images</label>
+                    <button class="small" type="button" onclick="window.openMediaLibrary('img', 'slideshow')" style="margin: 0;">Add existing images</button>
+                    <button class="small upload-button" type="button" onclick="document.getElementById('slideshowFilesInput').click()">Upload new images</button>
                     <input type="file" id="slideshowFilesInput" accept="image/*" multiple>
-                    <button class="small" type="button" onclick="document.getElementById('slideshowFilesInput').click()" style="margin: 0;">Add More</button>
-                    <button class="small" type="button" onclick="window.openMediaLibrary('img', 'slideshow')" style="margin: 0;">Browse Lib</button>
                 </div>
                 <div class="upload-note">Every chosen image adds to the sequence below. Use the Up and Down buttons to reorder the slideshow.</div>
             </div>

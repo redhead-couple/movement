@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <base href="../">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Adding items into area Maker</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        .help { color: #b3c1d5; font-size: .8rem; line-height: 1.5; }
+        .row { display: flex; gap: 8px; }
+        .row > * { min-width: 0; flex: 1; }
+        output { color: #7dd3fc; font-variant-numeric: tabular-nums; }
+        .preview { background: #101626; }
+        #overlay { position: absolute; pointer-events: none; box-shadow: none; max-width: none; max-height: none; }
+        #cvs { touch-action: none; cursor: crosshair; }
+        .preview-note { position: absolute; bottom: 10px; background: #0f172ae8; padding: 6px 12px; border-radius: 6px; }
+        .origin-row { border-top: 1px solid #334155; margin-top: 12px; padding-top: 8px; }
+        .origin-row button { background: #475569; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>Adding items into area</h2>
+        <div class="group">
+            <button id="runBtn" class="run" type="button">Play from beginning</button>
+            <div class="row"><button id="initialBtn" type="button">Initial slide</button><button id="finalBtn" type="button">Final slide</button></div>
+            <p class="help" id="sequenceSummary" aria-live="polite"></p>
+        </div>
+        <div class="group" id="timing"><h4>Timing & movement</h4></div>
+        <div class="group" id="items"><h4>Items</h4>
+            <p class="help">Items automatically shrink to fit without overlapping. Choose an image to repeat, or keep the colorful tiles.</p>
+        </div>
+        <div class="group" id="target"><h4>Target rectangle</h4>
+            <p class="help">Drag across the preview to draw the rectangle, or use the location and size controls.</p>
+            <label for="drawMode">Edit in preview</label><select id="drawMode"><option value="area">Draw target rectangle</option><option value="origin">Place selected origin</option></select>
+        </div>
+        <div class="group"><h4>Origin points</h4>
+            <p class="help">Throws cycle through these points in order. Select a point, then click the preview to move it.</p>
+            <label for="selectedOrigin">Selected origin</label><select id="selectedOrigin"></select>
+            <div id="origins"></div><button id="addOrigin" type="button">Add origin point</button>
+        </div>
+        <div class="group" id="states"><h4>Initial & final slides</h4></div>
+        <div class="group"><h4>Item image</h4>
+            <input type="file" id="img2Input" accept="image/*" aria-label="Choose item image">
+            <div id="overrideContainer2"></div>
+            <button type="button" onclick="openMediaLibrary('img', 'img2')">Project image library</button>
+            <button type="button" id="clearItem">Use default items</button>
+        </div>
+        <div class="group"><h4>Background image</h4>
+            <label><input id="useSlideImage" type="checkbox" checked> Use slide image</label>
+            <div id="backgroundOverride" hidden>
+                <input type="file" id="img1Input" accept="image/*" aria-label="Choose background image">
+                <div id="overrideContainer1"></div>
+                <button type="button" onclick="openMediaLibrary('img', 'img1')">Project image library</button>
+            </div>
+            <p class="help">The slide image is inherited automatically. On a foreground layer, the surrounding slide stays visible and the layer image becomes the default item.</p>
+        </div>
+        <div class="group"><h4>Preview</h4>
+            <label for="placement">Placement</label><select id="placement"><option value="background">Background</option><option value="foreground">Foreground</option></select>
+            <label><input id="guides" type="checkbox" checked> Show rectangle and origin guides</label>
+        </div>
+        <div class="group"><h4>Export</h4>
+            <input type="text" id="filename" value="adding-items-into-area.json" aria-label="Effect filename">
+            <button id="downloadBtn" type="button">Download Effect</button>
+        </div>
+    </div>
+    <div class="preview" id="stage">
+        <canvas id="cvs" width="1280" height="720"></canvas><svg id="overlay" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="preview-note help">One throw at a time. A place for every item.</div>
+    </div>
+    <script type="module">
+        import { DEFAULTS, exportConfig, normalizeConfig, mount } from './effects/adding-items-into-area-engine.js';
+        const $ = id => document.getElementById(id);
+        const PREVIEW_DEBOUNCE_MS = 160;
+        let cfg = exportConfig(DEFAULTS), controller = null, previewTimer = null, previewRequest = 0, disposed = false;
+        const canvas = $('cvs'), ctx = canvas.getContext('2d'), overlay = $('overlay');
+        const bindings = [];
+        const params = new URLSearchParams(location.search);
+        const inheritedName = params.get('img') || '';
+        function resolveMedia(src) {
+            if (!src) return '';
+            if (/^(data:|blob:|file:|https?:)/i.test(src)) return src;
+            if (window.top !== window && typeof window.top.resolveMakerMediaUrl === 'function') return window.top.resolveMakerMediaUrl('img', src);
+            return src.startsWith('img/') ? src : 'img/' + src;
+        }
+        const inheritedSource = params.get('imgUrl') || resolveMedia(inheritedName);
+        function valueAt(key) { return key.split('.').reduce((value, part) => value[part], cfg); }
+        function setAt(key, value) {
+            const parts = key.split('.');
+            if (parts.length === 1) cfg[key] = value;
+            else cfg[parts[0]][parts[1]] = value;
+            cfg = exportConfig(cfg);
+        }
+        function range(group, key, label, min, max, step, unit = '', scale = 1) {
+            const id = key.replace('.', '-'), wrap = document.createElement('div');
+            const labelEl = document.createElement('label'), output = document.createElement('output');
+            labelEl.htmlFor = id; labelEl.textContent = label; labelEl.append(output);
+            const input = document.createElement('input'); input.type = 'range'; input.id = id;
+            input.min = min; input.max = max; input.step = step;
+            const refresh = () => { input.value = valueAt(key) * scale; output.textContent = `${Number((valueAt(key) * scale).toFixed(2))}${unit}`; };
+            input.addEventListener('input', () => { setAt(key, Number(input.value) / scale); refreshControls(); schedulePreview(); });
+            bindings.push(refresh); refresh(); wrap.append(labelEl, input); $(group).append(wrap);
+        }
+        function select(group, key, label, options) {
+            const labelEl = document.createElement('label'); labelEl.htmlFor = key; labelEl.textContent = label;
+            const input = document.createElement('select'); input.id = key;
+            for (const [value, text] of options) input.add(new Option(text, value));
+            const refresh = () => { input.value = cfg[key]; };
+            input.addEventListener('change', () => { cfg[key] = input.value; schedulePreview(); });
+            bindings.push(refresh); refresh(); $(group).append(labelEl, input);
+        }
+        range('timing', 'startDelay', 'Start time', 0, 30, .1, ' s');
+        range('timing', 'duration', 'Duration per throw', .15, 5, .05, ' s');
+        range('timing', 'speed', 'Speed', .25, 20, .05, '×');
+        range('timing', 'gap', 'Pause between throws', 0, 3, .01, ' s');
+        select('timing', 'easing', 'Movement style', [['natural', 'Natural'], ['smooth', 'Smooth'], ['sharp', 'Sharp'], ['elastic', 'Elastic']]);
+        range('timing', 'arc', 'Throw arc · straight to high', 0, 100, 1, '%');
+        range('items', 'count', 'Amount', 1, 96, 1, ' items');
+        select('items', 'layout', 'Placement', [['random', 'Random · no overlap'], ['grid', 'Ordered rows']]);
+        range('items', 'size', 'Size · maximum width', 1, 30, .5, '%');
+        range('items', 'opacity', 'Transparency · 0% clear / 100% solid', 0, 100, 1, '%', 100);
+        range('target', 'position.x', 'Location · horizontal', 0, 100, 1, '%', 100);
+        range('target', 'position.y', 'Location · vertical', 0, 100, 1, '%', 100);
+        range('target', 'area.width', 'Rectangle width', 5, 100, 1, '%', 100);
+        range('target', 'area.height', 'Rectangle height', 5, 100, 1, '%', 100);
+        select('states', 'initialState', 'Initial slide', [['hidden', 'Items appear when thrown'], ['origins', 'Items wait at origin points']]);
+        select('states', 'finalState', 'Final slide', [['settled', 'Keep items in the rectangle'], ['hidden', 'Clear items after the last throw']]);
+        function refreshControls() {
+            bindings.forEach(refresh => refresh());
+            const seconds = cfg.startDelay + (cfg.count * cfg.duration + (cfg.count - 1) * cfg.gap) / cfg.speed;
+            $('sequenceSummary').textContent = `${cfg.count} items · ${seconds.toFixed(1)} seconds including start delay`;
+            guides();
+        }
+        function rebuildOrigins() {
+            const selected = Number($('selectedOrigin').value) || 0;
+            $('origins').replaceChildren(); $('selectedOrigin').replaceChildren();
+            [cfg.origin, ...cfg.origins].forEach((point, index) => {
+                $('selectedOrigin').add(new Option(`Origin ${index + 1}`, index));
+                const row = document.createElement('div'); row.className = 'origin-row';
+                for (const [axis, title] of [['x', 'Horizontal'], ['y', 'Vertical']]) {
+                    const label = document.createElement('label'); label.textContent = `Origin ${index + 1} · ${title}`;
+                    const output = document.createElement('output'); output.textContent = `${Math.round(point[axis] * 100)}%`; label.append(output);
+                    const input = document.createElement('input'); input.type = 'range'; input.min = 0; input.max = 100; input.step = 1;
+                    input.id = `origin-${index}-${axis}`; label.htmlFor = input.id; input.value = point[axis] * 100;
+                    input.addEventListener('input', () => {
+                        const target = index === 0 ? cfg.origin : cfg.origins[index - 1];
+                        target[axis] = Number(input.value) / 100; output.textContent = `${input.value}%`;
+                        $('selectedOrigin').value = index; guides(); schedulePreview();
+                    });
+                    row.append(label, input);
+                }
+                if (index > 0) {
+                    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = `Remove origin ${index + 1}`;
+                    remove.onclick = () => { cfg.origins.splice(index - 1, 1); rebuildOrigins(); schedulePreview(); }; row.append(remove);
+                }
+                $('origins').append(row);
+            });
+            $('selectedOrigin').value = Math.min(selected, cfg.origins.length);
+            $('addOrigin').disabled = cfg.origins.length >= 7; guides();
+        }
+        function guides() {
+            const rect = canvas.getBoundingClientRect(), stage = $('stage').getBoundingClientRect();
+            overlay.style.left = `${rect.left - stage.left}px`; overlay.style.top = `${rect.top - stage.top}px`;
+            overlay.style.width = `${rect.width}px`; overlay.style.height = `${rect.height}px`;
+            // Static vector guides stay crisp without an extra raster surface.
+            const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+            overlay.setAttribute('viewBox', `0 0 ${w} ${h}`); overlay.replaceChildren();
+            if (!$('guides').checked) return;
+            function shape(tag, attrs) {
+                const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+                for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+                overlay.append(element); return element;
+            }
+            shape('rect', { x: (cfg.position.x - cfg.area.width / 2) * w, y: (cfg.position.y - cfg.area.height / 2) * h,
+                width: cfg.area.width * w, height: cfg.area.height * h, fill: 'none', stroke: '#7dd3fc', 'stroke-width': 2, 'stroke-dasharray': '6 4' });
+            [cfg.origin, ...cfg.origins].forEach((point, i) => {
+                shape('circle', { cx: point.x * w, cy: point.y * h, r: 12,
+                    fill: Number($('selectedOrigin').value) === i ? '#f9735b' : '#475569' });
+                shape('text', { x: point.x * w, y: point.y * h, fill: '#ffffff', 'font-size': 12, 'font-weight': 'bold',
+                    'text-anchor': 'middle', 'dominant-baseline': 'central' }).textContent = String(i + 1);
+            });
+        }
+        function previewConfig() {
+            return { ...cfg, imgSrc: $('useSlideImage').checked ? '' : (window.img1Data || resolveMedia(cfg.imgSrc)),
+                layerImageSrc: inheritedSource,
+                imgSrc2: window.img2Data || resolveMedia(cfg.imgSrc2), layerPlacement: $('placement').value, onResize: guides };
+        }
+        function run() {
+            if (disposed) return;
+            ++previewRequest; clearTimeout(previewTimer); previewTimer = null;
+            if (!controller) controller = mount(canvas, ctx, previewConfig());
+            else controller.restart(previewConfig());
+            refreshControls();
+        }
+        function schedulePreview() {
+            const request = ++previewRequest; clearTimeout(previewTimer);
+            previewTimer = setTimeout(() => { if (disposed || request !== previewRequest) return; run(); }, PREVIEW_DEBOUNCE_MS);
+            refreshControls();
+        }
+        function safeReference(name, saved) {
+            const value = name && name !== saved.split('/').pop() ? name : (saved || name || '');
+            if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') || value.includes('\\') || value.split('/').includes('..')) return '';
+            return value.startsWith('img/') ? value : 'img/' + value;
+        }
+        function getExportJSON() {
+            const config = exportConfig(cfg);
+            config.imgSrc = $('useSlideImage').checked ? '' : safeReference(window.name1, cfg.imgSrc);
+            config.imgSrc2 = safeReference(window.name2, cfg.imgSrc2);
+            return { enabled: true, name: 'Adding items into area', engine: 'adding-items-into-area', config };
+        }
+        function loadEditConfig(config) {
+            cfg = exportConfig(config);
+            $('useSlideImage').checked = !cfg.imgSrc; $('backgroundOverride').hidden = !cfg.imgSrc;
+            window.name1 = cfg.imgSrc; window.name2 = cfg.imgSrc2;
+            window.img1Data = config?.preloadedData1 || resolveMedia(cfg.imgSrc);
+            window.img2Data = config?.preloadedData2 || resolveMedia(cfg.imgSrc2);
+            rebuildOrigins(); refreshControls(); run();
+        }
+        $('runBtn').onclick = run;
+        $('initialBtn').onclick = () => { run(); controller.showState('initial'); };
+        $('finalBtn').onclick = () => { run(); controller.showState('final'); };
+        $('addOrigin').onclick = () => { if (cfg.origins.length < 7) cfg.origins.push({ x: .1, y: .5 }); rebuildOrigins(); schedulePreview(); };
+        $('selectedOrigin').onchange = guides; $('guides').onchange = guides;
+        $('placement').onchange = run;
+        $('useSlideImage').onchange = () => { $('backgroundOverride').hidden = $('useSlideImage').checked; run(); };
+        $('clearItem').onclick = () => { cfg.imgSrc2 = ''; window.name2 = window.img2Data = ''; $('img2Input').value = ''; $('overrideContainer2').replaceChildren(); run(); };
+        let dragStart = null;
+        function pointer(event) {
+            const r = canvas.getBoundingClientRect();
+            return { x: Math.max(0, Math.min(1, (event.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (event.clientY - r.top) / r.height)) };
+        }
+        canvas.onpointerdown = event => {
+            dragStart = pointer(event); canvas.setPointerCapture(event.pointerId);
+            if ($('drawMode').value === 'origin') {
+                const index = Number($('selectedOrigin').value);
+                if (index === 0) cfg.origin = dragStart; else cfg.origins[index - 1] = dragStart;
+                rebuildOrigins(); schedulePreview();
+            }
+        };
+        canvas.onpointermove = event => {
+            if (!dragStart || $('drawMode').value !== 'area') return;
+            const end = pointer(event);
+            cfg.area = { width: Math.abs(end.x - dragStart.x), height: Math.abs(end.y - dragStart.y) };
+            cfg.position = { x: (end.x + dragStart.x) / 2, y: (end.y + dragStart.y) / 2 };
+            cfg = exportConfig(cfg); refreshControls(); schedulePreview();
+        };
+        canvas.onpointerup = canvas.onpointercancel = () => { dragStart = null; schedulePreview(); };
+        const observer = new ResizeObserver(guides); observer.observe(canvas);
+        window.MakerAPI = { run, getExportJSON, loadEditConfig };
+        window.run = schedulePreview;
+        window.addEventListener('pagehide', () => {
+            disposed = true; ++previewRequest; clearTimeout(previewTimer); observer.disconnect(); controller?.(); controller = null;
+        }, { once: true });
+        rebuildOrigins(); refreshControls(); run();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

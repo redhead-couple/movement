@@ -327,23 +327,29 @@ async function handleWorkspaceSubmit(event) {
   }
 }
 
+let creatingProject = false;
 async function handleProjectSubmit(event) {
   event.preventDefault();
-  if (!state.selectedWorkspace || state.selectedWorkspace.readOnly) return;
+  if (creatingProject || !state.selectedWorkspace || state.selectedWorkspace.readOnly) return;
   const form = event.currentTarget;
+  const workspaceId = state.selectedWorkspace.id;
+  let project = null;
+  creatingProject = true;
   setDialogBusy(elements.projectDialog, true);
   try {
-    const project = await api.createProject(
-      state.selectedWorkspace.id,
-      new FormData(form).get('title')
-    );
+    const fields = new FormData(form);
+    const title = fields.get('title').trim();
+    project = await api.createProject(workspaceId, title, MovementCover.starter(title, fields.get('coverCredit')));
     closeDialog(elements.projectDialog);
     form.reset();
-    await refreshLibrary(state.selectedWorkspace.id);
-    showToast(`“${project.title}” was created with a protected schema-v2 flow.`);
+    await refreshLibrary(workspaceId);
+    showToast('Slideshow created.');
   } catch (error) {
+    if (project) showToast(errorMessage(error), true);
+    else showDialogError(elements.projectDialog, error);
+  } finally {
+    creatingProject = false;
     setDialogBusy(elements.projectDialog, false);
-    showDialogError(elements.projectDialog, error);
   }
 }
 

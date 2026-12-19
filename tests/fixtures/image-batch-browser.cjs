@@ -25,6 +25,7 @@ setTimeout(()=>{mark('HARNESS_TIMEOUT');app.exit(2)},90000);
 const report={phase:restart?'restart':'prepare',cases:[],fixture};
 const hub="document.getElementById('effects-iframe').contentWindow",maker=hub+".document.getElementById('toolFrame').contentWindow";
 const base={imgSrc:'img/background.png',frames:[],startDelay:.1,travelDuration:2,sequenceDuration:1,loops:3,startX:.5,startY:.5,endX:.5,endY:.5,startSize:.4,endSize:.4,startOpacity:1,endOpacity:1};
+const expectedSequence={...base,sequencePlayback:'loop',frameTransition:'auto',frames:['img/spin1.webp','img/spin2.webp','img/spin10.webp']};
 const workspaceModule=require(path.join(root,'desktop/services/workspace-service.cjs')),createService=workspaceModule.createWorkspaceService;
 workspaceModule.createWorkspaceService=options=>{const s=createService(options);return {...s,prepareImageImport(...args){mark('prepare service');const decode=args.pop();args.push((bytes,filename)=>{mark('decode '+bytes.length);const r=decode(bytes,filename);mark('decoded');return r});const r=s.prepareImageImport(...args);mark('prepared '+r.items.length);return r}}};
 require(path.join(root,'desktop/main.cjs'));
@@ -101,7 +102,7 @@ app.whenReady().then(async()=>{
   assert.equal(await js(win,`!!${maker}.document.querySelector('dialog.movement-image-review')`),false);
   assert.match(await js(win,`${maker}.document.getElementById('framesList-import-status').textContent`),/Missing numbers/);
   report.cases.push('Numbered frames including gaps import directly in numeric order and report gaps inline');
-  let cfg=await js(win,`${maker}.MakerAPI.getExportJSON().config`);assert.deepEqual(cfg,{...base,frames:['img/spin1.webp','img/spin2.webp','img/spin10.webp']});report.cases.push('Frame multi-import natural order, full config retained');
+  let cfg=await js(win,`${maker}.MakerAPI.getExportJSON().config`);assert.deepEqual(cfg,expectedSequence);report.cases.push('Frame multi-import natural order, full config retained');
   await js(win,`(()=>{const w=${maker};w.__selectionDone=false;w.handleFrameLibrarySelection('spin2.webp').then(()=>w.__selectionDone=true);})()`); // Do not await a modal promise through executeJavaScript.
  }
  mark('library sequence'); const savedPath=path.join(project,'flow.json');
@@ -113,7 +114,7 @@ app.whenReady().then(async()=>{
   report.cases.push('Single project seed suggests only matching images; explicit include and replace confirmed');
   await js(win,`${maker}.run()`);const seen=[];for(let sample=0;sample<25;sample++){await delay(100);const color=await js(win,`(()=>{const w=${maker},c=w.document.getElementById('cvs'),d=c.getContext('2d').getImageData(c.width*.35,c.height*.35,1,1).data;return d[0]>200&&d[1]<100?'1':d[0]>200&&d[1]>150?'2':d[2]>150&&d[0]<100?'10':null;})()`);if(color&&seen.at(-1)!==color)seen.push(color);if(seen.join(',').includes('1,2,10'))break;}assert.ok(seen.join(',').includes('1,2,10'),JSON.stringify(seen));report.makerPreview=seen;
   await js(win,`${hub}.document.getElementById('globalApplyBtn').click()`);await until(()=>js(win,"!document.getElementById('effects-modal').classList.contains('open')"),'apply');await js(win,'saveProject()');
-  const saved=JSON.parse(fs.readFileSync(savedPath));assert.deepEqual(saved.slides[0].foregroundLayers[0].effect.config,{...base,frames:['img/spin1.webp','img/spin2.webp','img/spin10.webp']});report.saved=saved.slides[0].foregroundLayers[0].effect.config;
+  const saved=JSON.parse(fs.readFileSync(savedPath));assert.deepEqual(saved.slides[0].foregroundLayers[0].effect.config,expectedSequence);report.saved=saved.slides[0].foregroundLayers[0].effect.config;
  }else{
   const prior=JSON.parse(fs.readFileSync(path.join(fixture,'prepare-report.json')));assert.deepEqual(await js(win,`${maker}.MakerAPI.getExportJSON().config`),prior.saved);report.cases.push('Full Electron process restart retains filenames, order and all parameters');
   await js(win,"document.getElementById('effects-modal').classList.remove('open')");

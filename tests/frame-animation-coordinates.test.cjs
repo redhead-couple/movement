@@ -34,18 +34,115 @@ function engine(config, portable = false) {
   const calls = [];
   const ctx = { globalAlpha: 1, save() {}, restore() { this.globalAlpha = 1; }, clearRect() {},
     drawImage(image, ...args) { if (image.name !== 'background') calls.push({ name: image.name, args, opacity: this.globalAlpha }); } };
-  const canvas = { width: 1000, height: 500 };
+  const mix = [], surfaces = [];
+  const canvas = { width: 1000, height: 500, ownerDocument: { createElement(tag) {
+    assert.equal(tag, 'canvas');
+    const surface = { name: 'blend', getContext() { return {
+      clearRect() {}, drawImage(img) { mix.push([img.name, this.globalAlpha, this.globalCompositeOperation]); }
+    }; } };
+    surfaces.push(surface);
+    return surface;
+  } } };
   const stop = mount(canvas, ctx, { imgSrc: 'background', frames: ['frame1', 'frame2'],
     travelDuration: 1, sequenceDuration: 0.5, loops: 1, ...config,
     preloadedImages: new Map(images.map(image => [image.name, image])) });
-  return { stop, frames, api: sandbox.api, tick(ms) {
-    calls.length = 0;
+  return { stop, frames, mix, surfaces, api: sandbox.api, tick(ms) {
+    calls.length = mix.length = 0;
     const [key, fn] = frames.entries().next().value;
     frames.delete(key); fn(100 + ms);
     assert.equal(frames.size, 1);
     return calls.at(-1);
   } };
 }
+
+test('auto dissolve uses the per-frame interval strictly above half a second in the editor and portable player',()=>{
+  for (const portable of [false,true]) {
+    for (const [duration,setting] of [[.9,'auto'],[1,'auto'],[2,'cut'],[2,undefined]]) {
+      const h=engine({sequenceDuration:duration,travelDuration:5,...(setting?{frameTransition:setting}:{})},portable);
+      h.tick(0);
+      assert.equal(h.tick(duration*500-1).name,'frame1');
+      assert.equal(h.tick(duration*500).name,'frame2');
+      assert.equal(h.surfaces.length,0);
+      h.stop();
+    }
+    const h=engine({frameTransition:'auto',sequenceDuration:2,travelDuration:4,startOpacity:.6,endOpacity:.6},portable);
+    h.tick(0);
+    assert.equal(h.tick(750).name,'frame1');
+    assert.deepEqual(h.tick(875),{name:'blend',args:[375,187.5,250,125],opacity:.6});
+    assert.deepEqual(h.mix,[['frame1',.5,'lighter'],['frame2',.5,'lighter']]);
+    assert.equal(h.tick(1000).name,'frame2');
+    assert.equal(h.tick(1875).name,'blend');
+    assert.deepEqual(h.mix.map(m=>m[0]),['frame2','frame1']);
+    assert.equal(h.tick(3875).name,'frame2','no dissolve after the last traversal');
+    assert.equal(h.tick(4000).name,'frame2','do not flash the first pose on the last sample');
+    assert.equal(h.tick(4001),undefined);
+    assert.equal(h.surfaces.length,1);
+    h.stop();
+    assert.equal(h.surfaces[0].width,1);
+    assert.equal(h.frames.size,0);
+  }
+});
+
+test('short, long and held poses have bounded fades',()=>{
+  for (const [interval,fade] of [[.501,.12525],[.8,.2],[4,.25]]) {
+    const h=engine({sequenceDuration:2*interval,travelDuration:15,frameTransition:'auto',sequencePlayback:'once'});
+    h.tick(0);
+    assert.equal(h.tick((interval-fade)*1000-1).name,'frame1');
+    assert.equal(h.tick((interval-fade/2)*1000).name,'blend');
+    assert.ok(Math.abs(h.mix[1][1]-.5)<1e-8);
+    assert.equal(h.tick((interval*2-fade/2)*1000).name,'frame2');
+    assert.equal(h.tick(interval*3000).name,'frame2');
+    h.stop();
+  }
+  const single=engine({frames:['frame1'],frameTransition:'auto',sequenceDuration:1,loops:0});
+  single.tick(0);
+  assert.equal(single.tick(950).name,'frame1');
+  assert.equal(single.surfaces.length,0);
+  single.stop();
+});
+
+test('Keep last frame freezes the exact destination and outgoing frame across delays, seeks and loop boundaries', () => {
+  for (const portable of [false,true]) {
+    for (const frameTransition of ['cut','auto']) {
+      const cfg={startDelay:.25,travelDuration:2,sequenceDuration:2,startX:.25,endX:.75,
+        frameTransition,keepLastFrame:true,layerPlacement:'foreground'};
+      const h=engine(cfg,portable);
+      assert.equal(h.tick(0),undefined);
+      const final=h.tick(2250);
+      assert.equal(final.name,'frame2');
+      assert.equal(final.args[0]+final.args[2]/2,750);
+      assert.equal(h.tick(2300),undefined,'unchanged canvas needs no repaint');
+      assert.equal(h.tick(10000),undefined);
+      assert.equal(h.tick(500).name,'frame1','seeking backwards resumes animation');
+      assert.deepEqual(h.tick(9000),final,'skipping past the end still paints the endpoint');
+      h.stop();
+      const reversed=engine({...cfg,sequencePlayback:'reverse',alternate:true,loops:2},portable);
+      reversed.tick(0);
+      const back=reversed.tick(5000);
+      assert.equal(back.name,'frame1');
+      assert.equal(back.args[0]+back.args[2]/2,250);
+      reversed.stop();
+      const continuous=engine({...cfg,loops:0},portable);
+      continuous.tick(0);
+      assert.equal(continuous.tick(4750).name,'frame1');
+      continuous.stop();
+    }
+  }
+});
+
+test('Frame playback holds the last pose only when requested, independently of travel', () => {
+  for (const portable of [false, true]) {
+    for (const mode of [undefined, 'loop', 'once']) {
+      const h = engine({ startX: 0, endX: 1, ...(mode ? { sequencePlayback: mode } : {}) }, portable);
+      assert.equal(h.tick(0).name, 'frame1');
+      assert.equal(h.tick(300).name, 'frame2');
+      const next = h.tick(550);
+      assert.equal(next.name, mode === 'once' ? 'frame2' : 'frame1');
+      assert.ok(next.args[0] > 300);
+      h.stop();
+    }
+  }
+});
 
 for (const axis of ['X', 'Y']) {
   for (const [name, start, end] of [
@@ -118,10 +215,11 @@ test('long travel and sequence durations retain seconds and existing completion 
 function makerHarness() {
   const elements = new Map();
   const element = () => ({ value: '', style: {}, dataset: {}, children: [], handlers: {}, width: 1000, height: 500,
-    classList: { toggle() {} },
+    classList: { toggle() {} }, setAttribute(name, value) { this[name] = value; },
     get valueAsNumber() { return this.value.trim() ? Number(this.value) : NaN; },
     addEventListener(name, fn) { this.handlers[name] = fn; },
     append(...children) { this.children.push(...children); },
+    appendChild(child) { this.children.push(child); },
     querySelectorAll() { return []; },
     getBoundingClientRect() { return { left: parseFloat(this.style.left) || 0, top: parseFloat(this.style.top) || 0,
       width: parseFloat(this.style.width) || 1000, height: parseFloat(this.style.height) || 500 }; },
@@ -129,11 +227,12 @@ function makerHarness() {
   const document = { activeElement: null, handlers: {},
     addEventListener(name, fn) { this.handlers[name] = fn; }, createElement: element,
     getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); } };
-  const window = { addEventListener() {} };
+  const window = { location: {search:''}, addEventListener() {} };
   const normalizer = {};
-  vm.runInNewContext(source + '\nthis.normalize = normalizeFrameCoordinate;', normalizer);
-  const sandbox = { document, window, console, setTimeout() {},
-    normalizeFrameCoordinate: normalizer.normalize, mount() { return () => {}; } };
+  vm.runInNewContext(source + '\nthis.normalize = normalizeFrameCoordinate; this.fade = frameDissolveSeconds;', normalizer);
+  const sandbox = { document, window, console, URLSearchParams, setTimeout() {},
+    frameIntervals: normalizer.frameIntervals, framePath: normalizer.framePath,
+    normalizeFrameCoordinate: normalizer.normalize, frameDissolveSeconds: normalizer.fade, mount() { return () => {}; } };
   const code = maker.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;$/gm, '');
   vm.runInNewContext(code, sandbox);
   return { document, elements, api: window.MakerAPI, input(key, text) {
@@ -141,6 +240,37 @@ function makerHarness() {
     el.value = text; el.handlers.input({ target: el }); return el;
   } };
 }
+
+test('keep last frame is opt-in, persists through editing and explains continuous travel',()=>{
+  const h=makerHarness(), toggle=h.document.getElementById('keepLastFrame');
+  assert.equal(toggle.checked,false);
+  assert.equal(h.api.getExportJSON().config.keepLastFrame,undefined);
+  toggle.checked=true;toggle.handlers.change();
+  const saved=h.api.getExportJSON().config;
+  assert.equal(saved.keepLastFrame,true);
+  h.api.loadEditConfig({...saved,loops:0});
+  assert.equal(toggle.disabled,true);
+  h.api.loadEditConfig(saved);
+  assert.equal(toggle.disabled,false);
+  assert.equal(toggle.checked,true);
+  toggle.checked=false;toggle.handlers.change();
+  assert.equal(h.api.getExportJSON().config.keepLastFrame,undefined);
+});
+
+test('new frame effects offer auto dissolve and saved cuts survive editing',()=>{
+  const h=makerHarness(), get=id=>h.document.getElementById(id);
+  assert.equal(h.api.getExportJSON().config.frameTransition,'auto');
+  h.api.loadEditConfig({frames:['img/a.png','img/b.png'],sequenceDuration:1.6});
+  assert.equal(get('frameTransition').value,'cut');
+  get('frameTransition').handlers.change({target:{value:'auto'}});
+  assert.match(get('frameInterval').textContent,/0.8 s per frame.*0.2 s dissolve/);
+  const saved=h.api.getExportJSON().config;
+  const reopened=makerHarness();reopened.api.loadEditConfig(saved);
+  assert.equal(reopened.api.getExportJSON().config.frameTransition,'auto');
+  get('sequenceDuration').value='1';
+  get('sequenceDuration').handlers.input();
+  assert.match(get('frameInterval').textContent,/0.5 s per frame.*Cut/);
+});
 
 test('all numeric controls allow out-of-stage percents, preserve typing and round-trip saved coordinates', () => {
   const h = makerHarness();

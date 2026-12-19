@@ -22,8 +22,8 @@ const desktopApi = Object.freeze({
   listProjects: workspaceId => ipcRenderer.invoke('workspace:list-projects', workspaceId),
   selectWorkspace: workspaceId => ipcRenderer.invoke('workspace:select', workspaceId),
   createWorkspace: name => ipcRenderer.invoke('workspace:create', name),
-  createProject: (workspaceId, title) => (
-    ipcRenderer.invoke('project:create', workspaceId, title)
+  createProject: (workspaceId, title, cover) => (
+    ipcRenderer.invoke('project:create', workspaceId, title, cover)
   ),
   loadProjectFlow: (workspaceId, projectId) => (
     ipcRenderer.invoke('project:load-flow', workspaceId, projectId)

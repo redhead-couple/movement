@@ -7,6 +7,7 @@
     <title>Zoom/Ken Burns Maker</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <link rel="stylesheet" href="studio/maker/zoom-preview.css">
 </head>
 
 <body>
@@ -14,7 +15,7 @@
         <h2 style="margin-top:0">Zoom / Pan Studio</h2>
 
         <div class="group" id="imageGroup">
-            <h4>1. Image</h4>
+            <h4>Image</h4>
             <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
                 <input type="file" id="imgInput" accept="image/*" style="width:150px;">
                 <button class="small" type="button" onclick="window.openMediaLibrary('img')" style="margin:0;">Browse Lib</button>
@@ -22,15 +23,11 @@
             <div id="overrideContainer"></div>
         </div>
 
-        <div class="group">
-            <button id="runBtn" class="run" type="button">Play Animation</button>
-        </div>
-
+        <details class="group" id="preciseAdjustments">
+            <summary>Precise adjustments <span class="adjustments-action"></span><span class="adjustments-description">Scale, position, brightness and opacity</span></summary>
+            <p class="adjustments-help">Choose Start or End above the preview to adjust that state's settings.</p>
         <div class="group" id="startControls">
-            <h4>
-                2. START State
-                <button class="small" id="copyStartToEnd" type="button" title="Copy Start settings to End">Copy down</button>
-            </h4>
+            <h4>Start state</h4>
 
             <div class="row"><label>Zoom <span id="val-zoomStart" class="val"></span></label></div>
             <input type="range" id="zoomStart" min="0.1" max="5.0" step="0.1" value="1.0">
@@ -49,7 +46,7 @@
         </div>
 
         <div class="group" id="endControls">
-            <h4>3. END State</h4>
+            <h4>End state</h4>
 
             <div class="row"><label>Zoom <span id="val-zoomEnd" class="val"></span></label></div>
             <input type="range" id="zoomEnd" min="0.1" max="5.0" step="0.1" value="1.2">
@@ -66,11 +63,12 @@
             <div class="row"><label>End Opacity <span id="val-endOpacity" class="val"></span></label></div>
             <input type="range" id="endOpacity" min="0" max="1" step="0.05" value="1">
         </div>
+        </details>
 
         <div class="group">
-            <h4>4. Timing</h4>
+            <h4>Animation</h4>
             <div class="row"><label>Duration (Sec) <span id="val-duration" class="val"></span></label></div>
-            <input type="range" id="duration" min="0.1" max="20.0" step="0.1" value="5.0">
+            <input type="number" id="duration" min="0.1" max="86400" step="any" value="5.0" aria-label="Duration in seconds">
 
             <div class="row"><label>Delay (Sec) <span id="val-startDelay" class="val"></span></label></div>
             <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.0">
@@ -80,26 +78,49 @@
                 <option value="smooth">Smooth (Cinematic)</option>
                 <option value="linear">Linear (Robot)</option>
             </select>
+            <button id="copyStartToEnd" type="button" title="Copy all Start settings to End">Copy Start to End</button>
         </div>
 
         <div class="group">
-            <h4>5. Export</h4>
+            <h4>Export</h4>
             <input type="text" id="filename" value="zoom-effect.json">
             <button id="downloadBtn" type="button">Download Effect</button>
         </div>
     </div>
 
     <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
+        <div class="preview-modes" role="group" aria-label="Zoom preview controls">
+            <button id="startBtn" type="button" aria-pressed="true">Start</button>
+            <button id="endBtn" type="button" aria-pressed="false">End</button>
+            <button id="swapStartEnd" type="button" title="Reverse animation: swap Start and End" aria-label="Swap Start and End">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg>
+            </button>
+            <button id="runBtn" type="button" aria-pressed="false">Play Animation</button>
+        </div>
+        <div id="preview-area">
+            <div id="composition">
+                <div id="background-layer"></div>
+                <div id="image-stage">
+                    <canvas id="cvs" width="1920" height="1080"></canvas>
+                    <svg id="selection" aria-hidden="true"><polygon id="image-outline"></polygon></svg>
+                    <button class="resize-handle" data-corner="0" aria-label="Resize top left corner" hidden></button>
+                    <button class="resize-handle" data-corner="1" aria-label="Resize top right corner" hidden></button>
+                    <button class="resize-handle" data-corner="2" aria-label="Resize bottom right corner" hidden></button>
+                    <button class="resize-handle" data-corner="3" aria-label="Resize bottom left corner" hidden></button>
+                </div>
+            </div>
+        </div>
+        <p class="preview-help" id="preview-help">Drag a corner to resize. Drag the image to position it.<br>The frame shows the slideshow crop. Arrow keys on a corner resize precisely.</p>
+        <p class="preview-help" id="preview-status" role="status">Choose an image to start.</p>
     </div>
 
     <script type="module">
-        import { DEFAULTS, mount, normalizeConfig } from '/effects/zoom-engine.js';
+        import { DEFAULTS, normalizeConfig } from '/effects/zoom-engine.js';
+        import { createZoomPreview } from '/studio/maker/zoom-preview.js';
 
         const ENGINE = 'zoom';
         const PREVIEW_DEBOUNCE_MS = 140;
         const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
         const CONTROL_KEYS = [
             'zoomStart', 'xStart', 'yStart', 'brightStart',
             'zoomEnd', 'xEnd', 'yEnd', 'brightEnd',
@@ -120,10 +141,15 @@
             startOpacity: DEFAULTS.startOpacity,
             endOpacity: DEFAULTS.endOpacity
         };
-        let controller = null;
+        let mode = 'start';
+        let lastEditMode = 'start';
         let previewTimer = null;
         let previewRequest = 0;
         let savedImageRef = '';
+        const preview = createZoomPreview(canvas, cfg, changes => {
+            Object.entries(changes).forEach(([key, value]) => setControlValue(key, value));
+            refreshPreview();
+        });
 
         function projectImageRef(source) {
             if (!source || typeof source !== 'string') return '';
@@ -143,22 +169,33 @@
             }
         }
 
-        function previewConfig() {
-            return { ...cfg, imgSrc: window.imgData || savedImageRef };
-        }
-
-        function restartPreview() {
+        function refreshPreview() {
             previewRequest += 1;
             if (previewTimer !== null) clearTimeout(previewTimer);
             previewTimer = null;
-            if (!controller) {
-                controller = mount(canvas, ctx, previewConfig());
-            } else if (typeof controller.restart === 'function') {
-                controller.restart(previewConfig());
+            preview.render(window.imgData || savedImageRef, mode);
+        }
+
+        function setMode(nextMode) {
+            mode = nextMode;
+            if (mode === 'play') document.getElementById('preciseAdjustments').open = false;
+            else lastEditMode = mode;
+            document.getElementById('startControls').hidden = mode !== 'start';
+            document.getElementById('endControls').hidden = mode !== 'end';
+            for (const [id, value] of [['startBtn', 'start'], ['endBtn', 'end'], ['runBtn', 'play']]) {
+                document.getElementById(id).setAttribute('aria-pressed', String(mode === value));
             }
+            // Reserve this space so playing does not resize the preview frame.
+            document.getElementById('preview-help').style.visibility = mode === 'play' ? 'hidden' : 'visible';
+            refreshPreview();
+        }
+
+        function restartPreview() {
+            setMode('play');
         }
 
         function schedulePreview() {
+            if (mode !== 'play') { refreshPreview(); return; }
             const request = ++previewRequest;
             if (previewTimer !== null) clearTimeout(previewTimer);
             previewTimer = setTimeout(() => {
@@ -177,6 +214,7 @@
         }
 
         CONTROL_KEYS.forEach(key => {
+            if (/^(zoom|x|y)/.test(key)) document.getElementById(key).step = 'any';
             document.getElementById(key).addEventListener('input', event => {
                 setControlValue(key, event.target.value);
                 schedulePreview();
@@ -185,20 +223,33 @@
 
         document.getElementById('easing').addEventListener('change', event => {
             cfg.easing = event.target.value === 'linear' ? 'linear' : DEFAULTS.easing;
-            restartPreview();
+            refreshPreview();
         });
+        document.getElementById('startBtn').addEventListener('click', () => setMode('start'));
+        document.getElementById('endBtn').addEventListener('click', () => setMode('end'));
         document.getElementById('runBtn').addEventListener('click', restartPreview);
+        document.getElementById('preciseAdjustments').addEventListener('toggle', event => {
+            if (event.target.open && mode === 'play') setMode(lastEditMode);
+        });
 
+        const statePairs = [
+            ['zoomEnd', 'zoomStart'],
+            ['xEnd', 'xStart'],
+            ['yEnd', 'yStart'],
+            ['brightEnd', 'brightStart'],
+            ['endOpacity', 'startOpacity']
+        ];
         document.getElementById('copyStartToEnd').addEventListener('click', () => {
-            const pairs = [
-                ['zoomEnd', 'zoomStart'],
-                ['xEnd', 'xStart'],
-                ['yEnd', 'yStart'],
-                ['brightEnd', 'brightStart'],
-                ['endOpacity', 'startOpacity']
-            ];
-            pairs.forEach(([endKey, startKey]) => setControlValue(endKey, cfg[startKey]));
-            restartPreview();
+            statePairs.forEach(([endKey, startKey]) => setControlValue(endKey, cfg[startKey]));
+            setMode('end');
+        });
+        document.getElementById('swapStartEnd').addEventListener('click', () => {
+            statePairs.forEach(([endKey, startKey]) => {
+                const start = cfg[startKey], end = cfg[endKey];
+                setControlValue(startKey, end);
+                setControlValue(endKey, start);
+            });
+            setMode('start');
         });
 
         function loadEditConfig(config) {
@@ -208,7 +259,7 @@
             cfg.easing = normalized.easing;
             document.getElementById('easing').value = cfg.easing;
             savedImageRef = projectImageRef(config.imgSrc || '');
-            restartPreview();
+            setMode('start');
         }
 
         function getExportJSON() {
@@ -240,24 +291,27 @@
         }
 
         window.MakerAPI = {
-            onImageLoaded: restartPreview,
-            run: restartPreview,
+            onImageLoaded: refreshPreview,
+            run: refreshPreview,
             getExportJSON,
             loadEditConfig
         };
-        window.run = restartPreview;
+        window.run = refreshPreview;
 
         function disposePreview() {
             previewRequest += 1;
             if (previewTimer !== null) clearTimeout(previewTimer);
             previewTimer = null;
-            if (controller) controller();
-            controller = null;
+            preview.dispose();
         }
 
         window.addEventListener('pagehide', disposePreview, { once: true });
+        const soundSeconds = Number(new URLSearchParams(window.location.search).get('soundSeconds'));
+        if (Number.isFinite(soundSeconds) && soundSeconds > 0) {
+            setControlValue('duration', Number((soundSeconds + 2).toFixed(1)));
+        }
         CONTROL_KEYS.forEach(updateValueLabel);
-        restartPreview();
+        setMode('start');
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>

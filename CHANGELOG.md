@@ -5,6 +5,10 @@ Movement is maintained and published by Redhead Couple. This file follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with numbered alpha
 prereleases.
 
+## 0.1.0-alpha.12 - 2026-12-19 - Windows prerelease
+
+Alpha 12 adds **Adding Items Into Area** and updates Affection, Morph, Zoom, Transform, Frame Animation, Cursor Move and Click, and other effects. Morph includes offline face landmark detection. The editor adds undo and redo, slide duration controls, and audio clip lengths. New slideshows get a starter cover. Full playback from the library requires an opening image. You can still save drafts and play from the current slide.
+
 ## 0.1.0-alpha.11 - 2026-12-19 - Windows prerelease
 
 The Azure blue Flowing M now appears in the Windows app and website favicon.

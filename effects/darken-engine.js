@@ -1,8 +1,8 @@
 // effects/darken-engine.js
 
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
-export function runDarken(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let baseImage = null;
     let loaded = false;
@@ -138,4 +138,8 @@ export function runDarken(canvas, ctx, config) {
 
 export function mount(canvas, ctx, config) {
     return runDarken(canvas, ctx, config);
+}
+
+export function runDarken(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

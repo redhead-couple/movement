@@ -1,6 +1,7 @@
 (function () {
     const bootstrap = window.PLAYER_BOOTSTRAP || {};
     const PAD_AFTER_SPEECH = 0.8;
+    const END_SCREEN_DELAY_MS = 10_000;
     const $ = id => document.getElementById(id);
     const qs = p => new URLSearchParams(location.search).get(p);
 
@@ -154,16 +155,61 @@
     let lastLinkActivation = -Infinity;
     let textLinkBar = null;
     let textPlaybackLayer = null, textFrame = null;
-    function stopTextPlayback() { if (textFrame !== null) cancelAnimationFrame(textFrame); textFrame = null; }
+    // One clock per mounted slide. Sample once per animation-frame timestamp so
+    // canvas and DOM consumers cannot straddle a media-time boundary in one frame.
+    function createSlidePlaybackClock(now = () => performance.now()) {
+        let running = false, media = null, epoch = 0, time = 0, sampledFrame = null;
+        return {
+            getTime(timestamp) {
+                if (!running) return time;
+                if (timestamp !== sampledFrame) {
+                    sampledFrame = timestamp;
+                    time = media ? Math.max(0, Number(media.currentTime) || 0)
+                        : Math.max(0, ((Number.isFinite(timestamp) ? timestamp : now()) - epoch) / 1000);
+                }
+                return time;
+            },
+            start(audio = null) {
+                media = audio; epoch = now(); time = 0; sampledFrame = null; running = true;
+            },
+            continueAfterSpeech() {
+                if (!running || !media) return;
+                time = media.currentTime;
+                epoch = now() - time * 1000;
+                media = null;
+                sampledFrame = null;
+            },
+            pause() { running = false; }
+        };
+    }
+
+    function stopTextPlayback() {
+        if (textFrame !== null) cancelAnimationFrame(textFrame);
+        textFrame = null;
+        textPlaybackLayer?._playbackClock?.pause();
+    }
+    function slideDurationOverride(slide) {
+        const value = slide?.seconds;
+        if (typeof value !== 'number' && typeof value !== 'string') return null;
+        const seconds = Number(value);
+        return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+    }
     function startTextPlayback() {
         stopTextPlayback();
         const layer = textPlaybackLayer, slide = state.slides[state.i];
-        if (!layer || !layer._textViews?.length) return;
-        const start = performance.now(), hasSpeech = !!slide.audioLayers?.length;
-        function tick() {
+        if (!layer) return;
+        const hasSpeech = !!slide.audioLayers?.[0]?.src;
+        const override = slideDurationOverride(slide);
+        const extra = slide.afterSpeechSeconds;
+        // An explicit slide duration owns its clock, including time after speech ends.
+        layer._playbackClock.start(hasSpeech && override === null ? el.speech : null);
+        if (!layer._textViews?.length) return;
+        function tick(timestamp) {
             if (!state.playing || layer !== textPlaybackLayer) return;
-            const time = hasSpeech ? el.speech.currentTime : (performance.now() - start) / 1000;
-            const duration = hasSpeech ? (Number.isFinite(el.speech.duration) ? el.speech.duration : null) : (slide.seconds ?? 5);
+            const time = layer._playbackClock.getTime(timestamp);
+            const duration = override ?? (hasSpeech
+                ? (Number.isFinite(el.speech.duration) ? el.speech.duration + (extra ?? 0) : null)
+                : (extra ?? 5));
             layer._textViews.forEach(view => view.paint(time, duration));
             textFrame = requestAnimationFrame(tick);
         }
@@ -404,7 +450,7 @@
         const parent = pane.parentElement, computed = getComputedStyle(parent);
         const width = parent.clientWidth - parseFloat(computed.paddingLeft || 0) - parseFloat(computed.paddingRight || 0);
         const size = MovementText.fitStageSize(width, maxPaneHeightPx(), ratio);
-        Object.assign(pane.style, { width: size.width + 'px', height: size.height + 'px', minHeight: '0', maxHeight: 'none', alignSelf: 'center' });
+        Object.assign(pane.style, { width: size.width + 'px', height: size.height + 'px', minHeight: '0', maxHeight: 'none', alignSelf: 'center', flex: '0 1 auto' });
     }
     function maxPaneHeightPx() {
         return Math.floor(window.innerHeight * 0.85);
@@ -519,6 +565,8 @@
         visual: $('visual'),
         introScreen: $('introScreen'),
         startBtn: $('startBtn'),
+        endingNotice: $('endingNotice'),
+        replayBtn: $('replayBtn'),
         opener: $('opener'),
         layerA: $('layerA'),
         layerB: $('layerB'),
@@ -549,6 +597,9 @@
     const transitionRegistry = new Map();
     const preloadCache = new Map();
     let nextTimer = null;
+    let endingNoticeTimer = null;
+    let slideshowEnded = false;
+    let focusReplayOnEnd = false;
     let activeAdvancedTransitionFinish = null;
     let advancedTransitionRequestId = 0;
     let activeAudioElements = [];
@@ -936,8 +987,11 @@
     }
 
     async function setVisual(slide, layerEl, effectRuntimeConfig = {}) {
+        layerEl._playbackClock?.pause();
+        const playbackClock = createSlidePlaybackClock();
+        layerEl._playbackClock = playbackClock;
         if (hasCompositionText()) fitCompositionPane();
-        else { const pane = $('visual'); if (pane) for (const key of ['width', 'minHeight', 'maxHeight', 'alignSelf']) pane.style[key] = ''; }
+        else { const pane = $('visual'); if (pane) for (const key of ['width', 'minHeight', 'maxHeight', 'alignSelf', 'flex']) pane.style[key] = ''; }
         const linkGeneration = (layerEl._linkGeneration || 0) + 1;
         layerEl._linkGeneration = linkGeneration;
         layerEl._cleanupLinks?.();
@@ -1008,8 +1062,10 @@
                     cleanup = loadedBg.module.mount(canvas, context, {
                         ...loadedBg.config,
                         ...effectRuntimeConfig,
+                        playbackClock,
                         preloadedImages: preparedBackgroundEffectImages,
                         layerPlacement: 'background',
+                        layerImageSrc: bg.src || '',
                         onResize: fitPaneToCanvas
                     });
                 } catch (error) {
@@ -1065,13 +1121,19 @@
             const fgConfig = {
                 ...loadedFg.config,
                 ...effectRuntimeConfig,
+                playbackClock,
                 preloadedImages: prepared.preloadedImages || new Map(),
-                layerPlacement: 'foreground'
+                layerPlacement: 'foreground',
+                layerImageSrc: layer.src || ''
             };
             if (!fgConfig.imgSrc && layer.src) fgConfig.imgSrc = layer.src;
             const context = canvas.getContext('2d');
             let signalFirstPaint;
             const foregroundReady = new Promise(resolve => { signalFirstPaint = resolve; });
+            fgConfig.onTransparentFrame = signalFirstPaint;
+            fgConfig.slideBackgroundImage = preparedBackgroundImage
+                || preparedBackgroundEffectImages.get(loadedBackgroundEffect?.config?.imgSrc)
+                || preparedBackgroundEffectImages.get(bg.src);
             const stopPaintObserver = observeCanvasFirstPaint(context, signalFirstPaint);
             let newCleanup;
             try {
@@ -1350,9 +1412,9 @@
     function startTimingForCurrent() {
         clearTimer();
         const s = state.slides[state.i];
+        const override = slideDurationOverride(s);
         stopActiveAudio(true);
         syncGlobalAudioForCurrentSlide();
-        startTextPlayback();
 
         const audioLayers = s.audioLayers || [];
         if (audioLayers.length) {
@@ -1370,15 +1432,18 @@
                         el.status.textContent = 'Audio could not start. Press Resume to retry.';
                     }
                 });
-                // Advance from the actual ended event, never from metadata time:
-                // decoding, buffering and pauses must not cut narration short.
+                // In Auto mode the actual ended event advances the slide, so
+                // decoding/buffering cannot cut narration short. An explicit
+                // duration instead owns the timer, even when speech is present.
             });
-        } else {
-            scheduleNext((s.seconds != null) ? s.seconds : 5);
         }
+        if (override !== null) scheduleNext(override);
+        else if (!audioLayers[0]?.src) scheduleNext(s.afterSpeechSeconds ?? 5);
+        startTextPlayback();
     }
 
     async function playFrom(i, first = false) {
+        clearEnding();
         stopTextPlayback();
         const requestId = ++audioPlaybackRequestId;
         clearTimer();
@@ -1416,28 +1481,65 @@
         clearTimer();
     }
 
-    function onSpeechEnded() { if (state.playing) scheduleNext(PAD_AFTER_SPEECH); }
+    function onSpeechEnded() {
+        const slide = state.slides[state.i];
+        if (!state.playing || !slide?.audioLayers?.[0]?.src || slideDurationOverride(slide) !== null) return;
+        if (slide.afterSpeechSeconds != null) textPlaybackLayer?._playbackClock?.continueAfterSpeech();
+        scheduleNext(slide.afterSpeechSeconds ?? PAD_AFTER_SPEECH);
+    }
     function onSpeechError() {
         if (!state.playing) return;
         pause();
         el.status.textContent = 'Audio could not play. Press Resume to retry.';
     }
 
+    function clearEnding() {
+        if (!slideshowEnded) return;
+        slideshowEnded = false;
+        focusReplayOnEnd = false;
+        clearTimeout(endingNoticeTimer);
+        endingNoticeTimer = null;
+        el.endingNotice.hidden = true;
+        el.playPause.hidden = false;
+        document.body.classList.remove('showing-ending');
+        el.layerA.inert = el.layerB.inert = false;
+    }
+
+    function showEndingNotice() {
+        endingNoticeTimer = null;
+        if (!slideshowEnded) return;
+        const replayFocused = focusReplayOnEnd &&
+            (document.activeElement === el.playPause || document.activeElement === document.body);
+        focusReplayOnEnd = false;
+        el.endingNotice.hidden = false;
+        el.layerA.inert = el.layerB.inert = true;
+        document.body.classList.add('showing-ending');
+        // Keep the final slide, its text and its framing behind the replay card.
+        if (replayFocused) el.replayBtn.focus({ preventScroll: true });
+    }
+
     function nextSlide() {
         if (!state.playing) return;
         if (state.i >= state.slides.length - 1) {
             state.playing = false;
-            el.playPause.textContent = 'Replay';
+            slideshowEnded = true;
             stopTextPlayback();
             textPlaybackLayer?._textViews?.forEach(view => view.paint(Infinity, 0));
             stopActiveAudio(false);
             stopGlobalAudio(true);
+            // Give the final image a quiet pause before offering replay.
+            el.endingNotice.hidden = true;
+            focusReplayOnEnd = document.activeElement === el.playPause;
+            el.playPause.hidden = true;
+            endingNoticeTimer = setTimeout(showEndingNotice, END_SCREEN_DELAY_MS);
             return;
         }
         playFrom(state.i + 1);
     }
 
     function jumpTo(i, auto = true) {
+        clearEnding();
+        clearTimer();
         stopTextPlayback();
         ++audioPlaybackRequestId;
         el.status.textContent = '';
@@ -1605,7 +1707,9 @@
             textLinks: Array.isArray(s?.textLinks) ? s.textLinks.map(item => ({
                 label: String(item?.label || '').slice(0, 500), link: normalizedLink(item?.link)
             })) : [],
-            seconds: (s?.seconds != null) ? Number(s.seconds) : null,
+            seconds: slideDurationOverride(s),
+            afterSpeechSeconds: Number.isFinite(s?.afterSpeechSeconds) && s.afterSpeechSeconds >= 0
+                ? s.afterSpeechSeconds : null,
             transition: s?.transition || 'fade',
             transitionDraft: (s?.transitionDraft && typeof s.transitionDraft === 'object') ? { ...s.transitionDraft } : null,
             background: {
@@ -1619,11 +1723,12 @@
                 src: layer?.kind === 'text' ? null : layer?.src ? resolveAssetPath(layer.src) : null,
                 effect: layer?.kind === 'text' ? null : normalizeV2Effect(layer?.effect)
             })),
+            // Preserve the speech slot even when only secondary audio is present.
             audioLayers: audioLayers.map(layer => ({
                 name: layer?.name || '',
                 src: layer?.src ? addSessionMediaVersion(resolveAssetPath(layer.src)) : null,
                 volume: Number(layer?.volume ?? 1)
-            })).filter(layer => layer.src)
+            }))
         };
     }
 
@@ -1643,15 +1748,21 @@
         if (IS_EDITOR_PREVIEW && el.back) {
             el.back.hidden = true;
         }
-        el.startBtn.addEventListener('click', () => {
+        function startSlideshow() {
+            const index = slideshowEnded ? 0 : state.i;
             state.userInteracted = true;
             if (el.controlsBar) el.controlsBar.style.display = 'flex';
-            el.introScreen.classList.add('vanish');
-            el.introScreen.addEventListener('transitionend', () => {
-                el.introScreen.style.display = 'none';
-            }, { once: true });
-            playFrom(state.i, true);
-        });
+            if (el.introScreen.style.display !== 'none') {
+                el.introScreen.classList.add('vanish');
+                el.introScreen.addEventListener('transitionend', () => {
+                    if (el.introScreen.classList.contains('vanish')) el.introScreen.style.display = 'none';
+                }, { once: true });
+            }
+            playFrom(index, true);
+            el.playPause.focus({ preventScroll: true });
+        }
+        el.startBtn.addEventListener('click', startSlideshow);
+        el.replayBtn.addEventListener('click', startSlideshow);
         el.ccBtn.addEventListener('click', () => {
             const isHidden = el.captions.classList.toggle('cc-hidden');
             el.ccBtn.style.background = isHidden ? '#fff' : '#e0f2fe';
@@ -1663,10 +1774,24 @@
         if (el.back && !IS_EDITOR_PREVIEW) el.back.addEventListener('click', goBack);
         if (el.fullscreen) el.fullscreen.addEventListener('click', toggleFullscreen);
         if (el.exitFullscreen) el.exitFullscreen.addEventListener('click', toggleFullscreen);
+        let scrubPreview = null;
+        let scrubRequestId = null;
+        let resumeAfterScrub = false;
         el.scrub.addEventListener('input', () => {
             const target = Number(el.scrub.value) - 1;
+            if (scrubRequestId !== audioPlaybackRequestId) resumeAfterScrub = state.playing;
             stopActiveAudio(true);
-            jumpTo(target, false);
+            scrubPreview = jumpTo(target, false);
+            scrubRequestId = audioPlaybackRequestId;
+        });
+        el.scrub.addEventListener('change', async () => {
+            const preview = scrubPreview;
+            if (!preview) return;
+            const rendered = await preview;
+            if (preview !== scrubPreview) return;
+            scrubPreview = null;
+            if (rendered && resumeAfterScrub && scrubRequestId === audioPlaybackRequestId) playFrom(state.i, true);
+            scrubRequestId = null;
         });
         el.speech.addEventListener('ended', onSpeechEnded);
         el.speech.addEventListener('error', onSpeechError);

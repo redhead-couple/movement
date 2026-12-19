@@ -1,22 +1,13 @@
-// effects/appear-engine.js
-// Timed presence for a layer image: the image stays invisible until `delay`
-// seconds into the slide (after any transition hand-off), enters smoothly in
-// one of six styles, and optionally leaves again at `until` seconds (the exit
-// plays the entrance in reverse). Placement uses the same stage-percentage
-// math as the reposition effect; the defaults (size 100 at 50/50) pass a
-// full-frame prepared PNG through unchanged.
-//
-// Animation loops only run during the entrance and exit windows; between them
-// a single timer waits, and the settled states are drawn once.
-
-import { createEffectImage } from './effect-media.js';
+// Appear & Disappear. Positions, width and opacity are percentages of the
+// stage or image. Old effects without an exit style reverse their entrance.
+import { createEffectImage, plannerEffectDuration } from './effect-media.js';
 
 export const MAX_ANIMATED_PIXELS = 2073600;
 export const MAX_DIMENSION = 2048;
 export const TARGET_FPS = 30;
 export const ASSEMBLE_COLS = 8;
 export const ASSEMBLE_ROWS = 6; // 48 pieces, inside the 72 animated-object budget
-export const STYLES = Object.freeze(['fade', 'grow', 'pop', 'rise', 'paste', 'assemble']);
+export const STYLES = Object.freeze(['fade', 'grow', 'pop', 'rise', 'paste', 'assemble', 'slide', 'bounce', 'spin', 'fly', 'none']);
 export const DEFAULTS = Object.freeze({
     x: 50, y: 50, size: 100, opacity: 100,
     delay: 1, until: 0, duration: 0.8, style: 'fade'
@@ -29,17 +20,30 @@ function bounded(value, fallback, min, max) {
 
 export function normalizeConfig(input = {}) {
     const source = input && typeof input === 'object' ? input : {};
+    const style = STYLES.includes(source.style) ? source.style : DEFAULTS.style;
+    const delay = bounded(source.delay, DEFAULTS.delay, 0, 86400);
+    const until = bounded(source.until, 0, 0, 86400);
+    const maxDuration = source.windowSeconds ? 86400 : plannerEffectDuration(source) || 10;
+    const duration = bounded(source.duration, DEFAULTS.duration, .05, maxDuration);
+    const direction = (v, fallback) => ['left','right','top','bottom'].includes(v) ? v : fallback;
+    const exitStyle = STYLES.includes(source.exitStyle) ? source.exitStyle : until > delay ? style : 'none';
+    const x=bounded(source.x,50,-50,150), y=bounded(source.y,50,-50,150);
+    const size=bounded(source.size,100,1,200), rotation=bounded(source.rotation,0,-360,360);
     return {
         ...source,
         imgSrc: typeof source.imgSrc === 'string' ? source.imgSrc : '',
-        x: bounded(source.x, DEFAULTS.x, -50, 150),
-        y: bounded(source.y, DEFAULTS.y, -50, 150),
-        size: bounded(source.size, DEFAULTS.size, 1, 200),
-        opacity: bounded(source.opacity, DEFAULTS.opacity, 0, 100),
-        delay: bounded(source.delay, DEFAULTS.delay, 0, 600),
-        until: bounded(source.until, DEFAULTS.until, 0, 600),
-        duration: bounded(source.duration, DEFAULTS.duration, 0.05, 10),
-        style: STYLES.includes(source.style) ? source.style : DEFAULTS.style,
+        x,y,size,rotation,
+        endX:bounded(source.endX,x,-50,150), endY:bounded(source.endY,y,-50,150),
+        endSize:bounded(source.endSize,size,1,200), endRotation:bounded(source.endRotation,rotation,-360,360),
+        opacity:bounded(source.opacity,100,0,100),
+        delay,until,duration,style,exitStyle,
+        direction:direction(source.direction,'left'),
+        exitDirection:direction(source.exitDirection,'right'),
+        exitDuration:bounded(source.exitDuration,duration,.05,maxDuration),
+        motion:['float','breathe','sway'].includes(source.motion) ? source.motion : 'none',
+        strength:bounded(source.strength,50,0,100),
+        shadow:source.shadow===true,shadowStrength:bounded(source.shadowStrength,35,0,100),
+        windowSeconds:plannerEffectDuration(source) || bounded(source.windowSeconds,5,.1,86400),
         playbackStartDelayMs: bounded(source.playbackStartDelayMs, 0, 0, 60000),
         stageWidth: bounded(source.stageWidth, 1920, 1, 7680),
         stageHeight: bounded(source.stageHeight, 1080, 1, 4320)
@@ -83,6 +87,13 @@ export function styleTransform(style, p, out = {}) {
         out.scale = progress >= 1 ? 1 : 0.6 + 0.4 * backOut(progress);
     } else if (style === 'rise') {
         out.offsetY = (1 - easeOutCubic(progress)) * 0.06;
+    } else if (style === 'bounce') {
+        const q=1-progress;
+        out.offsetY=-.35*q*q*Math.abs(Math.cos(progress*Math.PI*2.5));
+        out.alpha=Math.min(1,progress*5);
+    } else if (style === 'spin') {
+        out.rotate=(easeOutCubic(progress)-1)*Math.PI*2;
+        out.scale=.3+.7*easeOutCubic(progress);
     } else if (style === 'paste') {
         // Ephemera slapped onto the page: lands from slightly above the page
         // plane, oversized and tilted, settling flat.
@@ -94,323 +105,208 @@ export function styleTransform(style, p, out = {}) {
     return out;
 }
 
-export function mount(canvas, ctx, config = {}) {
-    let cfg = normalizeConfig(config);
-    let active = true;
-    let cleaned = false;
-    let ready = false;
-    // waiting -> entering -> shown -> exiting -> done. `settledVisible` says
-    // whether the settled image is on the canvas (shown / done without exit).
-    let phase = 'waiting';
-    let settledVisible = false;
-    let frameId = null;
-    let timerId = null;
-    let startTimestamp = 0;
-    let lastPaintTimestamp = 0;
-    let remainingDelay = 0;
-    let delayStartedAt = 0;
-    let pausedAt = 0;
-    let pieces = null;
-    const frameInterval = 1000 / TARGET_FPS;
-    const scratch = {};
-    const visibilityDocument = typeof document !== 'undefined' ? document : null;
-    const reducedMotion = typeof matchMedia === 'function'
-        && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const resource = createEffectImage(cfg, cfg.imgSrc);
-    const image = resource.image;
+// All times are slide seconds. The old "until" is the start of the exit.
+export function appearTiming(cfg) {
+    const entered=cfg.delay+(cfg.style==='none'?0:cfg.duration);
+    const exits=cfg.exitStyle!=='none';
+    const leave=exits ? Math.max(entered,cfg.until) : Math.max(entered,cfg.windowSeconds);
+    const done=exits ? leave+cfg.exitDuration : leave;
+    const moving=cfg.x!==cfg.endX || cfg.y!==cfg.endY || cfg.size!==cfg.endSize || cfg.rotation!==cfg.endRotation;
+    return {entered,leave,done,exits,moving,total:Math.max(cfg.windowSeconds,done)};
+}
 
-    const size = calculateCanvasSize(cfg.stageWidth, cfg.stageHeight);
-    canvas.width = size.width;
-    canvas.height = size.height;
-    if (typeof cfg.onResize === 'function') cfg.onResize(canvas);
-
-    // The player waits (up to 5s) for a first canvas paint before it starts the
-    // slide transition. This effect intentionally shows nothing at first, so it
-    // signals readiness with one invisible paint instead of stalling playback.
-    ctx.save();
-    if (typeof ctx.setTransform === 'function') ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 0;
-    ctx.fillRect(0, 0, 1, 1);
-    ctx.restore();
-
-    function exitActive() {
-        return cfg.until > cfg.delay;
-    }
-
-    function isHidden() {
-        return !!(visibilityDocument && visibilityDocument.hidden);
-    }
-
-    function cancelScheduledWork() {
-        if (frameId !== null) {
-            cancelAnimationFrame(frameId);
-            frameId = null;
+// The preview and the player both sample this function, including after seeks.
+export function appearPose(cfg,timing,t,aspect,out={},still=null) {
+    const {entered,leave,done,exits}=timing;
+    const ending=still===null && exits && t>=leave;
+    const entering=still===null && t<entered;
+    const style=entering?cfg.style:ending?cfg.exitStyle:'none';
+    const p=entering?(t-cfg.delay)/cfg.duration:ending?(done-t)/cfg.exitDuration:1;
+    styleTransform(style,p,out);
+    out.progress=Math.max(0,Math.min(1,p));
+    out.style=style;
+    const linear=still!==null ? still : t<entered ? 0 : t>=leave ? 1 : (t-entered)/(leave-entered);
+    const u=linear*linear*(3-2*linear);
+    out.x=(cfg.x+(cfg.endX-cfg.x)*u)/100;
+    out.y=(cfg.y+(cfg.endY-cfg.y)*u)/100+out.offsetY;
+    out.width=(cfg.size+(cfg.endSize-cfg.size)*u)/100*out.scale;
+    out.rotate+=(cfg.rotation+(cfg.endRotation-cfg.rotation)*u)*Math.PI/180;
+    out.alpha*=cfg.opacity/100;
+    let lift=0;
+    if (style==='slide'||style==='fly') {
+        const edge=entering?cfg.direction:cfg.exitDirection;
+        const away=1-easeOutCubic(out.progress);
+        // Include half the diagonal so rotated corners start beyond the edge.
+        const r=out.width*Math.hypot(1,aspect)/2;
+        const ry=r*cfg.stageWidth/cfg.stageHeight;
+        if (edge==='left'||edge==='right') out.x+=((edge==='left'?-r:1+r)-out.x)*away;
+        else out.y+=((edge==='top'?-ry:1+ry)-out.y)*away;
+        if (style==='fly') {
+            lift=Math.sin(Math.PI*out.progress);
+            out.y-=lift*.14;
+            out.rotate+=(edge==='right'?1:-1)*.24*lift;
         }
-        if (timerId !== null) {
-            clearTimeout(timerId);
-            timerId = null;
-        }
+        out.alpha=cfg.opacity/100*Math.min(1,out.progress*4);
     }
-
-    function clearCanvas() {
-        ctx.save();
-        if (typeof ctx.setTransform === 'function') ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = 1;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.restore();
+    if (still===null && t>entered && t<leave && cfg.motion!=='none') {
+        const elapsed=t-entered;
+        const wave=Math.sin(elapsed*Math.PI*.8)*Math.min(1,elapsed*3,(leave-t)*3)*cfg.strength/50;
+        if (cfg.motion==='float') { out.y-=.025*wave; lift=.45*wave; }
+        if (cfg.motion==='breathe') out.width*=1+.035*wave;
+        if (cfg.motion==='sway') out.rotate+=.085*wave;
     }
+    if (still===null && (t<cfg.delay || (exits && t>=done))) out.alpha=0;
+    out.lift=lift+Math.abs(out.offsetY)*3+Math.abs(1-out.scale);
+    return out;
+}
 
-    // All scatter vectors are prepared once per mount, never per frame.
-    function buildPieces() {
-        const count = ASSEMBLE_COLS * ASSEMBLE_ROWS;
-        pieces = {
-            offsetX: new Float32Array(count),
-            offsetY: new Float32Array(count),
-            stagger: new Float32Array(count)
-        };
-        for (let i = 0; i < count; i++) {
-            const angle = Math.random() * Math.PI * 2;
-            const reach = 0.25 + Math.random() * 0.45;
-            pieces.offsetX[i] = Math.cos(angle) * reach;
-            pieces.offsetY[i] = Math.sin(angle) * reach;
-            pieces.stagger[i] = Math.random() * 0.4;
-        }
-    }
+export function mount(canvas,ctx,config={}) {
+    let cfg=normalizeConfig(config), timing=appearTiming(cfg);
+    const preview=config.appearPreview===true;
+    const reduced=!preview && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const resource=createEffectImage(cfg,cfg.imgSrc);
+    const image=resource.image;
+    const size=calculateCanvasSize(cfg.stageWidth,cfg.stageHeight);
+    canvas.width=size.width;canvas.height=size.height;
+    cfg.onResize?.(canvas);
+    // Let a transparent first frame release the player transition.
+    ctx.save();ctx.globalAlpha=0;ctx.fillRect(0,0,1,1);ctx.restore();
+    cfg.onTransparentFrame?.();
+    const owner=canvas.ownerDocument || (typeof document==='undefined'?null:document);
+    const pose={};
+    let source=image,aspect=1,ready=false,active=true,tiles;
+    let frame=null,timer=null,epoch=null,hiddenAt=null,lastTick=-Infinity,lastTime=-1;
+    let seconds=0,still=preview?0:null;
 
-    function drawAssemble(progress, alphaBase) {
-        if (!pieces) buildPieces();
-        const imageW = image.naturalWidth || image.width;
-        const imageH = image.naturalHeight || image.height;
-        const stageW = canvas.width;
-        const stageH = canvas.height;
-        const drawW = stageW * cfg.size / 100;
-        const drawH = drawW * imageH / imageW;
-        const left = stageW * cfg.x / 100 - drawW / 2;
-        const top = stageH * cfg.y / 100 - drawH / 2;
-        const sourceTileW = imageW / ASSEMBLE_COLS;
-        const sourceTileH = imageH / ASSEMBLE_ROWS;
-        const tileW = drawW / ASSEMBLE_COLS;
-        const tileH = drawH / ASSEMBLE_ROWS;
-        ctx.save();
-        if (typeof ctx.setTransform === 'function') ctx.setTransform(1, 0, 0, 1, 0, 0);
-        for (let row = 0; row < ASSEMBLE_ROWS; row++) {
-            for (let col = 0; col < ASSEMBLE_COLS; col++) {
-                const index = row * ASSEMBLE_COLS + col;
-                const local = Math.max(0, Math.min(1, (progress - pieces.stagger[index]) / 0.6));
-                if (local <= 0) continue;
-                const eased = easeOutCubic(local);
-                const away = 1 - eased;
-                ctx.globalAlpha = alphaBase * eased;
-                ctx.drawImage(
-                    image,
-                    col * sourceTileW, row * sourceTileH, sourceTileW, sourceTileH,
-                    left + col * tileW + pieces.offsetX[index] * stageW * away,
-                    top + row * tileH + pieces.offsetY[index] * stageH * away,
-                    tileW, tileH
-                );
+    function pieces(progress,w,h) {
+        if (!tiles) {
+            tiles=[];
+            // Fixed scatter pattern keeps the timeline and exported player aligned.
+            for (let i=0;i<ASSEMBLE_COLS*ASSEMBLE_ROWS;i++) {
+                const angle=i*2.399963, reach=.25+((i*13)%31)/70;
+                tiles.push({col:i%ASSEMBLE_COLS,row:Math.floor(i/ASSEMBLE_COLS),
+                    dx:Math.cos(angle)*reach*canvas.width,dy:Math.sin(angle)*reach*canvas.height,
+                    wait:((i*17)%47)/117.5});
             }
         }
-        ctx.restore();
+        const sw=(source.naturalWidth||source.width)/ASSEMBLE_COLS;
+        const sh=(source.naturalHeight||source.height)/ASSEMBLE_ROWS;
+        const dw=w/ASSEMBLE_COLS,dh=h/ASSEMBLE_ROWS;
+        for(const tile of tiles) {
+            const k=easeOutCubic(Math.min(1,Math.max(0,(progress-tile.wait)/.6)));
+            if (!k) continue;
+            ctx.globalAlpha=k*cfg.opacity/100;
+            ctx.drawImage(source,tile.col*sw,tile.row*sh,sw,sh,
+                -w/2+tile.col*dw+tile.dx*(1-k),-h/2+tile.row*dh+tile.dy*(1-k),dw,dh);
+        }
     }
 
-    function draw(progress) {
-        clearCanvas();
-        const imageW = image ? (image.naturalWidth || image.width) : 0;
-        const imageH = image ? (image.naturalHeight || image.height) : 0;
-        if (!ready || !imageW || !imageH || cfg.opacity <= 0) return;
-        const alphaBase = cfg.opacity / 100;
-        if (cfg.style === 'assemble' && progress < 1) {
-            if (progress > 0) drawAssemble(progress, alphaBase);
-            return;
+    function paint(t,endpoint=null) {
+        seconds=t;still=endpoint;
+        if (!ready || !active) return;
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        if (reduced) {
+            if (t<cfg.delay || (timing.exits && t>=timing.leave)) return;
+            endpoint=0;
         }
-        const t = styleTransform(cfg.style, progress, scratch);
-        const alpha = alphaBase * t.alpha;
-        if (alpha <= 0) return;
-        const stageW = canvas.width;
-        const stageH = canvas.height;
-        const drawW = stageW * cfg.size / 100 * t.scale;
-        const drawH = drawW * imageH / imageW;
-        const centerX = stageW * cfg.x / 100;
-        const centerY = stageH * (cfg.y / 100 + t.offsetY);
+        appearPose(cfg,timing,t,aspect,pose,endpoint);
+        if (pose.alpha<=0) return;
+        const w=canvas.width*pose.width,h=w*aspect;
         ctx.save();
-        if (typeof ctx.setTransform === 'function') ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = alpha;
-        if (t.rotate && typeof ctx.translate === 'function' && typeof ctx.rotate === 'function') {
-            ctx.translate(centerX, centerY);
-            ctx.rotate(t.rotate);
-            ctx.drawImage(image, -drawW / 2, -drawH / 2, drawW, drawH);
+        ctx.translate(pose.x*canvas.width,pose.y*canvas.height);
+        ctx.rotate(pose.rotate);
+        ctx.globalAlpha=pose.alpha;
+        if (pose.style==='assemble' && pose.progress<1) {
+            pieces(pose.progress,w,h);
         } else {
-            ctx.drawImage(image, centerX - drawW / 2, centerY - drawH / 2, drawW, drawH);
+            if (cfg.shadow && cfg.shadowStrength) {
+                const scale=canvas.width/1920;
+                ctx.shadowColor='rgba(0,0,0,'+(cfg.shadowStrength/100/(1+pose.lift*.55))+')';
+                ctx.shadowBlur=scale*Math.max(5,20+pose.lift*22);
+                ctx.shadowOffsetX=scale*5;
+                ctx.shadowOffsetY=scale*(12+pose.lift*20);
+            }
+            ctx.drawImage(source,-w/2,-h/2,w,h);
         }
         ctx.restore();
     }
-
-    function settle() {
-        phase = exitActive() && !reducedMotion ? 'shown' : 'done';
-        settledVisible = true;
-        draw(1);
-        if (phase === 'shown') {
-            const enterEndMs = cfg.delay * 1000 + cfg.duration * 1000;
-            armTimer(Math.max(0, cfg.until * 1000 - enterEndMs));
+    function cancel() {
+        if (frame!==null) cancelAnimationFrame(frame);
+        if (timer!==null) clearTimeout(timer);
+        frame=timer=null;
+    }
+    function schedule() {
+        if (active && !owner?.hidden && frame===null) frame=requestAnimationFrame(tick);
+    }
+    function tick(now) {
+        frame=null;
+        if (!active || owner?.hidden) return;
+        if (now-lastTick<1000/TARGET_FPS-.5) {schedule();return;}
+        lastTick=now;
+        const t=cfg.playbackClock?.getTime ? cfg.playbackClock.getTime(now) : (now-epoch)/1000;
+        if (t!==lastTime) paint(t);
+        lastTime=t;
+        const {entered,leave,done,exits,moving}=timing;
+        if (t>=done) return;
+        let wait=0;
+        if (t<cfg.delay) wait=cfg.delay-t;
+        else if (reduced || (t>=entered && t<leave && !moving && cfg.motion==='none')) {
+            if (!exits || t>=leave) return;
+            wait=leave-t;
+        }
+        if (wait>.04) {
+            timer=setTimeout(()=>{timer=null;schedule();},wait*1000);
+        } else schedule();
+    }
+    function visibility() {
+        if (owner.hidden) {cancel();hiddenAt=performance.now();}
+        else {
+            if (hiddenAt!==null) epoch+=performance.now()-hiddenAt;
+            hiddenAt=null;schedule();
         }
     }
-
-    function finishExit() {
-        phase = 'done';
-        settledVisible = false;
-        clearCanvas();
-    }
-
-    function scheduleFrame() {
-        if (!active || frameId !== null || isHidden()) return;
-        frameId = requestAnimationFrame(tick);
-    }
-
-    function tick(timestamp) {
-        frameId = null;
-        if (!active || (phase !== 'entering' && phase !== 'exiting') || isHidden()) return;
-        if (!startTimestamp) startTimestamp = timestamp;
-        const elapsed = Math.max(0, timestamp - startTimestamp) / 1000;
-        const progress = elapsed / cfg.duration;
-        if (progress >= 1) {
-            if (phase === 'entering') settle();
-            else finishExit();
-            return;
-        }
-        if (!lastPaintTimestamp || timestamp - lastPaintTimestamp >= frameInterval) {
-            draw(phase === 'entering' ? progress : 1 - progress);
-            lastPaintTimestamp = timestamp;
-        }
-        scheduleFrame();
-    }
-
-    function onTimer() {
-        timerId = null;
-        delayStartedAt = 0;
-        remainingDelay = 0;
+    function start() {
         if (!active) return;
-        phase = phase === 'waiting' ? 'entering' : 'exiting';
-        startTimestamp = 0;
-        lastPaintTimestamp = 0;
-        if (isHidden()) return;
-        scheduleFrame();
-    }
-
-    function armTimer(delayMs) {
-        remainingDelay = Math.max(0, delayMs);
-        if (!active || isHidden()) return;
-        delayStartedAt = performance.now();
-        timerId = setTimeout(onTimer, remainingDelay);
-    }
-
-    function startCycle() {
-        cancelScheduledWork();
-        startTimestamp = 0;
-        lastPaintTimestamp = 0;
-        pausedAt = 0;
-        settledVisible = false;
-        clearCanvas();
-        phase = 'waiting';
-        if (reducedMotion) {
-            // Reduced motion: no entrance or exit animation; show the image in
-            // place as soon as the slide settles.
-            settle();
-            return;
+        const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
+        if (!w || !h) return;
+        aspect=h/w;
+        const capped=calculateCanvasSize(w,h);
+        if (owner && (w>capped.width || h>capped.height)) {
+            source=owner.createElement('canvas');
+            source.width=capped.width;source.height=capped.height;
+            source.getContext('2d').drawImage(image,0,0,source.width,source.height);
         }
-        armTimer(cfg.playbackStartDelayMs + cfg.delay * 1000);
-    }
-
-    function handleVisibilityChange() {
-        if (!active || reducedMotion || phase === 'done') return;
-        const now = performance.now();
-        if (isHidden()) {
-            if (timerId !== null) {
-                clearTimeout(timerId);
-                timerId = null;
-                remainingDelay = Math.max(0, remainingDelay - (now - delayStartedAt));
-                delayStartedAt = 0;
-            }
-            if (frameId !== null) {
-                cancelAnimationFrame(frameId);
-                frameId = null;
-            }
-            pausedAt = now;
-            return;
+        ready=true;
+        if (preview) paint(seconds,still);
+        else {
+            epoch=performance.now()+cfg.playbackStartDelayMs;
+            owner?.addEventListener('visibilitychange',visibility);
+            schedule();
         }
-        if (phase === 'waiting' || phase === 'shown') {
-            delayStartedAt = now;
-            timerId = setTimeout(onTimer, remainingDelay);
-            return;
-        }
-        if (pausedAt && startTimestamp) startTimestamp += now - pausedAt;
-        pausedAt = 0;
-        scheduleFrame();
+        cfg.onReady?.(aspect);
     }
-
-    if (visibilityDocument && typeof visibilityDocument.addEventListener === 'function') {
-        visibilityDocument.addEventListener('visibilitychange', handleVisibilityChange);
+    if (resource.isPreloaded) start();
+    else if (image && cfg.imgSrc) {
+        image.onload=start;
+        image.onerror=()=>{if(active)cfg.onError?.();};
+        image.src=cfg.imgSrc;
     }
-
-    if (resource.isPreloaded) {
-        ready = true;
-        startCycle();
-    } else if (image && cfg.imgSrc) {
-        image.onload = () => {
-            if (!active) return;
-            ready = true;
-            if (phase === 'done' || phase === 'shown') { if (settledVisible) draw(1); }
-            else startCycle();
-        };
-        image.onerror = () => {
-            if (!active) return;
-            ready = false;
-            clearCanvas();
-        };
-        image.src = cfg.imgSrc;
-    } else {
-        clearCanvas();
-    }
-
     function cleanup() {
-        if (cleaned) return;
-        cleaned = true;
-        active = false;
-        cancelScheduledWork();
-        if (image && !resource.isPreloaded) image.onload = image.onerror = null;
-        if (visibilityDocument && typeof visibilityDocument.removeEventListener === 'function') {
-            visibilityDocument.removeEventListener('visibilitychange', handleVisibilityChange);
-        }
-        pieces = null;
-        clearCanvas();
-    }
-
-    // Placement-only updates redraw the settled image in place; changing the
-    // timing or style replays the whole presence cycle. Neither remounts or
-    // re-decodes the image.
-    cleanup.update = controls => {
         if (!active) return;
-        const previous = cfg;
-        cfg = normalizeConfig({
-            ...cfg,
-            ...controls,
-            imgSrc: cfg.imgSrc,
-            preloadedImages: cfg.preloadedImages
-        });
-        const cycleChanged = cfg.delay !== previous.delay
-            || cfg.until !== previous.until
-            || cfg.duration !== previous.duration
-            || cfg.style !== previous.style
-            || cfg.playbackStartDelayMs !== previous.playbackStartDelayMs;
-        if (cycleChanged) {
-            if (ready) startCycle();
-            return;
-        }
-        // Placement-only change: a settled visible image redraws once in
-        // place; waiting, animating or exited states keep their timing and use
-        // the new placement whenever they next draw.
-        if (settledVisible && (phase === 'shown' || phase === 'done')) draw(1);
+        active=false;cancel();
+        owner?.removeEventListener('visibilitychange',visibility);
+        if (image && !resource.isPreloaded) image.onload=image.onerror=null;
+        if (source && source!==image) source.width=source.height=1;
+        source=null;tiles=null;
+    }
+    cleanup.update=(changes,time=seconds,endpoint=still)=>{
+        if (!active) return;
+        cfg=normalizeConfig({...cfg,...changes});
+        timing=appearTiming(cfg);
+        if (preview) paint(time,endpoint);
+        else if(ready){cancel();lastTime=-1;epoch=performance.now()+cfg.playbackStartDelayMs;schedule();}
     };
-
+    if(preview) cleanup.paint=paint;
     return cleanup;
 }

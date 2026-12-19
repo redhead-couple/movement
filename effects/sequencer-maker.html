@@ -1,200 +1,536 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <title>Sequencer (Dark & Soft)</title>
-<meta name="robots" content="noindex, nofollow">
+    <title>Sequencer</title>
+    <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{grid-template-columns:clamp(265px,27vw,320px) minmax(0,1fr);background:#0b1322;font:14px "Segoe UI",sans-serif}
+        .sidebar{background:#142034;padding:14px;gap:10px;scrollbar-width:thin;scrollbar-color:#435570 transparent}
+        .group{padding:12px;background:#0b1527;border-color:#30415a;border-radius:10px}
+        h2,h3,p{margin:0}
+        h2{font-size:19px}
+        h3,summary{font-size:14px;font-weight:650;cursor:default}
+        summary{cursor:pointer}
+        p,small{font-size:12px;color:#aebed4;line-height:1.5}
+        p{margin-top:7px}
+        .row{display:flex;align-items:center;gap:6px}
+        .between{justify-content:space-between}
+        .stack{margin-top:9px}
+        .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        button,select,input[type=number],input[type=text]{font:inherit;color:white;background:#14243a;border:1px solid #3c5270;border-radius:6px;margin:0;min-width:0;padding:7px 9px}
+        button{font-size:13px;font-weight:600;white-space:nowrap}
+        button:hover:not(:disabled){background:#274365;border-color:#6381a7}
+        button:disabled{cursor:default;opacity:.42;background:#14243a}
+        button.run{background:#2563eb;border-color:#4282ff;min-width:80px}
+        button.run:hover:not(:disabled){background:#3476ff}
+        button.active{background:#154451;color:#9affec;border-color:#2dd4bf}
+        button.warn{color:#fda4af}
+        :focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+        label{font-size:13px;align-items:center;gap:6px;margin:9px 0 5px}
+        label.check{justify-content:start;margin:0;cursor:pointer;white-space:nowrap}
+        output,#point-count{color:#75e7e0;font-variant-numeric:tabular-nums}
+        input{accent-color:#36d5c3}
+        input[type=number]{width:100%}
+        input[type=range]{margin:0}
+        input[type=color]{width:48px;height:25px;background:none;border:0;padding:0;cursor:pointer}
+        #order{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:3px 1px}
+        #order button{min-width:32px;width:32px;height:31px;padding:0}
+        #selected{color:#d8e6fa;font-size:13px}
+        hr{border:0;border-top:1px solid #2a3b54;margin:12px 0}
+        main{min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px 18px}
+        main button{width:auto}
+        .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        #edit{margin-left:auto}
+        .preview{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px}
+        #picture{position:relative;touch-action:none;user-select:none;cursor:crosshair}
+        #picture canvas{display:block;width:100%;height:100%;max-width:none;max-height:none;box-shadow:0 6px 28px #0005}
+        #picture.viewing{cursor:pointer}
+        .pin{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;
+            width:28px;height:28px;padding:0;box-shadow:0 1px 6px #000a;cursor:grab;background:#15233d;color:white}
+        .pin.active{color:#062c33;background:#50eddb;border-color:white;z-index:2}
+        .pin:active{cursor:grabbing}
+        #empty{font-size:15px}
+        #scrub{flex:1;min-width:62px}
+        #clock{color:#d8e6fa;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+        #hint{text-align:center;min-height:18px;margin:0}
+        #export{display:flex;gap:6px}
+        #export input,#export button{width:50%;font-size:12px}
+        @media(max-width:850px){main{padding:10px}.bar{gap:5px}#scrub{order:5;flex-basis:100%}}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Sequencer Maker</h2>
-
-        <div class="group">
-            <h4>1. Image</h4>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+    <aside class="sidebar">
+        <h2>Sequencer</h2>
+        <div class="group" id="imageGroup">
+            <div class="row">
+                <input type="file" id="imgInput" accept="image/*" hidden>
+                <button id="choose">Choose image</button>
+                <button onclick="window.openMediaLibrary('img')">Library</button>
             </div>
             <div id="overrideContainer"></div>
-
-            <div style="font-size:0.8rem; color:#aaa; margin-top:5px;">Click image to add lights.</div>
         </div>
-
-        <div class="group">
-            <button id="runBtn" class="run">▶ Play Sequence</button>
-            <div class="btn-row">
-                <button id="undoBtn">⎌ Undo</button>
-                <button id="clearBtn" class="warn">× Clear</button>
+        <section class="group">
+            <div class="row between"><h3>Sequence</h3><small id="point-count"></small></div>
+            <p id="intro">Click the image to add your first point.</p>
+            <p id="overflow" hidden></p>
+            <div id="selection" class="stack" hidden>
+                <div id="order" aria-label="Sequence order"></div>
+                <div class="row stack">
+                    <button id="earlier" title="Move selected point earlier">← Earlier</button>
+                    <button id="later" title="Move selected point later">Later →</button>
+                    <button id="remove" class="warn">Delete</button>
+                </div>
             </div>
-            <div id="point-count">0 Lights added</div>
+            <div class="row stack"><button id="reverse">⇄ Reverse</button><button id="clearBtn">Clear all</button></div>
+        </section>
+        <section class="group">
+            <h3>Animation</h3>
+            <label for="mode">Movement</label>
+            <select id="mode">
+                <option value="accumulate">Accumulate</option><option value="single">One at a time</option>
+                <option value="trail">Trail</option><option value="travel">Travel</option><option value="pulse">Pulse</option>
+            </select>
+            <p id="explain"></p>
+            <label for="style">Light style</label>
+            <select id="style">
+                <option value="glow">Soft glow</option><option value="spotlight">Spotlight reveal</option>
+                <option value="ring">Ring</option><option value="dot">Solid dot</option>
+                <option value="sparkle">Sparkle</option><option value="ripple">Ripple</option>
+            </select>
+            <label id="colorRow" for="color">Color<input type="color" id="color"></label>
+            <label for="size">Size <output id="v-size"></output></label>
+            <input type="range" id="size" min="1" max="400">
+            <label for="darken">Darken background <output id="v-darken"></output></label>
+            <input type="range" id="darken" min="0" max="1" step=".01">
+        </section>
+        <details class="group" id="timing">
+            <summary>Timing <output id="total"></output></summary>
+            <div id="fixedTime">
+                <label for="duration">Duration in seconds</label>
+                <input type="number" id="duration" min=".1" max="86400" step="any">
+                <p id="timingNote"></p>
+            </div>
+            <div id="oldTime" hidden>
+                <label for="interval">Seconds between lights</label>
+                <input type="number" id="interval" min=".01" max="86400" step="any">
+                <button id="useDuration" class="stack">Switch to duration</button>
+            </div>
+            <div class="pair">
+                <div><label for="startDelay">Start delay (s)</label><input id="startDelay" type="number" min="0" max="86400" step="any"></div>
+                <div><label for="fadeSpeed">Fade in (s)</label><input id="fadeSpeed" type="number" min=".01" max="60" step="any"></div>
+            </div>
+        </details>
+        <details class="group" id="advanced">
+            <summary>Advanced</summary>
+            <div class="stack"><label class="check"><input type="checkbox" id="connect"> Draw connecting lines</label></div>
+            <div id="lineSettings">
+                <label for="lineWidth">Line width <output id="v-lineWidth"></output></label>
+                <input id="lineWidth" type="range" min="1" max="16">
+            </div>
+            <label for="intensity">Intensity <output id="v-intensity"></output></label>
+            <input type="range" id="intensity" min="0" max="1" step=".01">
+            <div id="softness">
+                <label for="dispersion">Softness <output id="v-dispersion"></output></label>
+                <input type="range" id="dispersion" min="0" max="1" step=".01">
+            </div>
+            <div id="pointSettings">
+                <hr>
+                <h3 id="selected"></h3>
+                <label for="cue">Appear at (seconds after delay)</label>
+                <div class="row"><input id="cue" type="number" step="any"><button id="autoCue">Auto</button></div>
+                <p id="cueNote"></p>
+                <label id="pointColorRow" for="pointColor">Point color<input type="color" id="pointColor"></label>
+                <label for="pointSize">Point size <output id="v-pointSize"></output></label>
+                <input type="range" id="pointSize" min="1" max="400">
+                <label for="pointIntensity">Point intensity <output id="v-pointIntensity"></output></label>
+                <input type="range" id="pointIntensity" min="0" max="1" step=".01">
+                <button id="resetPoint" class="stack">Use global appearance</button>
+            </div>
+        </details>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="sequence.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <button id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl+Y)">↷ Redo</button>
+            <button id="edit">Edit points</button>
         </div>
-
-        <div class="group">
-            <h4>2. Atmosphere</h4>
-            <label>Darken Background <span id="val-darken"></span></label>
-            <div style="font-size:0.75rem; color:#64748b; margin-bottom:4px;">0 = Normal, 1 = Pitch Black</div>
-            <input type="range" id="darken" min="0" max="0.95" step="0.05" value="0.6">
-
-            <label>Transparency / Intensity <span id="val-intensity"></span></label>
-            <input type="range" id="intensity" min="0.1" max="1.0" step="0.1" value="0.9">
+        <div class="preview" id="stage">
+            <p id="empty">Choose an image to start</p>
+            <div id="picture" hidden><canvas id="cvs"></canvas><div id="pins"></div></div>
         </div>
-
-        <div class="group">
-            <h4>3. Light Style</h4>
-            <label>Color</label>
-            <input type="color" id="color" value="#fbbf24">
-
-            <label>Size (Radius) <span id="val-size"></span></label>
-            <input type="range" id="size" min="5" max="150" value="40">
-
-            <label>Dispersion (Softness) <span id="val-dispersion"></span></label>
-            <div style="font-size:0.75rem; color:#64748b; margin-bottom:4px;">Low = Hard Dot, High = Soft Glow</div>
-            <input type="range" id="dispersion" min="0.0" max="1.0" step="0.1" value="0.8">
+        <p id="hint">Click to add a point · Drag to move it</p>
+        <div class="bar">
+            <button id="runBtn" class="run">▶ Play</button>
+            <button id="restart">↺ Restart</button>
+            <input type="range" id="scrub" min="0" step="any" value="0" aria-label="Preview time">
+            <span id="clock"></span>
+            <label class="check" id="loopRow"><input type="checkbox" id="loop"> Loop</label>
         </div>
-
-        <div class="group">
-            <h4>4. Timing</h4>
-            <label>Interval (Sec) <span id="val-interval"></span></label>
-            <input type="range" id="interval" min="0.1" max="2.0" step="0.1" value="0.5">
-
-            <label>Start Delay (Sec) <span id="val-startDelay"></span></label>
-            <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.0">
-        </div>
-
-        <div class="group">
-            <h4>5. Export</h4>
-            <input type="text" id="filename" value="sequence.json">
-            <button id="downloadBtn">Download Effect</button>
-        </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+    </main>
     <script type="module">
-        // ENGINE PATH
-        const ENGINE_PATH = '/effects/sequencer-engine.js';
-        const ENGINE = 'sequencer';
-        // Use relative for local testing
-        import { mount } from '/effects/sequencer-engine.js';
+        import { mount, sequencePlan } from '/effects/sequencer-engine.js';
 
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-
-        let cleanup = null;
-
-        let points = [];
-
-        const cfg = {
-            interval: 0.5, startDelay: 0.0,
-            color: '#fbbf24', size: 40,
-            intensity: 0.9, darken: 0.6, dispersion: 0.8,
-            fadeSpeed: 0.5
+        const ENGINE='sequencer';
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'), picture=$('picture');
+        const round=n=>Number(n.toFixed(4));
+        const params=new URLSearchParams(location.search);
+        const sound=Number(params.get('soundSeconds'));
+        const initialDuration=sound>0 && Number.isFinite(sound) ? round(sound+2) : 5;
+        const defaults={
+            duration:initialDuration, interval:.5, startDelay:0, fadeSpeed:.5,
+            style:'glow',mode:'accumulate',color:'#fbbf24',size:40,
+            intensity:.9,darken:.6,dispersion:.8,connect:false,lineWidth:4,loop:false
         };
-
-        Object.keys(cfg).forEach(id => {
-            const el = document.getElementById(id);
-            if (!el) return;
-
-            const isNum = typeof cfg[id] === 'number';
-            const updateCfg = () => {
-                cfg[id] = isNum ? parseFloat(el.value) : el.value;
-                run();
-            };
-
-            el.addEventListener('input', updateCfg);
-            el.addEventListener('change', updateCfg);
-        });
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-
-            // UI Updates
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
+        const overrides={pointSize:'size',pointColor:'color',pointIntensity:'intensity'};
+        const help={
+            accumulate:'Lights stay on as each new point appears.',
+            single:'Only the current point lights up.',
+            trail:'Earlier lights fade behind the current one.',
+            travel:'One light moves smoothly between points.',
+            pulse:'Each new light gently expands and settles.'
+        };
+        let cfg={...defaults}, points=[], selected=-1, renderer=null, source='', ready=false;
+        let time=0, playing=false, editing=true, frame=null, origin=0, last=-Infinity;
+        const history=[], future=[];
+        let pending=null, drag=null;
+        const options=()=>({...cfg,points,plannerDuration:window.PlannerEffectTiming?.plannerDuration});
+        let plan=sequencePlan(options());
+        const total=()=>plan.duration+plan.delay;
+        const snapshot=()=>JSON.stringify({cfg,points,selected});
+        function remember(before) {
+            if (!before || before===snapshot()) return;
+            history.push(before);
+            if (history.length>75) history.shift();
+            future.length=0;
+            buttons();
+        }
+        function commit() { remember(pending); pending=null; }
+        function restore(from,to) {
+            commit();
+            if (!from.length || drag) return;
+            to.push(snapshot());
+            ({cfg,points,selected}=JSON.parse(from.pop()));
+            refresh();
+        }
+        function change(fn) {
+            commit();
+            const before=snapshot();
+            fn();
+            remember(before);
+            refresh();
+        }
+        function buttons() {
+            $('undoBtn').disabled=!history.length;
+            $('redo').disabled=!future.length;
+            $('earlier').disabled=selected<=0;
+            $('later').disabled=selected>=points.length-1;
+            $('reverse').disabled=points.length<2;
+            $('clearBtn').disabled=!points.length;
+            $('runBtn').disabled=$('restart').disabled=$('scrub').disabled=!ready || !points.length;
+            $('edit').classList.toggle('active',editing);
+            $('edit').setAttribute('aria-pressed',editing);
+            $('runBtn').textContent=playing?'Ⅱ Pause':time>=total()?'▶ Replay':'▶ Play';
+            $('pins').hidden=!editing;
+            picture.classList.toggle('viewing',!editing);
+            $('hint').textContent=editing
+                ? points.length>=120?'120 points reached · Drag or delete a point to edit'
+                    :'Click to add a point · Drag to move it · Delete to remove'
+                :'Click the image or Edit points to return to editing';
+        }
+        function resize() {
+            const box=$('stage').getBoundingClientRect();
+            const ratio=Math.min((box.width-36)/canvas.width,(box.height-36)/canvas.height);
+            picture.style.width=canvas.width*ratio+'px';
+            picture.style.height=canvas.height*ratio+'px';
+        }
+        const observer=new ResizeObserver(resize);
+        observer.observe($('stage'));
+        function markers() {
+            const pins=$('pins'), list=$('order');
+            if (pins.childElementCount!==points.length) {
+                pins.replaceChildren(); list.replaceChildren();
+                points.forEach((p,i)=>{
+                    for (const parent of [pins,list]) {
+                        const el=document.createElement('button');
+                        if (parent===pins) el.className='pin';
+                        el.dataset.index=i;
+                        el.textContent=i+1;
+                        el.setAttribute('aria-label','Select point '+(i+1));
+                        el.onclick=()=>{ if (selected!==i || !editing) { selected=i; refresh(); } };
+                        parent.appendChild(el);
+                    }
+                });
+            }
+            points.forEach((p,i)=>{
+                const pin=pins.children[i];
+                pin.style.left=p.x*100+'%';
+                pin.style.top=p.y*100+'%';
+                for (const el of [pin,list.children[i]]) {
+                    el.classList.toggle('active',selected===i);
+                    el.setAttribute('aria-pressed',selected===i);
+                    el.title='Point '+(i+1)+' · '+round(plan.nodes[i].time)+' s';
+                }
             });
-            document.getElementById('point-count').textContent = `${points.length} Light(s)`;
-
-            cleanup = mount(canvas, ctx, {
-                ...cfg,
-                imgSrc: window.imgData,
-                points: points
+            const item=list.children[selected];
+            if (item) {
+                if (item.offsetLeft-list.offsetLeft<list.scrollLeft) list.scrollLeft=item.offsetLeft-list.offsetLeft;
+                if (item.offsetLeft-list.offsetLeft+item.offsetWidth>list.scrollLeft+list.clientWidth)
+                    list.scrollLeft=item.offsetLeft-list.offsetLeft+item.offsetWidth-list.clientWidth;
+            }
+        }
+        function show(id,value) {
+            const el=$(id);
+            if (el.type==='checkbox') el.checked=!!value;
+            else if (el.value!==String(value)) el.value=value;
+            const out=$('v-'+id);
+            if (out) out.textContent=el.max==='1'?Math.round(value*100)+'%':value;
+        }
+        function controls() {
+            const planner=!!window.PlannerEffectTiming;
+            for (const key of Object.keys(defaults)) show(key,cfg[key]??plan.duration);
+            $('loopRow').hidden=planner;
+            $('duration').disabled=planner;
+            $('oldTime').hidden=!!cfg.duration;
+            $('fixedTime').hidden=!cfg.duration;
+            $('timingNote').textContent=planner?'Follows speech or silent slide length + 2 s.':
+                sound>0 && cfg.duration===initialDuration?'Speech or silent slide length + 2 s.':'Points are evenly spaced between custom times.';
+            $('total').textContent=' · '+round(total())+' s';
+            $('point-count').textContent=points.length+(points.length===1?' point':' points');
+            $('intro').hidden=!!points.length;
+            $('selection').hidden=$('pointSettings').hidden=!points.length;
+            $('explain').textContent=help[cfg.mode];
+            $('lineSettings').hidden=!cfg.connect;
+            $('softness').hidden=!['glow','spotlight'].includes(cfg.style);
+            $('colorRow').hidden=cfg.style==='spotlight'&&!cfg.connect;
+            $('pointColorRow').hidden=cfg.style==='spotlight';
+            $('colorRow').firstChild.textContent=cfg.style==='spotlight'?'Line color':'Color';
+            const p=points[selected];
+            if (p) {
+                $('selected').textContent='Point '+(selected+1);
+                for (const [id,key] of Object.entries(overrides)) show(id,p[key]??cfg[key]);
+                const lo=points.slice(0,selected).reverse().find(v=>v.time!=null)?.time??0;
+                const hi=points.slice(selected+1).find(v=>v.time!=null)?.time??plan.duration;
+                $('cue').min=Math.min(lo,plan.duration);
+                $('cue').max=Math.min(hi,plan.duration);
+                show('cue',round(plan.nodes[selected].time));
+                $('autoCue').disabled=p.time==null;
+                $('cueNote').textContent=(p.time==null?'Auto · ':'Custom · ')+round(Number($('cue').min))+' to '+round(Number($('cue').max))+' s';
+            }
+            markers(); buttons();
+        }
+        function paint() {
+            renderer?.paint(time,editing);
+            $('scrub').max=total();
+            $('scrub').value=time;
+            $('clock').textContent=time.toFixed(1)+' / '+total().toFixed(1)+' s';
+        }
+        function stop() {
+            if (frame!==null) cancelAnimationFrame(frame);
+            playing=false; frame=null;
+        }
+        function syncPreview() {
+            frame=null;
+            plan=sequencePlan(options());
+            renderer?.update(options());
+            controls(); paint();
+        }
+        function refresh(defer=false) {
+            stop(); editing=true; time=0;
+            if (defer) frame=requestAnimationFrame(syncPreview);
+            else syncPreview();
+        }
+        function run() {
+            const src=window.imgData || window.img1Data;
+            if (!src || src===source) return;
+            stop(); renderer?.(); source=src; ready=false;
+            picture.hidden=true; $('empty').hidden=false; $('empty').textContent='Loading image…';
+            renderer=mount(canvas,canvas.getContext('2d'),{
+                ...options(),imgSrc:source,sequencePreview:true,
+                onResize(){
+                    ready=true; picture.hidden=false; $('empty').hidden=true;
+                    resize(); buttons();
+                },
+                onError(){
+                    source=''; $('empty').textContent='Could not open this image. Choose another one.';
+                }
+            });
+            refresh();
+        }
+        window.run=run;
+        function tick(now) {
+            frame=null;
+            if (!playing) return;
+            if (now-last>=1000/30-.5) {
+                time=Math.min(total(),(now-origin)/1000);
+                last=now;
+                if (time>=total() && plan.loop) { time=plan.delay; origin=now-time*1000; }
+                paint();
+                if (time>=total()) { stop(); buttons(); return; }
+            }
+            frame=requestAnimationFrame(tick);
+        }
+        function play(restart) {
+            stop();
+            if (restart || time>=total()) time=0;
+            editing=false; playing=true; origin=performance.now()-1000*time; last=-Infinity;
+            buttons(); paint(); frame=requestAnimationFrame(tick);
+        }
+        $('runBtn').onclick=()=>{ if (playing) { stop(); buttons(); } else play(false); };
+        $('restart').onclick=()=>play(true);
+        $('edit').onclick=refresh;
+        $('scrub').oninput=e=>{
+            stop(); editing=false; time=Number(e.target.value);
+            paint(); buttons();
+        };
+        document.addEventListener('visibilitychange',()=>{
+            if (document.hidden && playing) { stop(); buttons(); }
+        });
+        window.addEventListener('pagehide',()=>{stop();observer.disconnect();renderer?.();});
+        $('choose').onclick=()=>$('imgInput').click();
+        $('undoBtn').onclick=()=>restore(history,future);
+        $('redo').onclick=()=>restore(future,history);
+        $('clearBtn').onclick=()=>change(()=>{points=[];selected=-1;});
+        $('remove').onclick=()=>change(()=>{
+            points.splice(selected,1); selected=Math.min(selected,points.length-1);
+        });
+        // Reorder the visual points, leaving any narration cues in time order.
+        function reorder(to) {
+            change(()=>{
+                const times=points.map(p=>p.time);
+                if (to===null) { points.reverse(); selected=points.length-1-selected; }
+                else { points.splice(to,0,points.splice(selected,1)[0]); selected=to; }
+                points.forEach((p,i)=>{ if (times[i]==null) delete p.time; else p.time=times[i]; });
             });
         }
-
-        canvas.addEventListener('mousedown', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-
-            const clickX = (e.clientX - rect.left) * scaleX;
-            const clickY = (e.clientY - rect.top) * scaleY;
-
-            const px = parseFloat((clickX / canvas.width).toFixed(3));
-            const py = parseFloat((clickY / canvas.height).toFixed(3));
-
-            points.push({ x: px, y: py });
-            run();
+        $('earlier').onclick=()=>reorder(selected-1);
+        $('later').onclick=()=>reorder(selected+1);
+        $('reverse').onclick=()=>reorder(null);
+        $('resetPoint').onclick=()=>change(()=>{
+            for (const key of Object.values(overrides)) delete points[selected][key];
         });
-
-        document.getElementById('undoBtn').addEventListener('click', () => {
-            points.pop();
-            run();
-        });
-
-        document.getElementById('clearBtn').addEventListener('click', () => {
-            if (confirm('Remove all lights?')) {
-                points = [];
-                run();
+        $('autoCue').onclick=()=>change(()=>delete points[selected].time);
+        $('useDuration').onclick=()=>change(()=>{cfg.duration=round(plan.duration);});
+        function coordinate(e) {
+            const rect=picture.getBoundingClientRect();
+            const norm=n=>round(Math.max(0,Math.min(1,n)));
+            return {x:norm((e.clientX-rect.left)/rect.width),y:norm((e.clientY-rect.top)/rect.height)};
+        }
+        picture.onpointerdown=e=>{
+            if (e.button!==0 || drag) return;
+            if (!editing) { refresh(); return; }
+            const pin=e.target.closest('.pin');
+            if (!pin && points.length>=120) return;
+            commit();
+            if (pin) selected=Number(pin.dataset.index);
+            const before=snapshot();
+            const at=coordinate(e);
+            if (!pin) { selected=points.length; points.push(at); }
+            drag={id:e.pointerId,before,at,x:points[selected].x,y:points[selected].y};
+            picture.setPointerCapture(e.pointerId);
+            refresh();
+        };
+        function move(e) {
+            if (!drag || drag.id!==e.pointerId) return;
+            const at=coordinate(e);
+            for (const axis of ['x','y']) points[selected][axis]=round(Math.max(0,Math.min(1,drag[axis]+at[axis]-drag.at[axis])));
+            const pin=$('pins').children[selected];
+            pin.style.left=points[selected].x*100+'%';
+            pin.style.top=points[selected].y*100+'%';
+            if (frame===null) frame=requestAnimationFrame(()=>{
+                frame=null; renderer.update(options()); renderer.paint(0,true);
+            });
+        }
+        picture.onpointermove=move;
+        picture.onpointerup=e=>{move(e); finishDrag(e);};
+        function finishDrag(e) {
+            if (drag?.id!==e.pointerId) return;
+            const before=drag.before; drag=null;
+            remember(before); refresh();
+        }
+        picture.onlostpointercapture=finishDrag;
+        document.addEventListener('keydown',e=>{
+            if (drag || e.target.matches('input[type=number],input[type=text],select,textarea')) return;
+            const key=e.key.toLowerCase();
+            if ((e.ctrlKey||e.metaKey) && (key==='z'||key==='y')) {
+                e.preventDefault();
+                $(key==='y'||e.shiftKey?'redo':'undoBtn').click();
+            } else if (key==='delete' && editing && selected>=0) {
+                e.preventDefault(); $('remove').click();
             }
         });
 
-        // Image preloading and upload wiring are handled centrally by maker-engine.js.
-        window.MakerAPI = {
-            onImageLoaded: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); }},
-            run: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); } },
-            loadEditConfig: (c) => {
-                if (Array.isArray(c.points)) points = c.points;
+        function apply(id,defer=false) {
+            const el=$(id);
+            if (el.type==='number' && el.value==='') { controls(); return; }
+            const value=el.type==='checkbox'?el.checked:
+                ['range','number'].includes(el.type)?Math.max(Number(el.min),Math.min(Number(el.max),Number(el.value))):el.value;
+            if (id==='cue') {
+                cfg.duration=plan.duration;
+                points[selected].time=value;
+            } else if (overrides[id]) points[selected][overrides[id]]=value;
+            else {
+                cfg[id]=value;
+                if (id==='duration') for (const p of points) if (p.time>value) p.time=value;
+            }
+            if (id==='loop') {
+                plan=sequencePlan(options());
+                return;
+            }
+            refresh(defer);
+        }
+        for (const id of [...Object.keys(defaults),...Object.keys(overrides),'cue']) {
+            const el=$(id);
+            if (el.type==='range'||el.type==='color') {
+                el.oninput=()=>{ pending??=snapshot(); apply(id,true); };
+                el.onchange=()=>{ pending??=snapshot(); apply(id); commit(); };
+            } else el.onchange=()=>{ commit(); const before=snapshot(); apply(id); remember(before); };
+        }
 
-                Object.keys(cfg).forEach(k => {
-                    if (c[k] === undefined) return;
-                    cfg[k] = typeof cfg[k] === 'number' ? parseFloat(c[k]) : c[k];
-
-                    const el = document.getElementById(k);
-                    if (el) el.value = cfg[k];
-                });
-
+        window.MakerAPI={
+            onImageLoaded:run,
+            run() {
                 run();
+                if (window.PlannerEffectTiming && ready && points.length) play(true);
+            },
+            loadEditConfig(c) {
+                stop(); drag=null; pending=null;
+                history.length=future.length=0;
+                cfg={...defaults};
+                for (const key of Object.keys(defaults)) if (c[key]!=null) cfg[key]=c[key];
+                // An interval-only sequence must keep its natural timing on reopen.
+                if (c.duration==null && (c.interval!=null || c.points?.length)) delete cfg.duration;
+                if (window.PlannerEffectTiming && cfg.duration) cfg.duration=window.PlannerEffectTiming.plannerDuration;
+                const saved=Array.isArray(c.points)?c.points:[];
+                points=saved.slice(0,120).map(p=>({...p}));
+                // Older editors had no point limit. Preserve the unused data on save.
+                window.MakerAPI.extraPoints=saved.slice(120);
+                $('overflow').hidden=saved.length<=120;
+                $('overflow').textContent='Only the first 120 points play. The remaining '+Math.max(0,saved.length-120)+' are kept in the saved file.';
+                const normalized=sequencePlan(options());
+                cfg.mode=normalized.mode; cfg.style=normalized.style;
+                points.forEach((p,i)=>{
+                    const node=normalized.nodes[i];
+                    p.x=node.x; p.y=node.y;
+                    if (p.time!=null) p.time=node.time;
+                });
+                selected=points.length?0:-1;
+                run(); refresh();
             },
             getExportJSON: () => {
-                const imgSrc = window.imgName ? `img/${window.imgName}` : '';
-                const configObj = {
-                    imgSrc: imgSrc,
-                    points: points.map(point => ({ ...point })),
-                    interval: cfg.interval,
-                    startDelay: cfg.startDelay,
-                    color: cfg.color,
-                    size: cfg.size,
-                    intensity: cfg.intensity,
-                    darken: cfg.darken,
-                    dispersion: cfg.dispersion,
-                    fadeSpeed: cfg.fadeSpeed
-                };
-                return { engine: ENGINE, config: configObj };
+                const imgSrc=window.imgName ? 'img/'+window.imgName : '';
+                const saved=points.concat(window.MakerAPI?.extraPoints||[]);
+                return {engine:ENGINE,config:{...cfg,imgSrc,points:saved.map(point=>({...point}))}};
             }
         };
+        if (window.parent!==window) $('export').hidden=true;
+        refresh();
     </script>
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

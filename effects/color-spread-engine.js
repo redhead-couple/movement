@@ -1,4 +1,4 @@
-import { createEffectImage } from './effect-media.js';
+import { createEffectImage, mountPlannerTimedEffect, plannerEffectDuration } from './effect-media.js';
 
 export const MAX_TOTAL_SURFACE_PIXELS = 2073600;
 export const MASK_SURFACE_PIXELS = 32768;
@@ -63,7 +63,7 @@ export function normalizeConfig(config) {
     return {
         imgSrc: typeof input.imgSrc === 'string' ? input.imgSrc.trim() : DEFAULTS.imgSrc,
         startDelay: clamp(safeNumber(input.startDelay, DEFAULTS.startDelay), 0, 8),
-        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, 15),
+        duration: clamp(safeNumber(input.duration, DEFAULTS.duration), 1, plannerEffectDuration(input) || 15),
         spreadSpeed: clamp(safeNumber(input.spreadSpeed, DEFAULTS.spreadSpeed), 0.5, 2.5),
         softness: clamp(safeNumber(input.softness, DEFAULTS.softness), 5, 60),
         targetColor: normalizeColor(input.targetColor),
@@ -207,7 +207,7 @@ function fillFallbackScene(context, width, height, colored, cfg) {
     context.restore();
 }
 
-export function mount(canvas, ctx, config) {
+function plannerUntimedMount(canvas, ctx, config) {
     let active = true;
     let cleaned = false;
     let cfg = normalizeConfig(config);
@@ -625,4 +625,8 @@ export function mount(canvas, ctx, config) {
     cleanup.restart = restart;
     cleanup.getDiagnostics = diagnostics;
     return cleanup;
+}
+
+export function mount(canvas, ctx, config) {
+    return mountPlannerTimedEffect(plannerUntimedMount, canvas, ctx, config);
 }

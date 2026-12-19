@@ -246,6 +246,11 @@
         });
 
         function cleanName(filename) {
+            if (filename === 'highlight') return 'Draw & Annotate';
+            if (filename === 'appear') return 'Appear & Disappear';
+            if (filename === 'cursor-move-and-click') return 'Cursor & Actions';
+            if (filename === 'wave') return 'Wind & Flow';
+            if (filename === 'soft-glow') return 'Glow & Light';
             // "effects/wipe-maker.html" -> "Wipe"
             return filename
                 .split('/')
@@ -292,10 +297,31 @@
             });
         }
 
-        function loadEffect(url, activeBtn) {
+        async function loadEffect(url, activeBtn) {
             // 1. Update Visuals
             document.querySelectorAll('.effect-btn').forEach(b => b.classList.remove('active'));
             activeBtn.classList.add('active');
+
+            const makerUrl = new URL(url + window.location.search, window.location.href);
+            const durationSource = {
+                '/effects/appear-maker.html': 'getBlurSlideDuration',
+                '/effects/blur-maker.html': 'getBlurSlideDuration',
+                '/effects/frame-animation-maker.html': 'getFrameSpeechDuration',
+                '/effects/sequencer-maker.html': 'getFrameSpeechDuration',
+                '/effects/cursor-move-and-click-maker.html': 'getFrameSpeechDuration',
+                '/effects/ripple-maker.html': 'getFrameSpeechDuration',
+                '/effects/wave-maker.html': 'getFrameSpeechDuration',
+                '/effects/soft-glow-maker.html': 'getFrameSpeechDuration',
+                '/effects/highlight-maker.html': 'getFrameSpeechDuration',
+                '/effects/zoom-maker.html': 'getSlideSoundDuration'
+            }[url];
+            if (durationSource && (makerUrl.searchParams.get('mode') !== 'edit' || url === '/effects/appear-maker.html') && window.frameElement) {
+                frame.style.display = 'none';
+                document.getElementById('globalApplyBtn').style.display = 'none';
+                const seconds = await window.parent[durationSource]?.();
+                if (!activeBtn.classList.contains('active')) return;
+                if (Number.isFinite(seconds) && seconds > 0) makerUrl.searchParams.set('soundSeconds', seconds);
+            }
 
             // 2. Hide Welcome, Show Frame and Header Button
             welcome.style.display = 'none';
@@ -303,7 +329,7 @@
             document.getElementById('globalApplyBtn').style.display = 'block';
 
             // 3. Load URL with inherited query params (e.g. ?img=bg.jpg)
-            frame.src = url + window.location.search;
+            frame.src = makerUrl.href;
         }
 
         async function runSmokeCheck() {

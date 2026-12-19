@@ -141,6 +141,7 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/editor/json-maker.html',
   'studio/editor/editor-layout.css',
   'studio/editor/editor-layout.js',
+  'studio/editor/editor-history.js',
   'studio/editor/json-maker-logic.js',
   'studio/editor/interactive-links-editor.js',
   'studio/editor/foreground-text-editor.js',
@@ -149,6 +150,15 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/player/local-player.html',
   'studio/maker/maker-engine.js',
   'studio/maker/image-import.js',
+  'studio/maker/transform-preview.js',
+  'studio/maker/zoom-preview.js',
+  'studio/maker/morph-match.js',
+  'studio/maker/morph-faces.js',
+  'studio/maker/mediapipe/vision_bundle.js',
+  'studio/maker/mediapipe/vision_wasm_nosimd_internal.js',
+  'studio/maker/mediapipe/vision_wasm_nosimd_internal.wasm',
+  'studio/maker/mediapipe/face_landmarker.task',
+  'studio/maker/zoom-preview.css',
   'studio/maker/maker-scroll-guard.css',
   'studio/maker/maker-scroll-guard.js',
   'studio/maker/maker-theme.css',
@@ -184,7 +194,7 @@ function isAllowedAppResource(relativePath) {
   if (/^img\/bg_wanaka\.webp$/i.test(normalized)) return true;
   if (/^effects\/[a-z0-9-]+-(?:engine\.js|maker\.html)$/i.test(normalized)) return true;
   if (/^transitions\/[a-z0-9-]+-(?:engine\.js|maker\.html)$/i.test(normalized)) return true;
-  return /^shared\/frontend\/(?:index\.html|(?:app|project-library)\.css|(?:app|creator-tools|platform-adapter)\.js)$/i.test(normalized);
+  return /^shared\/frontend\/(?:index\.html|(?:app|project-library)\.css|(?:app|cover-art|creator-tools|platform-adapter)\.js)$/i.test(normalized);
 }
 
 function resolveAppResource(candidate) {
@@ -229,6 +239,16 @@ function isTrustedRendererUrl(candidate) {
   } catch {
     return false;
   }
+}
+
+function canPlayerEnterFullscreen(contents, details = {}) {
+  if (!contents || contents.isDestroyed()) return false;
+  const playerUrl = buildAppUrl(PLAYER_PATH);
+  const topPage = contents.getURL().split(/[?#]/)[0];
+  const requestingPage = details.requestingUrl?.split(/[?#]/)[0];
+  if (!details.isMainFrame && topPage === buildAppUrl(EDITOR_PATH) &&
+      requestingPage === buildAppUrl(path.join(__dirname, '..', 'effects', 'frame-animation-maker.html'))) return true;
+  return requestingPage === playerUrl && topPage === (details.isMainFrame ? playerUrl : buildAppUrl(EDITOR_PATH));
 }
 
 function assertTrustedIpcSender(event) {
@@ -460,11 +480,11 @@ function registerIpcHandlers() {
     return workspaceService.createWorkspace(String(name || ''));
   });
 
-  ipcMain.handle('project:create', (event, workspaceId, title) => {
+  ipcMain.handle('project:create', (event, workspaceId, title, cover) => {
     assertTrustedIpcSender(event);
     return workspaceService.createProject(
       String(workspaceId || ''),
-      String(title || '')
+      String(title || ''), { cover }
     );
   });
 
@@ -890,7 +910,6 @@ function registerIpcHandlers() {
     assertTrustedIpcSender(event);
     const safeWorkspaceId = String(workspaceId || '');
     const safeProjectId = String(projectId || '');
-    workspaceService.loadProjectFlow(safeWorkspaceId, safeProjectId);
     createPlayerWindow(safeWorkspaceId, safeProjectId);
     return { opened: true };
   });
@@ -1241,6 +1260,10 @@ function createEditorWindow(workspaceId, projectId, query = {}) {
 }
 
 function createPlayerWindow(workspaceId, projectId) {
+  const { flow } = workspaceService.loadProjectFlow(workspaceId, projectId);
+  if (typeof flow.openingImage !== 'string' || !flow.openingImage.trim()) {
+    throw new Error('Add an Opening Image in Edit before playing the full presentation from the library. You can still save a draft and use Play from Current Slide.');
+  }
   return createChildWindow(
     {
       width: 1280,
@@ -1435,10 +1458,11 @@ if (!hasSingleInstanceLock) {
     protocol.handle(APP_SCHEME, handleAppProtocol);
     protocol.handle(PROJECT_SCHEME, handleProjectProtocol);
 
-    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-      callback(false);
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+      callback(permission === 'fullscreen' && canPlayerEnterFullscreen(contents, details));
     });
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) =>
+      permission === 'fullscreen' && canPlayerEnterFullscreen(contents, details));
 
     registerIpcHandlers();
     if (SMOKE_SURFACE === 'registry') {

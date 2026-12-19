@@ -50,6 +50,20 @@ app.whenReady().then(async () => {
     await until("document.querySelector('#posLabel').textContent === '2' && document.querySelector('#captionText i')?.textContent === 'Second slide'");
     await js("document.querySelector('#prevBtn').click()");
     await until("document.querySelector('#posLabel').textContent === '1' && document.querySelector('#captionText b') !== null");
+    async function seekTo(slide) {
+      await js(`(() => {
+        const slider = document.querySelector('#scrub');
+        slider.value = ${slide};
+        slider.dispatchEvent(new Event('input'));
+        slider.dispatchEvent(new Event('change'));
+      })()`);
+    }
+    await seekTo(2);
+    await until("document.querySelector('#posLabel').textContent === '2'");
+    assert.equal(await js("document.querySelector('#playPauseBtn').textContent"), 'Start');
+    await js("document.querySelector('#playPauseBtn').click()");
+    await seekTo(1);
+    await until("document.querySelector('#posLabel').textContent === '1' && document.querySelector('#playPauseBtn').textContent === 'Pause'");
     assert.deepEqual(errors, []);
     console.log(`PLAYBACK_OK ${JSON.stringify(flow.title)}: title, images, play, pause/resume, next/previous`);
     win.destroy();

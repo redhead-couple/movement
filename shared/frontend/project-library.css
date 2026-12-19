@@ -65,7 +65,12 @@
   transition: transform 260ms ease;
 }
 
-.project-library .project-card:hover .project-image img {
+.project-library .project-image img.opening-cover {
+  object-fit: contain;
+  background-color: var(--library-surface);
+}
+
+.project-library .project-card:hover .project-image img:not(.opening-cover) {
   transform: scale(1.025);
 }
 

@@ -53,15 +53,14 @@ installation, or an internet connection. Projects live in the kit's
 unknown-publisher warning. See the [Authoring Kit guide](docs/DESKTOP_AUTHORING_KIT.md)
 for source editing and the distribution boundary.
 
-**Movement Public Alpha 0.1**, version **`0.1.0-alpha.8`**, is available as
-[prerelease `v0.1.0-alpha.8`](https://github.com/redhead-couple/movement/releases/tag/v0.1.0-alpha.8),
+**Movement Public Alpha 0.1**, version **`0.1.0-alpha.12`**, is available as
+[prerelease `v0.1.0-alpha.12`](https://github.com/redhead-couple/movement/releases/tag/v0.1.0-alpha.12),
 with the Windows Authoring Kit and installer.
 The [public repository](https://github.com/redhead-couple/movement) contains
 the source. Use the Windows download page above for the recommended Authoring Kit.
 
-The current desktop version is **`0.1.0-alpha.8`**, including recoverable media
-cleanup, image/audio previews in Media Trash, safer saving and export, and complete
-audio/speech preloading. See the [alpha.8 release notes](docs/RELEASE_NOTES_0.1.0-alpha.8.md).
+Alpha 12 includes Adding Items Into Area, new Morph and Zoom tools, and editor undo and redo.
+See the [alpha.12 release notes](docs/RELEASE_NOTES_0.1.0-alpha.12.md).
 The hosted player additionally serves optimized image copies while preserving
 originals. That server-only change does not require a new desktop version.
 
@@ -91,7 +90,7 @@ suite. See [Desktop Development](docs/DESKTOP_DEVELOPMENT.md) for desktop smoke
 checks, builds, and the dated verification results.
 
 The repository has **0 direct runtime npm dependencies** and **2 direct
-development dependencies**: Electron `43.2.0` and electron-builder `26.15.3`.
+development dependencies**: Electron `43.7.6` and electron-builder `26.15.3`.
 Electron is bundled in desktop distributions.
 
 ## Advanced: PHP/MySQL self-hosting
@@ -108,8 +107,8 @@ Authoring Kit is the supported local Alpha experience.
 
 ## Explore and extend the medium
 
-The current registries contain **26 effects** and **6 advanced transitions**:
-**32 registered expression tools** in total.
+The current registries contain **28 effects** and **6 advanced transitions**:
+**34 registered expression tools** in total.
 
 - [Effects registry](effects/registry.json) and
   [transitions registry](transitions/registry.json): current inventory.

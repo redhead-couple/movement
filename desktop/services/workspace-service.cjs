@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { withProjectWriteLock } = require('./project-write-lock.cjs');
 const imageImport = require('../../studio/maker/image-import.js');
 const {
   createPortableProjectZip,
@@ -474,6 +475,27 @@ function starterFlow(title) {
   };
 }
 
+function replaceTemporaryFile(temporaryPath, filePath) {
+  // A Windows reader can briefly deny renames. Retry the rename of the same
+  // completed file while the caller still holds the project write lock.
+  const delays = [25, 50, 100, 200];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(temporaryPath, filePath);
+      return;
+    } catch (error) {
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      if (attempt === delays.length) {
+        throw new Error(
+          `Windows could not replace ${path.basename(filePath)}. Check whether the file is open in another program or write-protected, then try saving again.`,
+          { cause: error }
+        );
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delays[attempt]);
+    }
+  }
+}
+
 function atomicWrite(filePath, contents) {
   const directory = path.dirname(filePath);
   const temporaryPath = path.join(
@@ -482,7 +504,7 @@ function atomicWrite(filePath, contents) {
   );
   fs.writeFileSync(temporaryPath, contents, { encoding: 'utf8', flag: 'wx' });
   try {
-    fs.renameSync(temporaryPath, filePath);
+    replaceTemporaryFile(temporaryPath, filePath);
   } finally {
     if (isFile(temporaryPath)) fs.unlinkSync(temporaryPath);
   }
@@ -633,8 +655,27 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     throw new Error('Workspace service paths must be absolute.');
   }
 
+  const selectionPath = path.join(storageRoot, '.movement-library.json');
   let selectedWorkspaceId = null;
+  try {
+    const saved = JSON.parse(fs.readFileSync(selectionPath, 'utf8'));
+    if (typeof saved?.selectedWorkspaceId === 'string') {
+      selectedWorkspaceId = saved.selectedWorkspaceId;
+    }
+  } catch {
+    // Missing or unreadable preferences use the normal first-run selection.
+  }
   const pendingImages = new Map();
+
+  function rememberWorkspace(workspaceId) {
+    selectedWorkspaceId = workspaceId;
+    try {
+      fs.mkdirSync(storageRoot, { recursive: true });
+      atomicWrite(selectionPath, `${JSON.stringify({ selectedWorkspaceId: workspaceId })}\n`);
+    } catch {
+      // Preference storage must not prevent opening or creating a workspace.
+    }
+  }
 
   function cancelImageImport(owner, token) {
     const batch = pendingImages.get(token);
@@ -763,8 +804,15 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
   function selectWorkspace(workspaceId) {
     const match = listWorkspaces().find(item => item.id === workspaceId);
     if (!match) throw workspaceError('NOT_FOUND', 'Workspace not found.');
-    selectedWorkspaceId = match.id;
+    rememberWorkspace(match.id);
     return match;
+  }
+
+  // Native folder dialogs only. Keep absolute paths out of renderer metadata.
+  function getCurrentWorkspaceDirectory() {
+    const selected = getCurrentWorkspace();
+    if (!selected || selected.readOnly) return null;
+    return resolveUserWorkspace(selected.id).rootPath;
   }
 
   function resolveUserWorkspace(workspaceId) {
@@ -823,11 +871,11 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       name,
       rootPath: destinationRoot
     });
-    selectedWorkspaceId = created.id;
+    rememberWorkspace(created.id);
     return created;
   }
 
-  function createProject(workspaceId, requestedTitle) {
+  function createProject(workspaceId, requestedTitle, { cover } = {}) {
     const workspace = resolveUserWorkspace(workspaceId);
     const title = cleanDisplayName(requestedTitle, 'slideshow name');
     const slug = slugifyProjectName(title);
@@ -845,10 +893,11 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       for (const folder of ['img', 'speech', 'audio', 'backups']) {
         fs.mkdirSync(path.join(temporaryRoot, folder));
       }
-      atomicWrite(
-        path.join(temporaryRoot, 'flow.json'),
-        validateAndSerializeFlow(starterFlow(title))
-      );
+      const flow = starterFlow(title);
+      const card = require('./starter-cover.cjs').prepareStarterCover(flow, cover);
+      if (card) atomicWrite(path.join(temporaryRoot, 'img', flow.openingImage), card);
+      const serialized = validateAndSerializeFlow(flow);
+      atomicWrite(path.join(temporaryRoot, 'flow.json'), serialized);
       fs.renameSync(temporaryRoot, destinationRoot);
     } catch (error) {
       removeTemporaryProject(workspace.rootPath, temporaryRoot);
@@ -873,6 +922,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
 
   function saveProjectFlow(workspaceId, projectId, flow, expectedRevision = null) {
     const projectRoot = resolveProjectRoot(workspaceId, projectId, true);
+    return withProjectWriteLock(projectRoot, () => {
     const flowPath = path.join(projectRoot, 'flow.json');
     if (!isFile(flowPath)) throw workspaceError('NOT_FOUND', 'Project flow not found.');
     const existingRaw = fs.readFileSync(flowPath, 'utf8');
@@ -892,6 +942,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       backupName,
       project: projectSummary(path.dirname(projectRoot), projectId, false)
     };
+    });
   }
 
   function readProjectBackup(projectRoot, backupName) {
@@ -1520,6 +1571,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
   return Object.freeze({
     listWorkspaces,
     getCurrentWorkspace,
+    getCurrentWorkspaceDirectory,
     selectWorkspace,
     createWorkspace,
     listProjects,
