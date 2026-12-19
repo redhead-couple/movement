@@ -5,6 +5,12 @@ Movement is maintained and published by Redhead Couple. This file follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with numbered alpha
 prereleases.
 
+## 0.1.0-alpha.11 - 2026-12-19 - Windows prerelease
+
+The Azure blue Flowing M now appears in the Windows app and website favicon.
+Windows users can choose the portable Authoring Kit or the installer.
+See the [Alpha 11 release notes](docs/RELEASE_NOTES_0.1.0-alpha.11.md).
+
 ## 0.1.0-alpha.10 - 2026-11-02 - Local release candidate
 
 Native Foreground text and partial formatting; compact exclusive layer controls;

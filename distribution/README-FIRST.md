@@ -7,8 +7,8 @@ Studio. Extract the complete ZIP before using it, then start
 Movement is the project/medium; Early Formation is the website and umbrella
 brand; Redhead Couple is the maintainer and publisher.
 
-This Kit is local release candidate **`0.1.0-alpha.10`**, not a published release.
-Read `resources/app/docs/RELEASE_NOTES_0.1.0-alpha.10.md` and the creation-to-sharing guide
+This Kit is Windows prerelease **`0.1.0-alpha.11`**.
+Read `resources/app/docs/RELEASE_NOTES_0.1.0-alpha.11.md` and the creation-to-sharing guide
 at `resources/app/docs/COMPONENT_EXPORT.md`. Inspection does not certify code safety.
 
 The actual kit version is in `resources/app/package.json`.

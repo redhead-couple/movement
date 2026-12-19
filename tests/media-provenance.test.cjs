@@ -22,11 +22,11 @@ test('every current public media file has exactly one conservative provenance ma
   assert.equal(result.fileCount, 389);
   assert.equal(result.mappedCount, 389);
   assert.equal(result.provenanceRecordCount, 9);
-  assert.equal(result.totalBytes, 90413173);
+  assert.equal(result.totalBytes, 91393590);
   assert.equal(result.uniqueSha256, 357);
   assert.equal(
     result.inventorySha256,
-    '01d2c7a46b04be1ed068d4749db487b5d58b3b0a755914c639dc349be4d5d6b9'
+    '2e22bb1d243b582942fcf3e09e8f67c84be711e8f8ce20f51918e3248e259dee'
   );
 });
 

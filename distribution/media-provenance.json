@@ -5,10 +5,10 @@
   "inventory": {
     "expectedSourceFileCount": 389,
     "expectedAuthoringKitFileCount": 388,
-    "expectedSourceTotalBytes": 90413173,
+    "expectedSourceTotalBytes": 91393590,
     "expectedUniqueSha256": 357,
-    "expectedSourceInventorySha256": "01d2c7a46b04be1ed068d4749db487b5d58b3b0a755914c639dc349be4d5d6b9",
-    "expectedAuthoringKitInventorySha256": "f77b7039c6fc63b83ecd4496c13430e750ae59f6458c7b12bd004d33f62d5d30",
+    "expectedSourceInventorySha256": "2e22bb1d243b582942fcf3e09e8f67c84be711e8f8ce20f51918e3248e259dee",
+    "expectedAuthoringKitInventorySha256": "f44a23846bfe1c37d5fe52c2b1a2de65a0be6cf9b1a6702d11a53eb3afe66f86",
     "mediaExtensions": [
       ".png",
       ".jpg",
@@ -105,6 +105,10 @@
     "REPOSITORY_FILENAME": {
       "type": "REPOSITORY_EVIDENCE",
       "description": "The repository filename identifies a tool, without establishing an exact model, prompt, or generation date."
+    },
+    "AZURE_BLUE_ICON_SELECTION": {
+      "type": "OWNER_CONFIRMATION",
+      "description": "The project owner selected the Azure blue Flowing M generated in Codex for the desktop application and website favicon."
     },
     "REPOSITORY_ICON_BUILD": {
       "type": "REPOSITORY_EVIDENCE",
@@ -344,7 +348,7 @@
       "mediaType": "APPLICATION_ICON_SOURCE",
       "publicArea": "DESKTOP",
       "creator": "Ezra, using OpenAI Codex under his direction",
-      "sourceTool": "OpenAI Codex; exact image model, prompt, and generation date not recorded",
+      "sourceTool": "OpenAI Codex image generation, Azure blue variant of the Flowing M",
       "aiGeneratedStatus": "YES",
       "recognizableRealPersonStatus": "NOT_APPLICABLE",
       "voiceType": "NOT_APPLICABLE",
@@ -357,12 +361,12 @@
         "OWNER_CONFIRMED"
       ],
       "provenanceSources": [
-        "OWNER_CONFIRMATION_2026_09_05",
+        "AZURE_BLUE_ICON_SELECTION",
         "OPENAI_TERMS",
         "OPENAI_SERVICE_TERMS"
       ],
       "includedInAuthoringKit": true,
-      "expectedSha256": "0c047ee6c09258ead5913406d8ab60812c95ba2976ccf2c07a552cac2807c463"
+      "expectedSha256": "7035ae9626c304b908ebdfdc3a17fa71d51edb81d55d47955f1e2a66d3ee210c"
     },
     {
       "id": "movement-icon-derived-files",
@@ -391,15 +395,15 @@
         "REPOSITORY_VERIFIED"
       ],
       "provenanceSources": [
-        "OWNER_CONFIRMATION_2026_09_05",
+        "AZURE_BLUE_ICON_SELECTION",
         "REPOSITORY_ICON_BUILD",
         "OPENAI_TERMS",
         "OPENAI_SERVICE_TERMS"
       ],
       "includedInAuthoringKit": true,
       "expectedSha256ByPath": {
-        "desktop/assets/movement-icon.png": "834fd57b57bae8263540ada3070d6ab541fb0022ce6880f42d2dc08daab52079",
-        "desktop/assets/movement-icon.ico": "a0e0436bb72d613d92c43ed769d5f0aed3323a596ec95c32e540de9e9a09b196"
+        "desktop/assets/movement-icon.png": "4a98568b175742f05e3254da5158e64232effdbbb5be08db3686f998a952c137",
+        "desktop/assets/movement-icon.ico": "f3893c4b8099ba63ccd0ac8caa4c10d24e46eb81e2955c3e7224d8a64da20850"
       }
     },
     {
@@ -441,24 +445,29 @@
       "expectedFileCount": 1,
       "mediaType": "FAVICON",
       "publicArea": "PUBLIC_WEBSITE",
-      "creator": "Ezra",
-      "sourceTool": "Original project asset created personally by Ezra; creation method not recorded",
-      "aiGeneratedStatus": "NOT_RECORDED",
+      "creator": "Derived by the project from Ezra's Movement icon source artwork",
+      "sourceTool": "The 16, 32 and 48 pixel PNG entries from desktop/assets/movement-icon.ico",
+      "aiGeneratedStatus": "DERIVED_FROM_AI_GENERATED_SOURCE",
       "recognizableRealPersonStatus": "NOT_APPLICABLE",
       "voiceType": "NOT_APPLICABLE",
-      "permissionBasis": "Owner-created original project asset, separate from the Movement application icon family.",
-      "redistributionStatus": "OWNER_AUTHORIZED_FOR_PROJECT_BUNDLES_ONLY",
+      "permissionBasis": "The owner selected the Movement application artwork created using OpenAI Codex for the project website.",
+      "redistributionStatus": "OWNER_AUTHORIZED_FOR_PROJECT_BUNDLES_ONLY_SUBJECT_TO_APPLICABLE_PROVIDER_TERMS",
       "modificationStatus": "NO_SEPARATE_LICENSE_FOR_INDEPENDENT_MODIFICATION_REUSE_RELICENSING_OR_STANDALONE_REDISTRIBUTION",
       "attributionRequirement": "NO_MANDATORY_CREDIT_LINE_UNLESS_AN_INDIVIDUAL_ASSET_RECORD_STATES_OTHERWISE",
       "repositoryLicense": "NOT_COVERED_BY_REPOSITORY_MIT",
       "provenanceConfidence": [
-        "OWNER_CONFIRMED"
+        "OWNER_CONFIRMED",
+        "DERIVED_FILE",
+        "REPOSITORY_VERIFIED"
       ],
       "provenanceSources": [
-        "OWNER_CONFIRMATION_2026_09_05"
+        "AZURE_BLUE_ICON_SELECTION",
+        "REPOSITORY_ICON_BUILD",
+        "OPENAI_TERMS",
+        "OPENAI_SERVICE_TERMS"
       ],
       "includedInAuthoringKit": false,
-      "expectedSha256": "22e4c63817d901a06e480b9889dac99f42069cd25d954c27480bad77935cf31c"
+      "expectedSha256": "bb6edbae8f8d57af671d11837687bf00dcf22f82071bdac34817542c29816f2d"
     }
   ],
   "assets": [
