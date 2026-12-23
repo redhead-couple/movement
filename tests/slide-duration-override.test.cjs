@@ -98,7 +98,11 @@ test('music in a secondary slot does not delay a slide without speech', () => {
     for (const extra of [null, 0, 2.5]) {
         const { c, timers, paints, tick } = player({ afterSpeechSeconds: extra, audioLayers: [{ src: '' }, { src: 'music.wav' }] });
         c.startTimingForCurrent(); tick(500);
-        assert.equal(c.activeAudioElements.length, 1);
+        // Playback keeps the original track indices for effects that follow audio.
+        assert.equal(c.activeAudioElements.filter(Boolean).length, 1);
+        assert.equal(c.activeAudioElements[0], undefined);
+        assert.equal(c.activeAudioElements[1].src, 'music.wav');
+        assert.equal(c.activeAudioElements[1].paused, false);
         assert.equal(c.el.speech.paused, true);
         assert.equal([...timers.values()][0].ms, (extra ?? 5) * 1000);
         assert.deepEqual(paints.at(-1), { time: .5, duration: extra ?? 5 });

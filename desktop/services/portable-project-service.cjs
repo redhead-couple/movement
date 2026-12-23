@@ -671,6 +671,7 @@ function transformEngineSource(source) {
   return source
     .replace(/^\uFEFF/, '')
     .replace(/^\s*import\s+\{[^}]+\}\s+from\s+["']\.\/effect-media\.js["'];?\s*$/gm, '')
+    .replace(/^\s*import\s+\{[^}]+\}\s+from\s+["'](?:\.\/|\.\.\/effects\/)(?:wipe-mask|slide-motion|movement-sound)\.js["'];?\s*$/gm, '')
     .replace(/^\s*export\s+function\s+/gm, 'function ')
     .replace(/^\s*export\s+const\s+/gm, 'const ')
     .replace(/^\s*export\s+\{[^}]+\};?\s*$/gm, '')
@@ -716,9 +717,14 @@ function inlineEngineRegistry(applicationRoot, folder, names, registryName) {
     }
     const rawSource = fs.readFileSync(enginePath, 'utf8');
     const source = transformEngineSource(rawSource);
-    const inlineSource = effectMediaSource && rawSource.includes('./effect-media.js')
+    let inlineSource = effectMediaSource && rawSource.includes('./effect-media.js')
       ? `${effectMediaSource}\n\n${source}`
       : source;
+    for (const helper of ['wipe-mask.js', 'slide-motion.js', 'movement-sound.js']) {
+      if (!rawSource.includes('/' + helper)) continue;
+      const helperSource = fs.readFileSync(path.join(applicationRoot, 'effects', helper), 'utf8');
+      inlineSource = transformEngineSource(helperSource) + '\n\n' + inlineSource;
+    }
     chunks.push(
       `window.PLAYER_BOOTSTRAP.${registryName}[${JSON.stringify(name)}] = (function () {\n`
       + `${inlineSource}\n`

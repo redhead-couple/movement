@@ -53,14 +53,14 @@ installation, or an internet connection. Projects live in the kit's
 unknown-publisher warning. See the [Authoring Kit guide](docs/DESKTOP_AUTHORING_KIT.md)
 for source editing and the distribution boundary.
 
-**Movement Public Alpha 0.1**, version **`0.1.0-alpha.12`**, is available as
-[prerelease `v0.1.0-alpha.12`](https://github.com/redhead-couple/movement/releases/tag/v0.1.0-alpha.12),
+**Movement Public Alpha 0.1**, version **`0.1.0-alpha.13`**, is prepared for
+[prerelease `v0.1.0-alpha.13`](https://github.com/redhead-couple/movement/releases/tag/v0.1.0-alpha.13),
 with the Windows Authoring Kit and installer.
 The [public repository](https://github.com/redhead-couple/movement) contains
 the source. Use the Windows download page above for the recommended Authoring Kit.
 
-Alpha 12 includes Adding Items Into Area, new Morph and Zoom tools, and editor undo and redo.
-See the [alpha.12 release notes](docs/RELEASE_NOTES_0.1.0-alpha.12.md).
+Alpha 13 adds six effects and two transitions. The editor now offers 33 effects. Scattered Orbs remains available for playback and editing in older projects, bringing the registry to 34 effects and 8 advanced transitions.
+See the [alpha.13 release notes](docs/RELEASE_NOTES_0.1.0-alpha.13.md).
 The hosted player additionally serves optimized image copies while preserving
 originals. That server-only change does not require a new desktop version.
 
@@ -107,8 +107,8 @@ Authoring Kit is the supported local Alpha experience.
 
 ## Explore and extend the medium
 
-The current registries contain **28 effects** and **6 advanced transitions**:
-**34 registered expression tools** in total.
+The current registries contain **34 effects** and **8 advanced transitions**:
+**42 registered expression tools** in total.
 
 - [Effects registry](effects/registry.json) and
   [transitions registry](transitions/registry.json): current inventory.

@@ -31,7 +31,7 @@ test('automatic spacing, travel, custom cues and separate start delay',()=>{
     assert.deepEqual(times(sequencePlan({duration:8,points:cues})),[0,5,5,6.5]);
     assert.equal(sequencePlan({duration:2,plannerDuration:8,loop:true,points}).loop,false);
 });
-test('legacy interval, fades and timing overrides stay in sync',()=>{
+test('legacy interval, fades and Planner stretch stay in sync',()=>{
     const c={points,interval:.75,fadeSpeed:.25};
     const plan=sequencePlan(c);
     assert.deepEqual(times(plan),[0,.75,1.5,2.25]);assert.equal(plan.duration,2.5);

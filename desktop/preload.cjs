@@ -70,6 +70,9 @@ const desktopApi = Object.freeze({
   importPortableProject: workspaceId => (
     ipcRenderer.invoke('project:import-portable', workspaceId)
   ),
+  storeVoiceClip: (workspaceId, projectId, bytes) => (
+    ipcRenderer.invoke('project:store-voice-clip', workspaceId, projectId, bytes)
+  ),
   listProjectMedia: (workspaceId, projectId, type) => (
     ipcRenderer.invoke('project:list-media', workspaceId, projectId, type)
   ),

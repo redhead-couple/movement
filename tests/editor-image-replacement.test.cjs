@@ -55,7 +55,7 @@ function harness(engine = 'zoom') {
   return { context, slide, el };
 }
 
-for (const engine of ['zoom', 'appear']) {
+for (const engine of ['zoom', 'appear', 'puppet','magnify']) {
   for (const target of ['editBgName', 'editFgName', 'foregroundLayerName-0', 'foregroundLayerName-1']) {
     for (const route of ['library', 'desktop-import']) {
       test(`${engine} ${route}: ${target} follows B and retains all effect parameters`, async () => {
@@ -104,6 +104,58 @@ for (const engine of ['zoom', 'appear']) {
   }
 
 }
+
+test('replacing a picture clears all painted light areas while preserving independent paths and timing', () => {
+  const { context } = harness();
+  const original = effect('flash', { lightVersion: 1, mask: ['01'], x: .3,
+    extraLights: [{ startDelay: 2, mask: ['10'] }, { preset: 'sun', pattern: 'breathe' }] });
+  const next = plain(context.syncEffectLayerImage(original, 'A.png', 'B.png')).json.config;
+  assert.equal(next.imgSrc, 'img/B.png');
+  assert.deepEqual(next.mask, []);assert.equal(next.x, .3);
+  assert.deepEqual(next.extraLights, [{ startDelay: 2, mask: [] }, { preset: 'sun', pattern: 'breathe' }]);
+  assert.deepEqual(original.json.config.extraLights[0].mask, ['10']);
+});
+
+test('replacing a particle background retains the sprite and removes the previous brush region', () => {
+  const { context } = harness();
+  const original = effect('focus-formation', { energyVersion: 1, mask: ['10'],
+    extraSources: [{ mask: ['01'], outline: [[0, 0], [1, 1]] }],
+    preset: 'shape', kind: 'custom', imgSrc2: 'img/star.png' });
+  const next = plain(context.syncEffectLayerImage(original, 'A.png', 'B.png')).json.config;
+  assert.equal(next.imgSrc, 'img/B.png');
+  assert.equal(next.imgSrc2, 'img/star.png');
+  assert.deepEqual(next.extraSources, [{ mask: [], outline: [[0, 0], [1, 1]] }]);
+  assert.deepEqual(original.json.config.extraSources[0].mask, ['01']);
+  assert.deepEqual(next.mask, []);
+  assert.deepEqual(original.json.config.mask, ['10']);
+});
+
+test('replacing a picture clears pulse masks and retains the rhythm and points', () => {
+  const { context } = harness();
+  const original = effect('pulses', { pulseVersion: 1, mask: ['10'], interval: .74,
+    extraPulses: [{ x: .6, mask: ['11'] }] });
+  const next = plain(context.syncEffectLayerImage(original, 'A.png', 'B.png')).json.config;
+  assert.deepEqual(next.mask, []);
+  assert.equal(next.interval, .74);
+  assert.deepEqual(next.extraPulses, [{ x: .6, mask: [] }]);
+  assert.deepEqual(original.json.config.extraPulses[0].mask, ['11']);
+});
+
+test('replacing a picture clears only its reflection and depth measurements', () => {
+  const { context } = harness();
+  for (const [engine, data, cleared] of [
+    ['reflections', { mask: ['01','10'], floorY: .7 }, { mask: [], floorY: 0 }],
+    ['depth', { depthMap: [1], edits: [1], protection: [1], estimate: 'local' },
+      { depthMap: [], edits: [], protection: [], estimate: 'simple' }]
+  ]) {
+    const original = effect(engine, { ...data, tilt: .14, strength: 50 });
+    const expected = plain(original);
+    Object.assign(expected.json.config, cleared, { imgSrc: 'img/B.png' });
+    assert.deepEqual(plain(context.syncEffectLayerImage(original, 'A.png', 'B.png')), expected);
+    assert.deepEqual(plain(context.syncEffectLayerImage(original, 'A.png', 'A.png')), plain(original));
+    assert.equal(original.json.config.imgSrc, 'img/A.png');
+  }
+});
 
 test('audited engines follow only imgSrc, including same-path secondary inputs', () => {
   const { context } = harness();

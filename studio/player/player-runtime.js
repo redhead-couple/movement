@@ -158,19 +158,49 @@
     // One clock per mounted slide. Sample once per animation-frame timestamp so
     // canvas and DOM consumers cannot straddle a media-time boundary in one frame.
     function createSlidePlaybackClock(now = () => performance.now()) {
+        const questions = new Set();
         let running = false, media = null, epoch = 0, time = 0, sampledFrame = null;
+        let narration = null, fixedDuration = null, tail = 0, padding = 0, paddingStart = null;
         return {
-            getTime(timestamp) {
+            getTime(timestamp, includePadding = false) {
                 if (!running) return time;
                 if (timestamp !== sampledFrame) {
                     sampledFrame = timestamp;
                     time = media ? Math.max(0, Number(media.currentTime) || 0)
                         : Math.max(0, ((Number.isFinite(timestamp) ? timestamp : now()) - epoch) / 1000);
                 }
+                // Opt in to the short automatic pause between narration and
+                // advancing. Other effects keep their final narration frame.
+                if (includePadding && padding && media?.ended) {
+                    const at = Number.isFinite(timestamp) ? timestamp : now();
+                    paddingStart ??= at;
+                    return time + Math.max(0, at - paddingStart) / 1000;
+                }
                 return time;
             },
-            start(audio = null) {
+            start(audio = null, speech = audio, duration = null, afterSpeech = 0, autoPadding = 0) {
+                narration = speech; fixedDuration = duration; tail = afterSpeech;
+                padding = autoPadding; paddingStart = null;
                 media = audio; epoch = now(); time = 0; sampledFrame = null; running = true;
+            },
+            isNarrating() {
+                return !!(running && narration && !narration.paused && !narration.ended &&
+                    !narration.muted && narration.volume > 0);
+            },
+            // Read the playing media directly. Negative keys identify global
+            // music that may already be partway through a loop on slide entry.
+            isAudioLooping(track) {
+                return track < 0 && !!activeGlobalAudioElements.get(String(-track - 1))?.loop;
+            },
+            getAudioTime(track, expectedDuration) {
+                const audio = track < 0 ? activeGlobalAudioElements.get(String(-track - 1)) : activeAudioElements[track];
+                if (!audio || (Number.isFinite(audio.duration) && Math.abs(audio.duration - expectedDuration) > .25)) return null;
+                if (!running || audio.ended || audio.paused || audio.muted || !audio.volume) return -1;
+                return audio.currentTime;
+            },
+            getDuration(includePadding = false) {
+                return fixedDuration ?? (Number.isFinite(narration?.duration)
+                    ? narration.duration + tail + (includePadding ? padding : 0) : null);
             },
             continueAfterSpeech() {
                 if (!running || !media) return;
@@ -179,6 +209,13 @@
                 media = null;
                 sampledFrame = null;
             },
+            isRunning() { return running; },
+            holdForAnswer() {
+                const token = {};
+                questions.add(token);
+                return () => questions.delete(token);
+            },
+            awaitingAnswer() { return questions.size > 0; },
             pause() { running = false; }
         };
     }
@@ -202,7 +239,9 @@
         const override = slideDurationOverride(slide);
         const extra = slide.afterSpeechSeconds;
         // An explicit slide duration owns its clock, including time after speech ends.
-        layer._playbackClock.start(hasSpeech && override === null ? el.speech : null);
+        layer._playbackClock.start(hasSpeech && override === null ? el.speech : null,
+            hasSpeech ? el.speech : null, override ?? (hasSpeech ? null : extra ?? 5), extra ?? 0,
+            extra == null && hasSpeech && override === null ? PAD_AFTER_SPEECH : 0);
         if (!layer._textViews?.length) return;
         function tick(timestamp) {
             if (!state.playing || layer !== textPlaybackLayer) return;
@@ -1052,6 +1091,14 @@
             canvas.className = 'layer-bg';
             layerEl.appendChild(canvas);
             const loadedBg = loadedBackgroundEffect;
+            // Only plain images participate. Linked targets, text and animated
+            // foregrounds retain their own coordinates and interactions.
+            const synchronized = loadedBg?.config?.syncLayers === true
+                ? preparedForegroundLayers.filter(item => item.image && !item.layer.link && !item.layer.effect)
+                : [];
+            const onDepthMotion = synchronized.length ? transform => {
+                for (const item of synchronized) item.image.style.transform = transform;
+            } : undefined;
             if (loadedBg && loadedBg.module && loadedBg.module.mount) {
                 const context = canvas.getContext('2d');
                 let signalFirstPaint;
@@ -1063,9 +1110,11 @@
                         ...loadedBg.config,
                         ...effectRuntimeConfig,
                         playbackClock,
+                        preparedAudioSource: url => preparedAudioSource(url),
                         preloadedImages: preparedBackgroundEffectImages,
                         layerPlacement: 'background',
                         layerImageSrc: bg.src || '',
+                        onDepthMotion,
                         onResize: fitPaneToCanvas
                     });
                 } catch (error) {
@@ -1122,6 +1171,7 @@
                 ...loadedFg.config,
                 ...effectRuntimeConfig,
                 playbackClock,
+                preparedAudioSource: url => preparedAudioSource(url),
                 preloadedImages: prepared.preloadedImages || new Map(),
                 layerPlacement: 'foreground',
                 layerImageSrc: layer.src || ''
@@ -1190,6 +1240,7 @@
         const img = incoming.querySelector('img.layer-bg');
         if (img && img.complete && img.naturalWidth) fitPaneToImage(img);
         outgoing.style.display = 'none';
+        if (outgoing._playbackClock?.awaitingAnswer?.()) stopLayerEffects(outgoing);
         incoming.style.display = 'block';
         state.usingA = !state.usingA;
         linkInputReady = true;
@@ -1204,6 +1255,7 @@
         incoming.className = 'slideLayer';
         outgoing.className = 'slideLayer';
         outgoing.style.display = 'none';
+        if (outgoing._playbackClock?.awaitingAnswer?.()) stopLayerEffects(outgoing);
         incoming.style.display = 'block';
         state.usingA = !state.usingA;
         linkInputReady = true;
@@ -1424,7 +1476,7 @@
                 audio.src = preparedAudioSource(layer.src);
                 audio.currentTime = 0;
                 audio.volume = Math.max(0, Math.min(1, Number(layer.volume ?? 1)));
-                activeAudioElements.push(audio);
+                activeAudioElements[index] = audio;
                 const requestId = audioPlaybackRequestId;
                 audio.play().catch(() => {
                     if (index === 0 && requestId === audioPlaybackRequestId && state.playing) {
@@ -1484,7 +1536,9 @@
     function onSpeechEnded() {
         const slide = state.slides[state.i];
         if (!state.playing || !slide?.audioLayers?.[0]?.src || slideDurationOverride(slide) !== null) return;
-        if (slide.afterSpeechSeconds != null) textPlaybackLayer?._playbackClock?.continueAfterSpeech();
+        if (slide.afterSpeechSeconds != null || textPlaybackLayer?._playbackClock?.awaitingAnswer?.()) {
+            textPlaybackLayer?._playbackClock?.continueAfterSpeech();
+        }
         scheduleNext(slide.afterSpeechSeconds ?? PAD_AFTER_SPEECH);
     }
     function onSpeechError() {
@@ -1520,6 +1574,12 @@
 
     function nextSlide() {
         if (!state.playing) return;
+        // Only automatic advancement waits. Navigation, replay and scrubbing
+        // still dispose of the current layer and its pending questions.
+        if (textPlaybackLayer?._playbackClock?.awaitingAnswer?.()) {
+            scheduleNext(.2);
+            return;
+        }
         if (state.i >= state.slides.length - 1) {
             state.playing = false;
             slideshowEnded = true;
@@ -1849,16 +1909,17 @@
             el.startBtn.style.opacity = '0.6';
             el.startBtn.style.cursor = 'wait';
             await Promise.all([openingImageReady, preloadInitialBatch(state.i)]);
-            el.startBtn.textContent = originalText;
-            el.startBtn.disabled = false;
-            el.startBtn.style.opacity = '1';
-            el.startBtn.style.cursor = 'pointer';
 
             el.scrub.max = String(state.slides.length);
             el.maxLabel.textContent = String(state.slides.length);
             el.posLabel.textContent = String(state.i + 1);
             await renderSlideInstant(state.i);
             wireControls();
+            // Start must accept the very first click, even during a slow initial render.
+            el.startBtn.textContent = originalText;
+            el.startBtn.disabled = false;
+            el.startBtn.style.opacity = '1';
+            el.startBtn.style.cursor = 'pointer';
             syncFullscreenUi();
             if (IS_EDITOR_PREVIEW && window.parent && window.parent !== window) {
                 window.parent.postMessage({ type: 'movement-editor-preview-ready' }, '*');

@@ -1,159 +1,707 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <title>Rain Studio v3 (Blend Modes)</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Weather &amp; Atmosphere</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        #types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:11px}
+        #types button{display:grid;place-items:center;gap:3px;padding:7px 0;font-size:12px}
+        #types svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+        #types button[aria-pressed=true] svg{color:#69e5cc}
+        #preset{font-size:14px}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #wind{flex:none;position:relative;border-radius:50%;width:68px;height:68px;padding:0;touch-action:none;cursor:grab;
+            background:radial-gradient(circle,#254568,#102238);border:1px solid #526e91}
+        #wind:active{cursor:grabbing}
+        #needle{width:100%;height:100%;color:#71ebd5;pointer-events:none}
+        #windRow{margin-top:12px}
+        #windRow label{margin-top:0}
+        #endpoints button{padding:7px 2px}
+        #intensityLabel{font-size:15px;font-weight:600;margin-top:0}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #duration:disabled{color:#a9bbcf;background:#142338;cursor:default}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        #volumeRow{margin-top:6px}
+        #color{width:55px;height:29px;cursor:pointer;background:none;border:0}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:#0a1220}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:linear-gradient(160deg,#345172,#122036);cursor:crosshair;touch-action:none}
+        #reference:not([hidden])+#cvs{background:none}
+        #gesture{position:absolute;pointer-events:none;height:3px;background:#71ebd5;transform-origin:left center;box-shadow:0 0 3px #123}
+        #gesture:after{content:"";position:absolute;right:-5px;top:-6px;border-left:12px solid #71ebd5;border-top:7px solid transparent;border-bottom:7px solid transparent}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #tip{position:absolute;pointer-events:none;border-radius:50%;border:1px solid #fff;box-shadow:0 0 0 1px #0b142d;transform:translate(-50%,-50%)}
+        #areaBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px}
+        #areaBar button,.bar .small{width:auto}
+        #areaBar button{padding:6px 9px}
+        #areaBar label{flex:1;min-width:112px;margin:0}
+        #areaBar #brush{min-width:50px}
+        #areaBar #done{margin-left:auto}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #secondPanel summary{display:flex;justify-content:space-between}
+        .pair label{display:block}
+        .hint{margin:6px 0}
+        #importClip{margin-top:7px}
+        #export{display:grid;gap:8px}
+        @media(max-width:890px){body{grid-template-columns:264px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:49vh;gap:5px}#help{display:none}}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Rain Studio</h2>
-
+    <aside class="sidebar">
+        <h2>Weather &amp; Atmosphere</h2>
         <div class="group">
-            <h4>1. Import / Image</h4>
-            <label>Target Image</label>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+            <div id="types" role="group" aria-label="Weather type"></div>
+            <label for="preset">Preset</label>
+            <select id="preset"><option value="" disabled>Custom</option></select>
+        </div>
+        <div class="group">
+            <label id="intensityLabel" for="intensity"><span id="level">Intensity</span><output id="amount"></output></label>
+            <input type="range" id="intensity" min="0" max="100">
+            <label for="speed">Speed <output id="speedValue"></output></label>
+            <input type="range" id="speed" min="10" max="300">
+            <div id="windRow" class="row">
+                <div id="wind" tabindex="0" role="slider" aria-label="Wind direction" aria-valuemin="0" aria-valuemax="360">
+                    <svg viewBox="0 0 68 68" id="needle" aria-hidden="true">
+                        <circle cx="34" cy="34" r="29" stroke="#94b9d5" fill="none" stroke-dasharray="1.4 6.19"/>
+                        <path d="M34 56V17" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                        <path fill="currentColor" d="M34 9L23 26L34 22L45 26Z"/>
+                    </svg>
+                </div>
+                <div><label for="angle">Direction <output id="angleValue"></output></label>
+                    <input type="range" id="angle" min="0" max="360">
+                </div>
             </div>
-            <div id="overrideContainer"></div>
-
         </div>
-
         <div class="group">
-            <button class="run" id="runBtn">▶ Restart Animation</button>
+            <div class="bar"><h3>Timing</h3><button class="small" id="fit">Fit to slide</button></div>
+            <label for="change">Intensity over time</label>
+            <select id="change"><option value="steady">Steady</option><option value="build">Build up</option><option value="fade">Fade away</option><option value="custom">Set start and end</option></select>
+            <label class="check"><input type="checkbox" id="keepUntilSlideEnd" checked>Keep playing until slide ends</label>
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input id="delay" type="number" min="0" max="86400" step="any"></label>
+                <label>Duration (s)<input id="duration" type="number" min=".1" max="86400" step="any"></label>
+            </div>
+            <p id="timingHint" class="hint"></p><p id="status" role="status"></p>
         </div>
-
+        <details class="group" id="secondPanel">
+            <summary>Second weather <output id="secondName">Off</output></summary>
+            <label for="second">Add a layer</label>
+            <select id="second"><option value="">Off</option></select>
+            <div id="secondRows">
+                <label for="secondIntensity">Intensity <output id="secondIntensityValue"></output></label>
+                <input type="range" id="secondIntensity" min="0" max="100">
+                <label for="secondSpeed">Speed <output id="secondSpeedValue"></output></label>
+                <input type="range" id="secondSpeed" min="10" max="300">
+                <p class="hint">Both layers follow the painted area and fade together.</p>
+            </div>
+        </details>
         <div class="group">
-            <h4>2. Physics</h4>
-            <label>Density <span id="val-count"></span></label>
-            <input type="range" id="count" min="10" max="1000" value="100">
-
-            <label>Speed <span id="val-speed"></span></label>
-            <input type="range" id="speed" min="5" max="50" value="15">
-
-            <label>Wind X <span id="val-wind"></span></label>
-            <input type="range" id="wind" min="-10" max="10" step="0.5" value="0">
-
-            <label>Drop Length <span id="val-length"></span></label>
-            <input type="range" id="length" min="5" max="100" value="20">
-        </div>
-
-        <div class="group">
-            <h4>3. Style & Blending</h4>
-            <label>Blend Mode (Brightness)</label>
-            <select id="blendMode">
-                <option value="source-over">Normal (Paint)</option>
-                <option value="screen" selected>Screen (Brightness/Light)</option>
-                <option value="overlay">Overlay (Contrast)</option>
+            <label for="sound" style="margin-top:0">Weather sound</label>
+            <select id="sound">
+                <option value="off">Off</option><option value="match">Match weather</option>
+                <option value="rain">Rain</option><option value="wind">Soft wind</option>
+                <option value="leaves">Rustling leaves</option><option value="night">Night insects</option>
+                <option value="recording">My recording</option>
             </select>
-
-            <label>Color</label> <input type="color" id="color" value="#a3c1e0">
-
-            <label>Intensity (Alpha) <span id="val-opacity"></span></label>
-            <input type="range" id="opacity" min="0.1" max="1" step="0.1" value="0.6">
-
-            <label style="color:#f472b6;">React to Dark <span id="val-darknessReact"></span></label>
-            <div style="font-size:0.75rem; color:#64748b; margin-bottom:4px;">1 = Hidden on white areas</div>
-            <input type="range" id="darknessReact" min="0" max="1" step="0.1" value="0">
-
-            <label>Splash Height <span id="val-splashBounce"></span></label>
-            <input type="range" id="splashBounce" min="0" max="1" step="0.1" value="0.3">
+            <div id="clips" hidden>
+                <label for="clip">Project audio</label>
+                <select id="clip"><option value="">Choose a recording</option></select>
+                <input id="audioFile" type="file" accept=".mp3,.wav,.ogg,.aac,.m4a,.flac" hidden>
+                <button id="importClip">Import recording</button>
+            </div>
+            <div id="volumeRow" hidden><label for="volume">Volume <output id="volumeValue"></output></label>
+                <input type="range" min="0" max="100" id="volume">
+                <label class="check"><input type="checkbox" id="duck">Lower during narration</label>
+                <div class="row pair">
+                    <label>Fade in (s)<input id="fadeIn" type="number" min="0" max="60" step=".1"></label>
+                    <label>Fade out (s)<input id="fadeOut" type="number" min="0" max="60" step=".1"></label>
+                </div>
+            </div>
+            <p id="warning" role="status"></p>
         </div>
-
+        <details class="group">
+            <summary>Advanced settings</summary>
+            <label for="gusts">Wind gusts <output id="gustsValue"></output></label>
+            <input type="range" id="gusts" min="0" max="100">
+            <label class="check"><input type="checkbox" id="seamless">Seamless motion</label>
+            <div id="loopRow">
+                <label for="loopSeconds">Loop length (s)</label>
+                <input id="loopSeconds" type="number" min="2" max="60" step=".1">
+                <p class="hint">Motion repeats smoothly. Use Steady for constant intensity. Snow builds up and melts each loop.</p>
+            </div>
+            <div id="storm">
+                <label class="check"><input type="checkbox" id="lightning">Gentle lightning</label>
+                <div id="stormOptions">
+                    <label for="brightness">Brightness <output id="brightnessValue"></output></label>
+                    <input type="range" id="brightness" min="1" max="100">
+                    <label for="interval">Seconds between flashes</label>
+                    <input type="number" id="interval" min="6" max="60" step="1">
+                    <label class="check"><input type="checkbox" id="thunder">Thunder after lightning</label>
+                    <p class="hint">Thunder uses the weather volume. Reduced motion disables both lightning and thunder.</p>
+                </div>
+            </div>
+            <div id="snowBank">
+                <label for="pile">Snow buildup <output id="pileValue"></output></label>
+                <input type="range" id="pile" min="0" max="25">
+                <div class="row"><button id="drawGround">Draw ground</button><button id="resetGround">Use bottom</button></div>
+            </div>
+            <label for="depth">Depth <output id="depthValue"></output></label>
+            <input type="range" id="depth" min="0" max="100">
+            <label for="size">Size <output id="sizeValue"></output></label>
+            <input type="range" id="size" min="25" max="225">
+            <label for="opacity">Opacity <output id="opacityValue"></output></label>
+            <input type="range" id="opacity" min="0" max="1" step=".01">
+            <label for="color">Color <input id="color" type="color"></label>
+            <label for="blendMode">Blending</label>
+            <select id="blendMode"><option value="source-over">Normal</option><option value="screen">Screen</option><option value="overlay">Overlay</option></select>
+            <div id="reactRow"><label for="darknessReact">Fade in bright areas <output id="darknessReactValue"></output></label>
+                <input type="range" id="darknessReact" min="0" max="1" step=".01"></div>
+            <div id="rainOnly">
+                <label for="length">Drop length <output id="lengthValue"></output></label>
+                <input type="range" id="length" min="5" max="100">
+                <label for="splashBounce">Splash height <output id="splashBounceValue"></output></label>
+                <input type="range" id="splashBounce" min="0" max="1" step=".01">
+            </div>
+            <button id="shuffle">New pattern</button>
+        </details>
         <div class="group">
-            <h4>4. Export</h4>
-            <input type="text" id="filename" value="rain-screen.json">
-            <button id="downloadBtn">Download Effect</button>
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Choose image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+        <div class="group" id="export"><input id="filename" aria-label="Filename" type="text" value="weather.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar"><span id="modeTitle">Rain</span>
+            <div class="row"><button class="small" id="area">Weather area</button><button id="reset" class="small">Reset weather</button></div>
+        </div>
+        <div class="group" id="areaBar" hidden>
+            <button id="paint">Paint</button><button id="protect">Protect</button><button id="groundTool">Ground</button>
+            <label id="brushRow">Size <input id="brush" type="range" min="1" max="60" value="14" aria-label="Brush size"></label>
+            <button id="undo">Undo</button><button id="redo">Redo</button><button id="clearArea">Clear</button><button class="run" id="done">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" hidden aria-label="Paint or protect a weather area"></canvas><div id="tip" hidden></div>
+            <div id="gesture" hidden></div>
+        </div>
+        <p id="help" class="hint">Drag across the image or turn the arrow to set the direction.</p>
+        <div class="row" id="endpoints">
+            <button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
+        </div>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        const ENGINE_PATH = '/effects/rain-engine.js';
-        const ENGINE = 'rain';
-        import { mount } from '/effects/rain-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanup = null;
-
-        // State
-        const cfg = {
-            count: 100, speed: 15, wind: 0,
-            length: 20, color: '#a3c1e0', opacity: 0.6,
-            splashBounce: 0.3, darknessReact: 0.0,
-            blendMode: 'screen'
+        import { mount, weatherSettings, weatherPreset, WEATHER, PRESETS, weatherStroke, MAX_STROKES, MAX_POINTS } from './effects/rain-engine.js';
+        const ENGINE='rain';
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.slideSeconds)||slideSeconds;
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        const icons={
+            rain:'M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.6 3.6 0 0 1 2 7H5 M7 17l-2 4m7-4-2 5m7-5-2 4',
+            snow:'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4m10 0-1 4 4 1M4 13l4 1-1 4m10 0-1-4 4-1',
+            leaves:'M4 18Q1 6 20 3Q23 22 4 18M2 22l14-14M9 15l-1-4m4 1 4 1',
+            dust:'M8 2Q8 9 2 9Q8 9 8 16Q8 9 14 9Q8 9 8 2M17 11Q17 17 12 17Q17 17 17 22Q17 17 22 17Q17 17 17 11M18 5h2M4 20h1',
+            fog:'M3 6h11q3 0 3-3M6 10h15M2 14h14q4 0 4 4M6 18h7M4 22h10',
+            fireflies:'M13 10Q17 0 21 5Q24 11 13 10Q3 0 2 7Q1 13 11 10M9 14Q12 9 15 14Q16 19 12 21Q8 19 9 14M9 16h6M4 17h1M20 15h1M11 4h1'
         };
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
-            });
-            cleanup = mount(canvas, ctx, { ...cfg, imgSrc: window.imgData });
+        const kinds=Object.keys(WEATHER);
+        const controls=['speed','angle','depth','size','opacity','color','blendMode','darknessReact',
+            'length','splashBounce','delay','duration','sound','volume','fadeIn','fadeOut','duck','gusts',
+            'seamless','loopSeconds','second','secondIntensity','secondSpeed','lightning','interval','brightness','thunder','pile'];
+        let cfg=weatherSettings({keepUntilSlideEnd:true,duration:slideLength()||5});
+        let manualDuration=null;
+        function fitWeather(){
+            const slide=slideLength();
+            if(cfg.keepUntilSlideEnd&&slide>0)cfg.duration=Math.max(.1,Number((slide-cfg.delay).toFixed(6)));
         }
-
-
-
-        function updateUI() {
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById(k);
-                if (el) el.value = cfg[k];
-            });
+        let src=null,saved='',renderer,ready=false,playing=false,time=0,disposed=false,queued=null;
+        let endpoint='',soundEnabled=false,custom=false;
+        const total=()=>cfg.delay+cfg.duration;
+        const guide=$('guide'),ink=guide.getContext('2d');
+        const history=[],future=[];
+        let tool='',stroke=null,pointerId=null,guideFrame=null;
+        function guideHint(){
+            $('help').textContent=tool==='groundTool'?'Draw the ground from one side to the other. Snow builds up above this line.':
+                tool==='protect'?'Paint in coral to keep weather out. Protected areas always stay clear.':
+                'Paint in green to limit both layers to this area. Select Done to hide the guides.';
         }
-
-        // --- INPUTS ---
-
-
-
-
-
-
-
-
-        // --- BIND HTML INPUTS TO CFG REACTIVELY ---
-        Object.keys(cfg).forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                const isNum = typeof cfg[id] === 'number';
-                const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
-                el.addEventListener(eventName, e => {
-                    cfg[id] = isNum ? parseFloat(e.target.value) : e.target.value;
-                    if (typeof run === 'function') run();
-                });
+        function setTool(next){
+            stroke=null;pointerId=null;tool=next;$('tip').hidden=true;
+            $('areaBar').hidden=guide.hidden=!tool;
+            $('brushRow').hidden=tool==='groundTool';
+            for(const id of ['paint','protect','groundTool'])$(id).setAttribute('aria-pressed',tool===id);
+            if(tool){
+                if(tool==='groundTool'&&!cfg.pile){cfg.pile=9;refresh();}
+                guideHint();showGuide();
+            }else fields();
+        }
+        function showGuide(){
+            if(!tool)return;
+            const w=guide.width,h=guide.height;
+            ink.clearRect(0,0,w,h);
+            ink.save();ink.globalAlpha=.36;
+            for(const s of cfg.strokes){
+                ink.strokeStyle=s.protect?'#ff596b':'#00ecae';weatherStroke(ink,s,w,h);
             }
-        });
-
-
-        window.MakerAPI = {
-            onImageLoaded: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); }},
-            run: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); } },
+            if(stroke && tool!=='groundTool'){
+                ink.strokeStyle=stroke.protect?'#ff596b':'#00ecae';weatherStroke(ink,stroke,w,h);
+            }
+            if(tool==='groundTool'){
+                const pts=stroke?.points||cfg.ground;
+                ink.globalAlpha=1;ink.lineWidth=Math.max(2,w/450);ink.strokeStyle='#1fddff';
+                ink.beginPath();ink.moveTo(0,(pts[1]??.99)*h);
+                for(let i=0;i<pts.length;i+=2)ink.lineTo(pts[i]*w,pts[i+1]*h);
+                ink.lineTo(w,(pts[pts.length-1]??.99)*h);ink.stroke();
+            }
+            ink.restore();
+            $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+            $('clearArea').disabled=tool==='groundTool'?!cfg.ground.length:!cfg.strokes.length;
+        }
+        function snapshot(){return {strokes:cfg.strokes,ground:cfg.ground};}
+        function replaceArea(change){
+            history.push(snapshot());if(history.length>24)history.shift();future.length=0;
+            Object.assign(cfg,change);refresh();showGuide();
+        }
+        function step(from,to){
+            if(!from.length)return;
+            to.push(snapshot());Object.assign(cfg,from.pop());refresh();showGuide();
+        }
+        $('undo').onclick=()=>step(history,future);
+        $('redo').onclick=()=>step(future,history);
+        $('clearArea').onclick=()=>replaceArea(tool==='groundTool'?{ground:[]}:{strokes:[]});
+        $('resetGround').onclick=()=>replaceArea({ground:[]});
+        $('area').onclick=()=>setTool(tool?'':'paint');
+        $('drawGround').onclick=$('groundTool').onclick=()=>setTool('groundTool');
+        $('paint').onclick=()=>setTool('paint');
+        $('protect').onclick=()=>setTool('protect');
+        $('done').onclick=()=>setTool('');
+        let remaining=0;
+        function extend(e){
+            if(!stroke||pointerId!==e.pointerId)return;
+            const rect=guide.getBoundingClientRect();
+            const coordinate=v=>Math.max(0,Math.min(1,Math.round(v*10000)/10000));
+            const x=coordinate((e.clientX-rect.left)/rect.width),y=coordinate((e.clientY-rect.top)/rect.height);
+            const pts=stroke.points,last=pts.length;
+            if(last && Math.hypot(x-pts[last-2],y-pts[last-1])<.002)return;
+            if(tool==='groundTool'&&last){
+                if(Math.abs(x-pts[last-2])<.004)return;
+                if(last>=4 && (x-pts[last-2])*(pts[2]-pts[0])<0)return;
+            }
+            if(last>=remaining*2){$('help').textContent='Brush limit reached. Undo or clear part of the area.';return;}
+            pts.push(x,y);
+            if(guideFrame===null)guideFrame=requestAnimationFrame(()=>{guideFrame=null;showGuide();});
+        }
+        guide.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            remaining=tool==='groundTool'?256:MAX_POINTS-cfg.strokes.reduce((n,s)=>n+s.points.length/2,0);
+            if(tool!=='groundTool' && (cfg.strokes.length>=MAX_STROKES||remaining<=0)){
+                $('help').textContent='Brush limit reached. Undo or clear the area to paint again.';return;
+            }
+            pointerId=e.pointerId;guide.setPointerCapture(pointerId);
+            stroke={protect:tool==='protect',size:Number($('brush').value),points:[]};
+            extend(e);
+        };
+        guide.onpointermove=e=>{
+            if(tool!=='groundTool' && e.pointerType!=='touch'){
+                const parent=$('stage').getBoundingClientRect(),r=guide.getBoundingClientRect(),tip=$('tip');
+                tip.hidden=false;tip.style.left=(e.clientX-parent.left)+'px';tip.style.top=(e.clientY-parent.top)+'px';
+                tip.style.width=tip.style.height=Math.min(r.width,r.height)*Number($('brush').value)/100+'px';
+            }
+            extend(e);
+        };
+        guide.onpointerleave=()=>{$('tip').hidden=true;};
+        guide.onpointerup=e=>{
+            if(!stroke||pointerId!==e.pointerId)return;
+            extend(e);
+            const s=stroke;stroke=null;pointerId=null;
+            replaceArea(tool==='groundTool'?{ground:s.points}:{strokes:[...cfg.strokes,s]});
+        };
+        guide.onlostpointercapture=()=>{stroke=null;pointerId=null;showGuide();};
+        const localClips=new Map();
+        const audioRef=name=>typeof name==='string' && /^audio\/[^\\/?:#]+\.(mp3|wav|ogg|aac|m4a|flac)$/i.test(name)?name:'';
+        function resolveRecording(key){
+            if(!audioRef(key))return '';
+            return localClips.get(key)||window.top?.resolveMakerMediaUrl?.('audio',key.slice(6))||key;
+        }
+        function addClip(key){
+            if(!audioRef(key))return;
+            if(!Array.from($('clip').options).some(opt=>opt.value===key))$('clip').add(new Option(key.slice(6),key));
+        }
+        function showClip(){
+            if(cfg.sound!=='recording')return;
+            addClip(cfg.recording);$('clip').value=cfg.recording;
+        }
+        async function loadClips(){
+            if(!window.top?.getMakerMediaList)return;
+            try{
+                const names=await window.top.getMakerMediaList('audio');
+                if(disposed)return;
+                for(const name of names)addClip('audio/'+name);
+                showClip();
+            }catch{$('warning').textContent='Could not open project audio. You can still import a recording.';}
+        }
+        function chooseClip(key){
+            if(!audioRef(key))return;
+            cfg.recording=key;cfg.sound='recording';soundEnabled=true;$('warning').textContent='';
+            addClip(key);refresh();play(0);
+        }
+        $('clip').onchange=()=>{if($('clip').value)chooseClip($('clip').value);else showClip();};
+        async function importAudio(file){
+            const host=window.top;
+            $('importClip').disabled=true;
+            try{
+                let name;
+                if(!file){
+                    const result=await host.importDesktopMediaForMaker('audio');
+                    if(!result||result.cancelled)return;
+                    name=result.filename;
+                }else if(host.postUploadWithConfirmation){
+                    const {res,data,cancelled}=await host.postUploadWithConfirmation(file,false,'audio');
+                    if(cancelled)return;
+                    if(!res.ok||data.status!=='success')throw Error(data.message||'Could not import recording.');
+                    name=data.filename||file.name;
+                }else{
+                    name=file.name;
+                    const key='audio/'+name;
+                    if(!audioRef(key))throw Error('Choose a local audio file such as MP3 or WAV.');
+                    if(localClips.has(key))URL.revokeObjectURL(localClips.get(key));
+                    localClips.set(key,URL.createObjectURL(file));
+                }
+                if(!audioRef('audio/'+name))throw Error('Choose an MP3 or WAV file with a simple filename.');
+                if(!disposed)chooseClip('audio/'+name);
+            }catch(error){$('warning').textContent=error.message||'Could not import recording.';}
+            finally{$('importClip').disabled=false;}
+        }
+        $('importClip').onclick=()=>{
+            if(window.top?.PROJECT_CONTEXT?.desktopMode&&window.top.importDesktopMediaForMaker)importAudio();
+            else $('audioFile').click();
+        };
+        $('audioFile').onchange=()=>{
+            const file=$('audioFile').files[0];$('audioFile').value='';
+            if(file)importAudio(file);
+        };
+        const presetFor=kind=>Object.keys(PRESETS).find(k=>PRESETS[k][1]===kind);
+        for(const kind of kinds)$('second').add(new Option(WEATHER[kind].label,kind));
+        function select(key){
+            cfg=weatherSettings({...cfg,...weatherPreset(key)});
+            endpoint='';custom=false;refresh();play(0);
+        }
+        for(const kind of kinds){
+            const b=document.createElement('button');
+            b.dataset.kind=kind;
+            b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[kind]+'"/></svg>'+WEATHER[kind].label;
+            b.onclick=()=>select(presetFor(kind));
+            $('types').append(b);
+        }
+        for(const [key,[label]] of Object.entries(PRESETS))$('preset').add(new Option(label,key));
+        $('preset').onchange=()=>select($('preset').value);
+        $('reset').onclick=()=>{
+            const {kind,strokes,ground,delay,duration,keepUntilSlideEnd}=cfg;
+            cfg=weatherSettings({kind,strokes,ground,delay,duration,keepUntilSlideEnd});
+            soundEnabled=false;select(presetFor(kind));
+        };
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;showGuide();
+            }
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+total().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
+        }
+        function mode(){
+            if(custom)return 'custom';
+            if(cfg.startIntensity===cfg.endIntensity)return 'steady';
+            if(!cfg.startIntensity)return 'build';
+            return cfg.endIntensity?'custom':'fade';
+        }
+        function fields(){
+            const hasRain=cfg.kind==='rain'||cfg.second==='rain',hasSnow=cfg.kind==='snow'||cfg.second==='snow';
+            $('modeTitle').textContent=WEATHER[cfg.kind].label+(cfg.second?' + '+WEATHER[cfg.second].label:'')+' · '+(cfg.startIntensity===cfg.endIntensity?'Steady':cfg.startIntensity+'% → '+cfg.endIntensity+'%');
+            for(const b of $('types').children)b.setAttribute('aria-pressed',b.dataset.kind===cfg.kind);
+            $('preset').value=Object.keys(PRESETS).find(key=>
+                Object.entries(weatherPreset(key)).every(([k,v])=>cfg[k]===v))||'';
+            $('change').value=mode();
+            $('reverse').textContent=cfg.startIntensity===cfg.endIntensity?'⇄ Reverse wind':'⇄ Reverse';
+            const slide=slideLength();
+            const seconds=t=>Number(t.toFixed(3))+' s';
+            $('keepUntilSlideEnd').checked=!!cfg.keepUntilSlideEnd;
+            $('duration').disabled=!!cfg.keepUntilSlideEnd;
+            $('timingHint').textContent=cfg.keepUntilSlideEnd?
+                (slide>cfg.delay?'Weather runs from '+seconds(cfg.delay)+' to the slide end at '+seconds(slide)+'.':
+                    'Weather follows the slide. Preview length is '+seconds(total())+'.'):
+                cfg.keepUntilSlideEnd===false?'Weather runs from '+seconds(cfg.delay)+' to '+seconds(total())+'.':
+                cfg.endIntensity?'Saved weather continues at the final intensity. Edit Duration to set a stop time.':'Weather stops at the end of the fade.';
+            for(const id of ['start','end']){
+                $(id).setAttribute('aria-pressed',endpoint===id);
+                $(id).textContent=(id==='start'?'Start':'End')+' · '+cfg[id+'Intensity']+'%';
+            }
+            const active=endpoint || (mode()==='fade'?'start':'end');
+            $('level').textContent=endpoint||mode()==='custom'?(active==='start'?'Start intensity':'End intensity'):'Intensity';
+            $('intensity').value=cfg[active+'Intensity'];
+            $('amount').textContent=cfg[active+'Intensity']+'%';
+            for(const key of controls){
+                if($(key).type==='checkbox')$(key).checked=cfg[key];
+                else $(key).value=cfg[key];
+                const out=$(key+'Value');
+                if(out)out.textContent=['opacity','darknessReact','splashBounce'].includes(key)?
+                    Math.round(cfg[key]*100)+'%':cfg[key]+(key==='angle'?'°':key==='length'?'':'%');
+            }
+            $('needle').style.transform='rotate('+cfg.angle+'deg)';
+            $('wind').setAttribute('aria-valuenow',cfg.angle);
+            $('volumeRow').hidden=cfg.sound==='off'&&!(hasRain&&cfg.lightning&&cfg.thunder);
+            $('clips').hidden=cfg.sound!=='recording';
+            $('secondRows').hidden=!cfg.second;
+            $('secondName').textContent=cfg.second?WEATHER[cfg.second].label:'Off';
+            for(const opt of $('second').options)opt.disabled=opt.value===cfg.kind;
+            $('storm').hidden=!hasRain;$('stormOptions').hidden=!cfg.lightning;
+            $('loopRow').hidden=!cfg.seamless;
+            $('snowBank').hidden=$('groundTool').hidden=!hasSnow;
+            $('resetGround').disabled=!cfg.ground.length;
+            $('area').textContent=cfg.strokes.length?'Area · '+cfg.strokes.length:'Weather area';
+            if(!hasSnow && tool==='groundTool')setTool('paint');
+            showClip();
+            $('rainOnly').hidden=cfg.kind!=='rain';
+            $('reactRow').hidden=cfg.kind==='fog';
+            $('timeline').max=total();
+            $('fit').hidden=cfg.keepUntilSlideEnd||!(slide>0);
+            $('status').textContent=slide>0&&cfg.delay>=slide?'Shorten Delay so the weather starts before the slide ends.':
+                slide>0&&!cfg.keepUntilSlideEnd&&total()>slide+.001?'The slide ends at '+seconds(slide)+'. Use Fit to slide to shorten the effect.':'';
+            $('help').textContent=endpoint?'Adjust the intensity for this point, then press Play.':
+                'Drag across the image or turn the arrow to set the direction.';
+            if(tool)guideHint();
+        }
+        function flush(){
+            if(queued===null)return;
+            cancelAnimationFrame(queued);queued=null;
+            renderer?.update(cfg);
+            if(endpoint)renderer?.seek(endpoint==='start'?cfg.delay:total()-.001);
+            else if(!playing && time>total())renderer?.seek(total());
+        }
+        function refresh(){
+            cfg=weatherSettings(cfg);fitWeather();fields();
+            if(queued===null)queued=requestAnimationFrame(flush);
+        }
+        function play(offset){
+            endpoint='';fields();flush();
+            if(!ready)return;
+            if(reduced.matches&&!soundEnabled){renderer.seek(cfg.delay+cfg.duration/2);return;}
+            renderer.play(offset,soundEnabled);
+        }
+        function run(){
+            fitWeather();
+            const next=window.img1Data||window.imgData||'';
+            if(disposed||next===src)return;
+            renderer?.();ready=false;src=next;
+            renderer=mount(canvas,ctx,{...cfg,weatherPreview:true,imgSrc:src,resolveRecording,
+                onWeatherTime:display,onResize:layout,
+                onError(){$('warning').textContent='The image could not be opened. Choose another image.';},
+                onSoundBlocked(){$('warning').textContent='Sound is unavailable. The visual effect will still play.';},
+                onReady(){ready=true;queueMicrotask(()=>{if(ready&&!disposed)play(0);});}
+            });
+        }
+        $('keepUntilSlideEnd').onchange=()=>{
+            const checked=$('keepUntilSlideEnd').checked;
+            if(checked)manualDuration=cfg.duration;
+            else if(manualDuration!==null)cfg.duration=manualDuration;
+            cfg.keepUntilSlideEnd=checked;
+            refresh();play(0);
+        };
+        for(const key of controls){
+            const field=$(key);
+            const timing=key==='duration'||key==='delay';
+            if(timing)field.onkeydown=e=>{if(e.key==='Enter')field.blur();};
+            field.addEventListener(field.type==='range'||field.type==='color'?'input':'change',e=>{
+                if(field.disabled)return;
+                cfg[key]=field.type==='checkbox'?field.checked:field.value;
+                if(key==='duration')cfg.keepUntilSlideEnd=false;
+                if(key==='sound'){
+                    $('warning').textContent='';
+                    if(cfg.sound==='recording')loadClips();
+                }
+                if((key==='sound'||key==='thunder')&&e.isTrusted)soundEnabled=true;
+                refresh();
+                if(timing)play(0);
+                if(e.isTrusted && (key==='sound' && cfg.sound!=='off'||key==='thunder'&&cfg.thunder))play(0);
+            });
+        }
+        $('intensity').oninput=()=>{
+            const v=Number($('intensity').value);
+            if(endpoint)cfg[endpoint+'Intensity']=v;
+            else if(mode()==='steady')cfg.startIntensity=cfg.endIntensity=v;
+            else if(mode()==='fade')cfg.startIntensity=v;
+            else cfg.endIntensity=v;
+            refresh();
+        };
+        function edit(id){
+            endpoint=id;
+            renderer.pause();refresh();
+        }
+        $('start').onclick=()=>edit('start');
+        $('end').onclick=()=>edit('end');
+        $('reverse').onclick=()=>{
+            if(cfg.startIntensity===cfg.endIntensity)cfg.angle=(cfg.angle+180)%360;
+            else [cfg.startIntensity,cfg.endIntensity]=[cfg.endIntensity,cfg.startIntensity];
+            refresh();play(0);
+        };
+        $('change').onchange=()=>{
+            const choice=$('change').value;
+            custom=choice==='custom';
+            if(custom){edit('start');return;}
+            const peak=Math.max(cfg.startIntensity,cfg.endIntensity)||55;
+            cfg.startIntensity=choice==='build'?0:peak;
+            cfg.endIntensity=choice==='fade'?0:peak;
+            refresh();play(0);
+        };
+        $('fit').onclick=()=>{
+            const slide=slideLength();
+            if(slide-cfg.delay<.1){$('status').textContent='Shorten the delay first.';return;}
+            cfg.keepUntilSlideEnd=false;cfg.duration=slide-cfg.delay;refresh();play(0);
+        };
+        $('shuffle').onclick=()=>{cfg.seed=1+Math.floor(Math.random()*2147483646);refresh();};
+        $('timeline').oninput=()=>{
+            const t=Number($('timeline').value);
+            endpoint='';flush();renderer.seek(t);fields();
+        };
+        $('runBtn').onclick=()=>{
+            if(playing){renderer.pause();return;}
+            soundEnabled=true;play(endpoint||time>=total()?0:time);
+        };
+        $('restart').onclick=()=>{soundEnabled=true;play(0);};
+        for(const target of [$('wind'),canvas]){
+            let pointer=null,x,y;
+            function aim(e){
+                if(pointer!==e.pointerId)return;
+                const dx=e.clientX-x,dy=e.clientY-y;
+                const distance=Math.hypot(dx,dy);
+                if(distance<5)return;
+                cfg.angle=(Math.round(Math.atan2(dx,-dy)*180/Math.PI)+360)%360;
+                if(target===canvas){
+                    const line=$('gesture');
+                    line.hidden=false;line.style.width=distance+'px';
+                    line.style.transform='rotate('+(cfg.angle-90)+'deg)';
+                }
+                refresh();
+            }
+            target.onpointerdown=e=>{
+                if(!e.isPrimary||e.button!==0)return;
+                pointer=e.pointerId;target.setPointerCapture(pointer);
+                if(target===canvas){
+                    const rect=$('stage').getBoundingClientRect();
+                    x=e.clientX;y=e.clientY;
+                    $('gesture').style.left=(x-rect.left)+'px';$('gesture').style.top=(y-rect.top)+'px';
+                }else{
+                    const rect=target.getBoundingClientRect();
+                    x=rect.left+rect.width/2;y=rect.top+rect.height/2;aim(e);
+                }
+            };
+            target.onpointermove=aim;
+            target.onlostpointercapture=()=>{pointer=null;$('gesture').hidden=true;};
+        }
+        $('wind').onkeydown=e=>{
+            if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+            e.preventDefault();cfg.angle={ArrowUp:0,ArrowRight:90,ArrowDown:180,ArrowLeft:270}[e.key];refresh();
+        };
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        window.MakerAPI={
+            run,onImageLoaded:run,
+            loadEditConfig(input){
+                saved=input?.imgSrc||'';
+                history.length=future.length=0;if(tool)setTool('');
+                cfg=weatherSettings(input);cfg.recording=audioRef(cfg.recording);
+                manualDuration=null;fitWeather();
+                if(cfg.sound==='recording')loadClips();
+                custom=false;endpoint='';soundEnabled=false;
+                run();refresh();play(0);
+            },
             getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.imgName}`,
-                    count: cfg.count, speed: cfg.speed, wind: cfg.wind,
-                    length: cfg.length, color: cfg.color, opacity: cfg.opacity,
-                    splashBounce: cfg.splashBounce, darknessReact: cfg.darknessReact,
-                    blendMode: cfg.blendMode
-                };
-                return { engine: ENGINE, config: configObj };
+                const name=String(window.name1||window.imgName||saved||'').replace(/^img\//,'');
+                const imgSrc=name&&!/[\\/:]/.test(name)&&name!=='.'&&name!=='..'?'img/'+name:'';
+                const result={engine:ENGINE,config:{...cfg,imgSrc}};
+                if(cfg.weatherVersion&&cfg.sound!=='recording')result.config.recording='';
+                if(cfg.weatherVersion)Object.assign(result,{enabled:true,name:'Weather & Atmosphere',maker:'effects/rain-maker.html'});
+                return result;
             }
         };
+        window.run=run;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;observer.disconnect();
+            for(const url of localClips.values())URL.revokeObjectURL(url);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            if(queued!==null)cancelAnimationFrame(queued);
+            renderer?.();
+        },{once:true});
+        fields();run();
     </script>
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

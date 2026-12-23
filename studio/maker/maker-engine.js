@@ -472,6 +472,10 @@ document.addEventListener('DOMContentLoaded', () => {
         let modal = document.getElementById('media-library-modal');
         if (modal) modal.style.display = 'none';
 
+        if (inputId === 'replaceStory' && typeof window.replaceStoryPicture === 'function') {
+            window.replaceStoryPicture(filename, resolveMediaUrl('img', filename));
+            return;
+        }
         if (inputId === 'replaceFrame' && typeof window.replaceLibraryFrame === 'function') {
             window.replaceLibraryFrame(filename);
             return;
@@ -550,6 +554,15 @@ document.addEventListener('DOMContentLoaded', () => {
             // Check if we are running inside an iframe
             if (window.parent && window.parent !== window) {
                 const def = window.MakerAPI.getExportJSON();
+                if (window.MakerAPI.prepareExport) {
+                    if (downloadBtn.disabled) return;
+                    downloadBtn.disabled = true;
+                    try { await window.MakerAPI.prepareExport(def); }
+                    catch (error) {
+                        alert(error.message || 'Could not prepare the effect media.');
+                        return;
+                    } finally { downloadBtn.disabled = false; }
+                }
                 window.parent.postMessage(def, '*');
             } else {
                 let fname = document.getElementById('filename')?.value || 'effect.json';

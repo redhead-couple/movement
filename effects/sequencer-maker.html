@@ -47,6 +47,8 @@
         .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         #edit{margin-left:auto}
         .preview{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px}
+        /* Fitting the picture must not resize the stage that we just measured. */
+        #stage{contain:size}
         #picture{position:relative;touch-action:none;user-select:none;cursor:crosshair}
         #picture canvas{display:block;width:100%;height:100%;max-width:none;max-height:none;box-shadow:0 6px 28px #0005}
         #picture.viewing{cursor:pointer}

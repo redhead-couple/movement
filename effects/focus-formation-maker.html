@@ -1,437 +1,1030 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Focus Formation Maker</title>
+    <title>Particles &amp; Energy</title>
+    <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
-        .control-value {
-            float: right;
-            color: #93c5fd;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .destination-help {
-            margin: 0 0 9px;
-            color: #94a3b8;
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-
-        .destination-actions {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .destination-actions button {
-            width: auto;
-            margin: 0;
-        }
-
-        .preview {
-            background:
-                radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.22), transparent 42%),
-                linear-gradient(145deg, #0b1120, #030712 64%, #111827);
-        }
-
-        .destination-marker {
-            position: absolute;
-            z-index: 4;
-            width: 34px;
-            height: 34px;
-            margin: -17px 0 0 -17px;
-            padding: 0;
-            border: 2px solid rgba(255, 255, 255, 0.92);
-            border-radius: 50%;
-            background: rgba(56, 189, 248, 0.88);
-            box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.25), 0 5px 16px rgba(0, 0, 0, 0.45);
-            color: white;
-            cursor: grab;
-            touch-action: none;
-        }
-
-        .destination-marker::before,
-        .destination-marker::after {
-            content: "";
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            background: currentColor;
-            transform: translate(-50%, -50%);
-        }
-
-        .destination-marker::before {
-            width: 12px;
-            height: 2px;
-        }
-
-        .destination-marker::after {
-            width: 2px;
-            height: 12px;
-        }
-
-        .destination-marker:active {
-            cursor: grabbing;
-        }
-
-        .preview-note {
-            position: absolute;
-            right: 18px;
-            bottom: 16px;
-            padding: 7px 10px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.78);
-            color: #cbd5e1;
-            font-size: 0.75rem;
-            pointer-events: none;
-        }
-
-        .media-btn-row {
-            display: flex;
-            gap: 8px;
-            margin-top: 8px;
-        }
-
-        .media-btn-row button {
-            flex: 1;
-        }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#64e7db;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8cebe1;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#64e7db}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+        #presets button{font-size:12px;padding:4px 4px 6px;display:grid;gap:5px}
+        #presets canvas{width:100%;height:51px;display:block;box-shadow:none;border-radius:4px}
+        #title,#tools{display:flex;align-items:center;gap:7px}
+        #tools{flex-wrap:wrap}
+        #title svg{width:27px;color:#64e7db}
+        #duration{width:90px;margin:0;font-variant-numeric:tabular-nums}
+        #durationLabel{margin:0}
+        #result{font-size:13px;color:#8cebe1;font-weight:600}
+        #guide{outline-offset:2px}
+        #guide.moving>*{visibility:hidden}
+        #guide svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 2px #172134)}
+        .point{position:absolute;display:grid;place-items:center;width:28px;height:28px;
+            border:2px solid white;border-radius:50%;color:white;background:#172942b8;
+            transform:translate(-50%,-50%);box-shadow:0 1px 7px #091828aa;font-size:13px;font-weight:700;cursor:move;user-select:none}
+        .point.active{background:#64e7db;color:#072f35;width:34px;height:34px;z-index:1}
+        #empty{position:absolute;display:grid;justify-items:center;gap:12px}
+        #empty button{width:auto}
+        #tint{width:58px;height:29px;background:none;border:0;cursor:pointer}
+        #power{margin:6px 0}
+        #powerValue{font-size:15px}
+        #reset{margin-top:10px}
+        #legacy{margin-top:9px;color:#ffd59a}
+        @media(max-width:880px){body{grid-template-columns:275px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:8px}#presets button{font-size:11px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:51vh}#transport{padding:4px}#help,#result{display:none}}
+        #meter,#audioTrack{width:100%;margin-top:6px}
+        #meter{height:6px;accent-color:#74e8d3}
+        #audioStatus{font-size:12px;margin-top:5px}
+        #startDelay{width:82px;margin:0}
+        #presets svg{background:radial-gradient(ellipse at center,#253751,#0a1323)}
+        #brushCursor{position:absolute;pointer-events:none;border-radius:50%;border:1px solid white;
+            transform:translate(-50%,-50%);box-shadow:0 0 0 1px #071a34, inset 0 0 0 1px #071a34}
+        #guide:not(.painting) #brushCursor{display:none}
+        #brushBar{display:flex;align-items:center;gap:6px;padding:6px;flex-wrap:wrap}
+        #brushBar button{width:auto;padding:6px 9px}
+        #brushBar label{flex:1;min-width:90px;margin:0}
+        #brushSize{min-width:40px;width:100%;flex:1}
+        #guide.painting{cursor:none}
+        #guide.painting .point,#guide.painting svg{display:none}
+        #area{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;opacity:.38;pointer-events:none}
+        #responseMode{width:100%}
+        #guide.painting #area{visibility:visible}
+        #response .hint{font-size:12px}
+        #offsetRow{gap:5px}
+        #zeroOffset{max-width:55px;padding:5px}
+        #shape,#kind,#palette{max-width:63%}
+        #legacy label{margin-top:6px}
+        #legacy input{width:80px;margin:0}
+        #brushBtn{margin-top:8px}
+        #picturePanel{overflow-wrap:anywhere}
+        #picturePanel .hint{margin:5px 0}
+        #repeats{width:70px;margin:0}
+        input[type=color]{width:58px;height:28px;border:0;background:none;cursor:pointer}
+        #presets canvas{max-width:100%;pointer-events:none}
+        #sourceList{margin-top:7px}
+        #sourceSelect{min-width:0;flex:2}
+        #addSource,#brushBtn{margin-top:8px;font-size:12px;padding:8px 4px}
+        #shapeTools{padding:6px 0}
+        #shapeTools button,#sketchBar button{font-size:12px}
+        #holdSeconds{width:75px;margin:0}
+        #sketchBar{display:flex;gap:7px;align-items:center;padding:6px}
+        #sketchBar button{width:auto}
+        #sketch{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;box-shadow:none}
+        #guide canvas{max-width:100%;max-height:100%}
+        #guide.drawing .point,#guide.drawing svg{display:none}
+        #sources .point{background:#26435e;cursor:pointer}
+        #motion{margin-top:8px}
+        #shapeTools .hint,#shareNote{font-size:12px}
+        #outlineHint:empty{display:none}
     </style>
 </head>
-
 <body>
-    <div class="sidebar">
-        <h2 style="margin-top:0">Focus Formation</h2>
-
-        <div class="group">
-            <button id="runBtn" class="run" type="button">Play from beginning</button>
-        </div>
-
-        <div class="group">
-            <h4>Timing</h4>
-            <label for="startDelay">Start time <span class="control-value" id="val-startDelay">0.5 s</span></label>
-            <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.5">
-
-            <label for="duration">Duration <span class="control-value" id="val-duration">3.6 s</span></label>
-            <input type="range" id="duration" min="1" max="8" step="0.1" value="3.6">
-        </div>
-
-        <div class="group">
-            <h4>Orbs</h4>
-            <label for="randomness">Randomness <span class="control-value" id="val-randomness">65%</span></label>
-            <input type="range" id="randomness" min="0" max="100" step="5" value="65">
-
-            <label for="size">Size <span class="control-value" id="val-size">32 px</span></label>
-            <input type="range" id="size" min="12" max="72" step="1" value="32">
-
-            <label for="count">Amount <span class="control-value" id="val-count">48 orbs</span></label>
-            <input type="range" id="count" min="8" max="96" step="1" value="48">
-        </div>
-
-        <div class="group">
-            <h4>Point of destination</h4>
-            <p class="destination-help">Click the preview or drag the marker to choose where the orbs gather.</p>
-            <div class="destination-actions">
-                <span class="control-value" id="val-destination">50%, 50%</span>
-                <button class="small" id="centerDestinationBtn" type="button">Center</button>
+    <aside class="sidebar">
+        <h2 id="title"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 3L16 12 25 15 16 18 13 27 10 18 1 15 10 12Z"/><circle cx="24" cy="5" r="2"/><circle cx="25" cy="24" r="1.5"/></svg>Particles &amp; Energy</h2>
+        <section class="group">
+            <h3 id="sourceCount">Movement</h3>
+            <div id="sourceList" hidden>
+                <div class="row"><select id="sourceSelect" aria-label="Edit source"></select><button id="removeSource">Remove</button></div>
+                <p class="hint" id="shareNote">Sources share the timing, audio and any custom particle picture.</p>
             </div>
-        </div>
-
-        <div class="group">
-            <h4>Slide image (optional)</h4>
-            <input type="file" id="img1Input" accept="image/*">
+            <div id="presets" role="group" aria-label="Particle motion"></div>
+            <div id="legacy" hidden>
+                <p class="hint">Original Focus Formation. Choose a style above to switch to Particles &amp; Energy.</p>
+                <div id="classicFields"></div>
+            </div>
+            <div id="strength">
+                <label id="shapeRow" for="shape">Shape<select id="shape">
+                    <option value="heart">Heart</option><option value="star">Star</option><option value="circle">Circle</option>
+                    <option value="butterfly">Butterfly</option><option value="infinity">Infinity</option>
+                    <option value="draw">Draw your own</option><option value="image">Image outline</option>
+                </select></label>
+                <div id="shapeTools" hidden>
+                    <button id="drawShape" hidden>Draw on picture</button>
+                    <div id="outlineTools" class="row" hidden>
+                        <button id="pickOutline">Choose image</button><button id="slideOutline">Use slide image</button>
+                    </div>
+                    <p class="hint" id="outlineHint" role="status"></p>
+                    <label for="holdSeconds" id="holdRow">Hold (seconds)<input type="number" id="holdSeconds" step="any" min="0" max="86400"></label>
+                    <label class="check"><input type="checkbox" id="holdToEnd">Hold shape until slide ends</label>
+                </div>
+                <label for="kind">Particle<select id="kind">
+                    <option value="orb">Glowing orb</option><option value="star">Star</option><option value="diamond">Diamond</option>
+                    <option value="spark">Spark</option><option value="bubble">Bubble</option><option value="custom">My picture</option>
+                </select></label>
+                <div id="picturePanel" hidden>
+                    <input type="file" id="img2Input" accept="image/*" hidden>
+                    <div class="row" id="customButtons"><button id="customChoose">Choose picture</button><button id="customLibrary">Library</button></div>
+                    <div id="overrideContainer2"></div>
+                    <p class="hint" id="pictureHint"></p>
+                </div>
+                <label for="power">Intensity<output id="powerValue"></output></label>
+                <input type="range" min="0" max="100" id="power" value="80">
+                <div class="row">
+                    <button id="brushBtn" aria-controls="brushBar" aria-pressed="false">Particle Brush</button>
+                    <button id="addSource">＋ Add Source</button>
+                </div>
+            </div>
+        </section>
+        <section class="group" id="beat">
+            <label class="check" style="margin-top:0"><input type="checkbox" id="syncAudio">Sync to audio</label>
+            <select id="audioTrack" aria-label="Audio track" hidden></select>
+            <progress id="meter" value="0" max="1" aria-label="Audio level" hidden></progress>
+            <p class="hint" id="audioStatus" role="status"></p>
+            <label class="check" id="burstRow" hidden><input type="checkbox" id="bursts"><span id="burstLabel">Burst on strong beats</span></label>
+        </section>
+        <section class="group" id="timing">
+            <label id="durationLabel" for="duration">Duration (seconds)<input id="duration" type="number" min=".5" max="86400" step="any" value="6"></label>
+            <label class="check"><input id="continuous" type="checkbox" checked>Keep playing until slide ends</label>
+            <label id="repeatRow" for="repeats">Play this many times<input id="repeats" type="number" value="1" min="1" max="20" step="1"></label>
+            <p class="hint" id="durationHint"></p>
+        </section>
+        <details id="advanced" class="group">
+            <summary>Advanced</summary>
+            <label for="startDelay">Start delay (seconds)<input id="startDelay" type="number" min="0" max="86400" step="any" value="0"></label>
+            <div id="response">
+            <label for="responseMode">Respond to</label>
+            <select id="responseMode">
+                <option value="speech">Speech</option><option value="music" selected>Music</option>
+                <option value="strong">Strong beats only</option>
+            </select>
+            <label for="sensitivity">Audio sensitivity<output id="sensitivityValue"></output></label>
+            <input id="sensitivity" type="range" min="25" max="200" value="100">
+            <label for="audioOffset">Audio timing<output id="offsetValue"></output></label>
+            <div id="offsetRow" class="row">
+                <input type="range" id="audioOffset" min="-500" max="500" step="10" value="0">
+                <button id="zeroOffset">Reset</button>
+            </div>
+            <p class="hint">Slide left for earlier motion or right for later.</p>
+            <label class="check"><input type="checkbox" id="continueQuiet">Continue gently during silence</label>
+            </div>
+            <div id="motion">
+                <label for="trail">Light trails<output id="trailValue"></output></label>
+                <input type="range" id="trail" min="0" max="100" value="0">
+                <label for="twinkle">Twinkle<output id="twinkleValue"></output></label>
+                <input type="range" id="twinkle" min="0" max="100" value="20">
+                <details><summary>Natural motion</summary>
+                    <label for="wind">Wind<output id="windValue"></output></label>
+                    <input type="range" id="wind" min="-100" max="100" value="0">
+                    <label for="gravity">Gravity<output id="gravityValue"></output></label>
+                    <input type="range" id="gravity" min="-100" max="100" value="0">
+                    <label for="acceleration">Acceleration<output id="accelerationValue"></output></label>
+                    <input type="range" id="acceleration" min="-100" max="100" value="0">
+                    <label for="turbulence">Turbulence<output id="turbulenceValue"></output></label>
+                    <input type="range" id="turbulence" min="0" max="100" value="0">
+                    <button id="resetMotion">Reset motion</button>
+                </details>
+            </div>
+            <label for="palette">Colors<select id="palette">
+                <option value="single">One color</option><option value="blend">Color blend</option><option value="rainbow">Rainbow</option>
+            </select></label>
+            <div class="row" id="colors">
+                <label for="tint">First<input type="color" id="tint"></label>
+                <label for="accent" id="accentRow">Last<input type="color" id="accent"></label>
+            </div>
+            <label for="glow">Glow<output id="glowValue"></output></label>
+            <input type="range" id="glow" min="0" max="100" value="70">
+            <label for="size">Particle size<output id="sizeValue"></output></label>
+            <input type="range" min="5" max="100" id="size" value="30">
+            <label for="count">Particles<output id="countValue"></output></label>
+            <input type="range" min="8" max="96" id="count" value="76">
+            <label for="spread">Spread<output id="spreadValue"></output></label>
+            <input type="range" min="5" max="100" id="spread" value="60">
+            <div class="row"><button id="center">Center</button><button id="stationary">Keep in place</button></div>
+            <button id="reset">Reset this style</button>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
             <div id="overrideContainer1"></div>
-            <div class="media-btn-row">
-                <button type="button" class="small" onclick="openMediaLibrary('img', 'img1')">Server Library</button>
+        </div>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="particles-energy.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <input type="file" id="outlineInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+    <main>
+        <div class="bar">
+            <div id="result" role="status">Choose a picture to start</div>
+            <div id="tools">
+                <button id="start">Start</button><button id="end">End</button><button id="reverse" aria-pressed="false">⇄ Reverse</button>
             </div>
         </div>
-
-        <div class="group">
-            <h4>Export</h4>
-            <input type="text" id="filename" value="focus-formation.json">
-            <button id="downloadBtn" type="button">Download Effect</button>
+        <div class="group" id="brushBar" hidden>
+            <button id="paint" aria-pressed="true">Paint</button><button id="erase" aria-pressed="false">Erase</button>
+            <label for="brushSize">Size <input type="range" id="brushSize" min="2" max="50" value="15"></label>
+            <button id="undoBrush">Undo</button><button id="resetBrush">Reset</button><button id="doneBrush" class="run">Done</button>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-        <button
-            class="destination-marker"
-            id="destinationMarker"
-            type="button"
-            aria-label="Drag to choose the orb destination point"
-            title="Orb destination point"
-        ></button>
-        <div class="preview-note">Scattered elements gather in clarity and focus.</div>
-    </div>
-
+        <div class="group" id="sketchBar" hidden>
+            <button id="undoSketch">Undo stroke</button><button id="clearSketch">Clear</button>
+            <button class="run" id="doneSketch">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <div id="guide" tabindex="0" role="group" aria-label="Position particles. Drag either handle or use arrow keys for the selected point.">
+                <canvas id="area" width="1" height="1" hidden></canvas>
+                <canvas id="sketch" width="1" height="1" hidden></canvas>
+                <span id="sources"></span>
+                <span id="brushCursor" aria-hidden="true" hidden></span>
+                <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><line id="pathLine" stroke="#fff5db" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/></svg>
+                <span id="pinStart" data-edge="start" class="point" title="Start">1</span>
+                <span id="pinEnd" data-edge="end" class="point" title="End">2</span>
+            </div>
+            <div id="empty"><button class="run" id="open">Choose a picture</button></div>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        import {
-            DEFAULTS,
-            MAX_ANIMATED_PIXELS,
-            MAX_TOTAL_SURFACE_PIXELS,
-            SPRITE_ATLAS_PIXELS,
-            mount,
-            normalizeConfig
-        } from '/effects/focus-formation-engine.js';
-
-        const ENGINE = 'focus-formation';
-        const PREVIEW_DEBOUNCE_MS = 140;
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        const stage = document.getElementById('stage');
-        const marker = document.getElementById('destinationMarker');
-        const cfg = {
-            startDelay: DEFAULTS.startDelay,
-            duration: DEFAULTS.duration,
-            randomness: DEFAULTS.randomness,
-            size: DEFAULTS.size,
-            count: DEFAULTS.count,
-            destination: { ...DEFAULTS.destination },
-            imgSrc: DEFAULTS.imgSrc
-        };
-        const units = {
-            startDelay: ' s',
-            duration: ' s',
-            randomness: '%',
-            size: ' px',
-            count: ' orbs'
-        };
-        let controller = null;
-        let previewTimer = null;
-        let previewRequest = 0;
-        let draggingDestination = false;
-
-        function updateValueLabel(key) {
-            const target = document.getElementById('val-' + key);
-            if (target) target.textContent = `${cfg[key]}${units[key]}`;
-        }
-
-        function updateDestinationLabel() {
-            document.getElementById('val-destination').textContent =
-                `${Math.round(cfg.destination.x * 100)}%, ${Math.round(cfg.destination.y * 100)}%`;
-        }
-
-        function updateDestinationMarker() {
-            const canvasRect = canvas.getBoundingClientRect();
-            const stageRect = stage.getBoundingClientRect();
-            marker.style.left = `${canvasRect.left - stageRect.left + cfg.destination.x * canvasRect.width}px`;
-            marker.style.top = `${canvasRect.top - stageRect.top + cfg.destination.y * canvasRect.height}px`;
-            updateDestinationLabel();
-        }
-
-        function previewConfig() {
-            return {
-                ...cfg,
-                destination: { ...cfg.destination },
-                imgSrc: window.img1Data || window.imgData || cfg.imgSrc,
-                onResize: updateDestinationMarker
-            };
-        }
-
-        function restartPreview() {
-            previewRequest += 1;
-            if (previewTimer !== null) {
-                clearTimeout(previewTimer);
-                previewTimer = null;
-            }
-            if (!controller) controller = mount(canvas, ctx, previewConfig());
-            else if (typeof controller.restart === 'function') controller.restart(previewConfig());
-            updateDestinationMarker();
-        }
-
-        function schedulePreview() {
-            const request = ++previewRequest;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = setTimeout(() => {
-                previewTimer = null;
-                if (request !== previewRequest) return;
-                restartPreview();
-            }, PREVIEW_DEBOUNCE_MS);
-        }
-
-        function setControlValue(key, value) {
-            const normalized = normalizeConfig({ ...cfg, [key]: value });
-            cfg[key] = normalized[key];
-            const input = document.getElementById(key);
-            if (input) input.value = String(cfg[key]);
-            updateValueLabel(key);
-        }
-
-        function setDestination(x, y, shouldPreview = true) {
-            const normalized = normalizeConfig({ ...cfg, destination: { x, y } });
-            cfg.destination = normalized.destination;
-            updateDestinationMarker();
-            if (shouldPreview) schedulePreview();
-        }
-
-        function destinationFromPointer(event, shouldPreview) {
-            const rect = canvas.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            setDestination(
-                (event.clientX - rect.left) / rect.width,
-                (event.clientY - rect.top) / rect.height,
-                shouldPreview
-            );
-        }
-
-        ['startDelay', 'duration', 'randomness', 'size', 'count'].forEach((key) => {
-            document.getElementById(key).addEventListener('input', event => {
-                setControlValue(key, event.target.value);
-                schedulePreview();
-            });
-        });
-
-        canvas.addEventListener('pointerdown', event => {
-            destinationFromPointer(event, true);
-        });
-        marker.addEventListener('pointerdown', event => {
-            draggingDestination = true;
-            marker.setPointerCapture(event.pointerId);
-            event.preventDefault();
-        });
-        marker.addEventListener('pointermove', event => {
-            if (draggingDestination) destinationFromPointer(event, false);
-        });
-        marker.addEventListener('pointerup', event => {
-            if (!draggingDestination) return;
-            draggingDestination = false;
-            marker.releasePointerCapture(event.pointerId);
-            schedulePreview();
-        });
-        marker.addEventListener('pointercancel', () => {
-            draggingDestination = false;
-            schedulePreview();
-        });
-        marker.addEventListener('keydown', event => {
-            const step = event.shiftKey ? 0.05 : 0.01;
-            let x = cfg.destination.x;
-            let y = cfg.destination.y;
-            if (event.key === 'ArrowLeft') x -= step;
-            else if (event.key === 'ArrowRight') x += step;
-            else if (event.key === 'ArrowUp') y -= step;
-            else if (event.key === 'ArrowDown') y += step;
-            else return;
-            event.preventDefault();
-            setDestination(x, y, true);
-        });
-
-        document.getElementById('centerDestinationBtn').addEventListener('click', () => {
-            setDestination(DEFAULTS.destination.x, DEFAULTS.destination.y, true);
-        });
-        document.getElementById('runBtn').addEventListener('click', restartPreview);
-        window.addEventListener('resize', updateDestinationMarker);
-
-        function loadEditConfig(config) {
-            if (!config || typeof config !== 'object') return;
-            const normalized = normalizeConfig(config);
-            ['startDelay', 'duration', 'randomness', 'size', 'count'].forEach(key => {
-                setControlValue(key, normalized[key]);
-            });
-            cfg.destination = { ...normalized.destination };
-            if (typeof config.imgSrc === 'string') cfg.imgSrc = config.imgSrc;
-            restartPreview();
-        }
-
-        function getExportJSON() {
-            return {
-                enabled: true,
-                name: 'Focus Formation',
-                engine: ENGINE,
-                maker: 'effects/focus-formation-maker.html',
-                config: {
-                    startDelay: cfg.startDelay,
-                    duration: cfg.duration,
-                    randomness: cfg.randomness,
-                    size: cfg.size,
-                    count: cfg.count,
-                    destination: {
-                        x: Number(cfg.destination.x.toFixed(3)),
-                        y: Number(cfg.destination.y.toFixed(3))
-                    },
-                    imgSrc: window.name1 || cfg.imgSrc || ''
+        import { mount, ENERGY_STYLES, MAX_ENERGY_SOURCES, energySource, energySettings, energyCenter, energyLength, energyThumbnail, normalizeConfig } from './effects/focus-formation-engine.js';
+        import { readAudioRhythm, localRhythmSource } from './effects/effect-media.js';
+        const ENGINE='focus-formation',PREVIEW_DEBOUNCE_MS=70;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d'),guide=$('guide');
+        const params=new URLSearchParams(location.search);
+        const speech=Number(params.get('energySpeech'));
+        const duration=speech>0?speech+2:Number(params.get('soundSeconds'))||6;
+        let cfg=energySettings({duration}),legacy=null;
+        let painting=false,erasing=false,previous=null,historyRows=[];
+        let other='',savedPicture='',missingPicture=false;
+        let src='',imageName='',saved='',controller=null,disposed=false,revision=0,ready=false;
+        let pending=Promise.resolve(),finishLoad=null,playing=false,time=0,endpoint='start';
+        let previewTimer=null,drag=null,dragFrame=null,positioning=true;
+        const notify=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+        const edgeTime=()=>cfg.startDelay+(endpoint==='end'?cfg.duration:0);
+        const edgeKey=key=>(endpoint==='end')!==cfg.reverse?'end'+key[0].toUpperCase()+key.slice(1):key;
+        const length=()=>energyLength(cfg);
+        const layerPlacement=params.get('countLayer')==='foreground'?'foreground':'background';
+        // Store a small, evenly spaced point cloud. Pen lifts and separate
+        // contours (including holes in letters) never create connecting lines.
+        function evenOutline(paths){
+            let total=0,x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+            const segments=[];
+            for(const path of paths){
+                for(let i=1;i<path.length;i++){
+                    const [x,y]=path[i-1],[u,v]=path[i],d=Math.hypot(u-x,v-y);
+                    if(!d)continue;
+                    x0=Math.min(x0,x,u);x1=Math.max(x1,x,u);y0=Math.min(y0,y,v);y1=Math.max(y1,y,v);
+                    total+=d;segments.push({x,y,u,v,d,total});
                 }
-            };
+            }
+            const half=Math.max(x1-x0,y1-y0)/2;
+            if(!segments.length||half<1.5)return null;
+            const cx=(x0+x1)/2,cy=(y0+y1)/2,outline=[];
+            const round=n=>Math.round(Math.max(-1,Math.min(1,n))*1000)/1000;
+            let j=0;
+            for(let i=0;i<240;i++){
+                const at=total*(i+.5)/240;
+                while(j<segments.length-1&&segments[j].total<at)j++;
+                const {x,y,u,v,d,total:end}=segments[j],f=1-(end-at)/d;
+                outline.push([round((x+(u-x)*f-cx)/half),round((y+(v-y)*f-cy)/half)]);
+            }
+            return {outline,cx,cy,half};
         }
+        function tracePicture(image){
+            const c=document.createElement('canvas'),sw=image.naturalWidth||image.width,sh=image.naturalHeight||image.height;
+            const scale=192/Math.max(sw,sh);
+            const w=c.width=Math.max(1,Math.round(sw*scale)),h=c.height=Math.max(1,Math.round(sh*scale));
+            const g=c.getContext('2d',{willReadFrequently:true});
+            g.drawImage(image,0,0,w,h);
+            const pixels=g.getImageData(0,0,w,h).data;
+            c.width=c.height=1;
+            // Prefer the alpha edge. For an opaque picture, estimate the
+            // background at the border and separate contrasting foreground.
+            const border=[[],[],[]],n=w*h;
+            let transparent=0;
+            for(let i=0;i<n;i++){
+                if(pixels[i*4+3]<96)transparent++;
+                if(i<w||i>=n-w||i%w===0||i%w===w-1)
+                    for(let j=0;j<3;j++)border[j].push(pixels[i*4+j]);
+            }
+            const bg=border.map(a=>a.sort((u,v)=>u-v)[Math.floor(a.length/2)]);
+            const alpha=transparent>n*.005,inside=new Uint8Array(n);
+            let max=0;
+            for(let i=0;i<n;i++){
+                const k=i*4;
+                const d=alpha?pixels[k+3]:Math.max(Math.abs(pixels[k]-bg[0]),Math.abs(pixels[k+1]-bg[1]),Math.abs(pixels[k+2]-bg[2]));
+                inside[i]=d;max=Math.max(max,d);
+            }
+            const threshold=alpha?96:Math.max(24,max*.32);
+            for(let i=0;i<n;i++)inside[i]=Number(inside[i]>=threshold);
+            // Trace directed edges, ignoring tiny disconnected speckles.
+            const edges=new Map(),stride=w+1;
+            function add(a,b){
+                if(!edges.has(a))edges.set(a,[]);
+                edges.get(a).push(b);
+            }
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+                const i=y*w+x,a=y*stride+x,b=a+1;
+                if(!inside[i])continue;
+                if(!y||!inside[i-w])add(a,b);
+                if(x===w-1||!inside[i+1])add(b,b+stride);
+                if(y===h-1||!inside[i+w])add(b+stride,a+stride);
+                if(!x||!inside[i-1])add(a+stride,a);
+            }
+            const paths=[];
+            for(const start of edges.keys()){
+                while(edges.has(start)){
+                    const path=[];let a=start;
+                    do{
+                        path.push([a%stride,Math.floor(a/stride)]);
+                        const next=edges.get(a),b=next.pop();
+                        if(!next.length)edges.delete(a);
+                        a=b;
+                    }while(a!==start&&edges.has(a));
+                    if(path.length>=16){path.push(path[0]);paths.push(path);}
+                }
+            }
+            return evenOutline(paths.sort((a,b)=>b.length-a.length).slice(0,24))?.outline||[];
+        }
+        let sources=[energySource(cfg)],active=0,sketching=false,strokes=[],outlineMessage='';
+        let outlineRevision=0,outlineTask=Promise.resolve(),readingShape=false;
+        function combined(){
+            sources[active]=energySource(cfg);
+            return {...cfg,...sources[0],extraSources:sources.slice(1)};
+        }
+        const usesSprite=()=>sources.some(p=>p.kind==='custom');
+        function activate(index){
+            active=index;historyRows=[];cancelOutline();
+            cfg=energySettings({...cfg,...sources[index],extraSources:[]});
+            update();select('start');
+        }
+        function pickSource(index){
+            if(!sources[index])return;
+            stopPainting();flush();pause();combined();activate(index);
+        }
+        $('sourceSelect').onchange=e=>pickSource(Number(e.target.value));
+        $('addSource').onclick=()=>{
+            if(sources.length>=MAX_ENERGY_SOURCES)return;
+            stopPainting();flush();pause();combined();
+            const slots=[[.75,.48],[.25,.5],[.5,.24],[.5,.76],[.8,.76],[.2,.23]];
+            const [x,y]=slots.find(([u,v])=>sources.every(p=>Math.hypot(u-p.x,v-p.y)>.15))||[.5,.5];
+            sources.push(energySource({...cfg,x,y,endX:x,endY:y,reverse:false,mask:[],spread:Math.min(40,cfg.spread)}));
+            activate(sources.length-1);notify();
+        };
+        $('removeSource').onclick=()=>{
+            if(sources.length<2)return;
+            stopPainting();flush();pause();combined();sources.splice(active,1);
+            activate(Math.min(active,sources.length-1));notify();
+        };
+        function sourceFields(){
+            combined();
+            $('sourceList').hidden=!!legacy||sources.length<2;
+            $('addSource').disabled=!ready||sources.length>=MAX_ENERGY_SOURCES;
+            const names=sources.map((p,i)=>(i+1)+' · '+ENERGY_STYLES[p.preset].label);
+            if($('sourceSelect').dataset.names!==names.join('|')){
+                $('sourceSelect').dataset.names=names.join('|');
+                $('sourceSelect').replaceChildren(...names.map((name,i)=>new Option(name,i)));
+            }
+            $('sourceSelect').value=active;
+            $('shareNote').hidden=sources.length<2;
+            $('sourceCount').textContent=sources.length>1?'Source '+(active+1):'Movement';
+            $('shapeTools').hidden=cfg.preset!=='shape';
+            $('outlineTools').hidden=cfg.shape!=='image';
+            $('drawShape').hidden=cfg.shape!=='draw';
+            $('drawShape').textContent=sketching?'Finish drawing':cfg.outline.length?'Draw again':'Draw on picture';
+            $('outlineHint').textContent=outlineMessage||(cfg.shape==='image'?
+                (cfg.outline.length?'Outline saved with this effect.':'Choose a transparent or high-contrast picture.'):'');
+            $('holdRow').hidden=cfg.holdToEnd;
+            $('holdSeconds').max=Number((cfg.duration*.9).toFixed(3));
+            $('holdSeconds').value=cfg.holdSeconds??Number((cfg.duration*.27).toFixed(2));
+            $('burstRow').hidden=!cfg.syncAudio;
+            $('burstLabel').textContent=cfg.responseMode==='speech'?'Burst on speech accents':'Burst on strong beats';
+            for(const id of ['trail','twinkle','gravity','wind','acceleration','turbulence']){
+                $(id).value=cfg[id];$(id+'Value').textContent=cfg[id]+'%';
+            }
+        }
+        function cancelOutline(){
+            outlineRevision++;outlineMessage='';readingShape=false;outlineTask=Promise.resolve();
+        }
+        async function readOutline(file,token){
+            let image;
+            try{
+                if(file)image=await createImageBitmap(file);
+                else{
+                    if(!src)throw Error();
+                    image=new Image();image.src=src;await image.decode();
+                }
+                if(disposed||token!==outlineRevision)return;
+                const path=tracePicture(image);
+                if(!path.length)throw Error();
+                cfg.outline=path;outlineMessage='';
+            }catch{
+                if(disposed||token!==outlineRevision)return;
+                outlineMessage='No clear outline found. Try a transparent PNG or draw the shape.';
+            }finally{image?.close?.();}
+            readingShape=false;apply();select('start');notify();
+        }
+        function importOutline(file){
+            stopPainting();flush();pause();cancelOutline();
+            readingShape=true;outlineMessage='Finding the outline…';fields();
+            outlineTask=readOutline(file,outlineRevision);
+        }
+        $('pickOutline').onclick=()=>$('outlineInput').click();
+        $('outlineInput').onchange=e=>{
+            const file=e.target.files[0];e.target.value='';
+            if(file)importOutline(file);
+        };
+        $('slideOutline').onclick=()=>importOutline(null);
 
-        async function runStressCheck() {
-            const host = document.createElement('div');
-            host.style.cssText =
-                'position:fixed;left:0;top:0;width:4px;height:4px;overflow:hidden;opacity:0.01;pointer-events:none;';
-            const canvases = [document.createElement('canvas'), document.createElement('canvas')];
-            const controllers = [];
-            document.body.appendChild(host);
-
-            try {
-                canvases.forEach((stressCanvas, index) => {
-                    stressCanvas.width = 3840;
-                    stressCanvas.height = 2160;
-                    stressCanvas.style.width = '1280px';
-                    stressCanvas.style.height = '720px';
-                    host.appendChild(stressCanvas);
-                    controllers.push(mount(stressCanvas, stressCanvas.getContext('2d'), {
-                        startDelay: 0,
-                        duration: 1,
-                        randomness: 100,
-                        size: 72,
-                        count: 96,
-                        destination: index === 0 ? { x: 0.2, y: 0.3 } : { x: 0.8, y: 0.7 }
+        function sketchMode(on){
+            if(on){stopPainting();beginEdit();flush();strokes=[];cancelOutline();}
+            sketching=on;
+            guide.classList.toggle('drawing',on);
+            $('sketch').hidden=$('sketchBar').hidden=!on;
+            if(on){
+                $('sketch').width=canvas.width;$('sketch').height=canvas.height;
+                drawSketch();
+            }else{
+                $('sketch').width=$('sketch').height=1;
+                const shape=evenOutline(strokes);
+                if(shape){
+                    cfg.outline=shape.outline;
+                    cfg.x=cfg.endX=shape.cx/canvas.width;cfg.y=cfg.endY=shape.cy/canvas.height;
+                    cfg.spread=Math.max(5,Math.min(100,Math.round((shape.half/Math.min(canvas.width,canvas.height)-.04)/.0056)));
+                    outlineMessage='';
+                }
+                strokes=[];
+            }
+            apply();notify();
+        }
+        function drawSketch(){
+            const c=$('sketch'),g=c.getContext('2d');
+            g.clearRect(0,0,c.width,c.height);g.lineCap=g.lineJoin='round';
+            for(const path of strokes){
+                g.beginPath();for(const [x,y] of path)g.lineTo(x,y);
+                g.strokeStyle='#082437';g.lineWidth=6;g.stroke();
+                g.strokeStyle='#76ffec';g.lineWidth=3;g.stroke();
+            }
+            $('undoSketch').disabled=!strokes.length;
+        }
+        $('drawShape').onclick=()=>sketchMode(!sketching);
+        $('undoSketch').onclick=()=>{strokes.pop();drawSketch();};
+        $('clearSketch').onclick=()=>{strokes=[];drawSketch();};
+        $('doneSketch').onclick=()=>sketchMode(false);
+        for(const [id,p] of Object.entries(ENERGY_STYLES)){
+            const b=document.createElement('button');b.dataset.preset=id;
+            const thumb=document.createElement('canvas');
+            thumb.width=234;thumb.height=96;thumb.setAttribute('aria-hidden','true');
+            energyThumbnail(thumb,id);b.append(thumb,p.label);
+            b.onclick=()=>choose(id);
+            $('presets').append(b);
+        }
+        function choose(id,reset=false){
+            stopPainting();flush();pause();
+            cancelOutline();
+            const base=reset?{...cfg,...energySource({preset:id})}:cfg;
+            if(reset)historyRows=[];
+            const style=ENERGY_STYLES[id];
+            cfg=energySettings({...base,...style,preset:id,kind:!reset&&cfg.kind==='custom'?'custom':style.kind});
+            legacy=null;endpoint='start';positioning=true;
+            update();select('start');notify();
+        }
+        let tracks=[],audio=null,reader=null,audioTask=Promise.resolve(),message='';
+        const selectedTrack=()=>tracks.find(t=>t.key===cfg.audioTrack);
+        function readTracks(){
+            try{
+                tracks=(window.PlannerAudioTracks||window.top?.getMakerAudioTracks?.()||[]).filter(t=>localRhythmSource(t.url));
+            }catch{tracks=[];}
+            if(!selectedTrack()&&!cfg.syncAudio)cfg.audioTrack=tracks[0]?.key??0;
+            $('audioTrack').replaceChildren(...tracks.map(t=>new Option(t.label,t.key)));
+        }
+        function stopAudio(){
+            if(!audio)return;
+            const old=audio;audio=null;old.pause();old.removeAttribute('src');old.load();
+        }
+        function cancelAnalysis(){
+            reader?.abort();reader=null;message='';audioTask=Promise.resolve();
+        }
+        async function analyze(track,task){
+            try{
+                const map=await readAudioRhythm(track.url,task.signal);
+                if(task.signal.aborted)return;
+                if(map){cfg.rhythm=map;cfg.syncAudio=true;}
+                else message='Choose audible sound up to 30 minutes long. Using manual timing.';
+            }catch{
+                if(task.signal.aborted)return;
+                message='Could not read this track. Using manual timing.';
+            }
+            reader=null;apply();notify();
+        }
+        function sync(on,key){
+            pause();cancelAnalysis();cfg.syncAudio=false;delete cfg.rhythm;
+            cfg.audioTrack=tracks.some(t=>t.key===key)?key:tracks[0]?.key??0;
+            if(on&&selectedTrack()){
+                reader=new AbortController();
+                audioTask=analyze(selectedTrack(),reader);
+            }
+            apply();select(endpoint);
+        }
+        $('syncAudio').onchange=e=>sync(e.target.checked,cfg.audioTrack);
+        $('audioTrack').onchange=e=>sync(true,Number(e.target.value));
+        function previewAudio(start){
+            const track=selectedTrack();
+            if(!cfg.syncAudio||!track||(!track.loop&&start>=cfg.rhythm.duration))return;
+            const el=audio=new Audio(track.url);
+            el.loop=!!track.loop;el.volume=Math.min(1,Math.max(0,track.volume??1));
+            el.currentTime=start%cfg.rhythm.duration;
+            el.play().catch(()=>{
+                if(audio!==el)return;
+                stopAudio();message='Audio preview unavailable. Showing the saved rhythm.';fields();
+            });
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            paintGuide();
+        }
+        function paintGuide(){
+            guide.hidden=!ready||!!legacy;
+            guide.classList.toggle('moving',playing||!positioning);
+            if(guide.hidden||playing||!positioning)return;
+            $('sources').replaceChildren();
+            sources.forEach((p,i)=>{
+                if(i===active)return;
+                const pt=energyCenter(p,endpoint==='start'?0:1);
+                const dot=document.createElement('span');dot.className='point';dot.dataset.source=i;
+                dot.style.left=pt.x*100+'%';dot.style.top=pt.y*100+'%';dot.textContent=i+1;
+                dot.title='Edit source '+(i+1);$('sources').append(dot);
+            });
+            for(const [id,name,index] of [['pinStart','start','1'],['pinEnd','end','2']]){
+                const pose=energyCenter(cfg,name==='start'?0:1),el=$(id);
+                el.classList.toggle('active',endpoint===name);
+                el.textContent=sources.length>1?active+1:index;
+                el.style.left=pose.x*100+'%';el.style.top=pose.y*100+'%';
+                $('pathLine').setAttribute('x'+index,pose.x*1000);
+                $('pathLine').setAttribute('y'+index,pose.y*1000);
+            }
+        }
+        function display(t,running,level=0){
+            const changed=playing!==running;
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+Number(length().toFixed(2))+' s';
+            $('meter').value=cfg.syncAudio&&!positioning?level:0;
+            if(changed){
+                $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+                if(!playing)stopAudio();
+                fields();
+            }
+        }
+        function classicControls(){
+            const panel=$('classicFields');panel.replaceChildren();
+            if(!legacy)return;
+            for(const [key,label,min,max,step] of [
+                ['startDelay','Delay (s)',0,5,.1],['duration','Duration (s)',1,Math.max(8,legacy.duration),.1],
+                ['count','Particles',8,96,1],['size','Size',12,72,1],['randomness','Randomness',0,100,1],
+                ['x','Destination X (%)',2,98,1],['y','Destination Y (%)',2,98,1]]){
+                const row=document.createElement('label'),el=document.createElement('input');
+                const point=key==='x'||key==='y';
+                Object.assign(el,{type:'number',min,max,step,value:point?Math.round(legacy.destination[key]*100):legacy[key]});
+                el.onchange=()=>{
+                    const value=Math.max(min,Math.min(max,Number(el.value)));
+                    el.value=value;
+                    if(point)legacy.destination[key]=value/100;else legacy[key]=value;
+                    controller?.restart({...legacy,imgSrc:src});
+                };
+                row.append(label,el);panel.append(row);
+            }
+        }
+        function fields(){
+            sourceFields();
+            for(const b of $('presets').children)b.setAttribute('aria-pressed',String(!legacy&&cfg.preset===b.dataset.preset));
+            for(const id of ['duration','startDelay','repeats','kind','shape','palette','tint','accent','audioTrack','responseMode','audioOffset'])$(id).value=cfg[id];
+            for(const id of ['continuous','continueQuiet','bursts','holdToEnd'])$(id).checked=cfg[id];
+            for(const id of ['count','power','size','glow','spread','sensitivity']){
+                $(id).value=cfg[id];$(id+'Value').textContent=cfg[id]+(id==='count'?'':'%');
+            }
+            $('brushBtn').disabled=!ready;
+            $('brushBtn').textContent=painting?'Finish painting':cfg.mask.length?'Particle Brush ✓':'Particle Brush';
+            $('brushBtn').setAttribute('aria-pressed',String(painting));
+            if(painting)showArea();
+            $('shapeRow').hidden=cfg.preset!=='shape';
+            $('colors').hidden=cfg.palette==='rainbow';$('accentRow').hidden=cfg.palette!=='blend';
+            $('repeatRow').hidden=cfg.continuous;
+            $('picturePanel').hidden=cfg.kind!=='custom';
+            $('customButtons').hidden=!!window.PlannerEffectEngine;
+            $('pictureHint').textContent=!other?'Choose a particle picture. A transparent PNG works well.':
+                missingPicture?'Cannot open the particle picture. Choose another.':'The original colors are preserved. Color settings change the glow.';
+            const sync=cfg.syncAudio||!!reader;
+            $('syncAudio').checked=sync;
+            $('syncAudio').disabled=!tracks.length&&!sync;
+            $('meter').hidden=$('response').hidden=!cfg.syncAudio;
+            $('audioTrack').hidden=!tracks.length||(!sync&&!message)||(tracks.length===1&&!!selectedTrack());
+            $('offsetValue').textContent=cfg.audioOffset?Math.abs(cfg.audioOffset)+' ms '+(cfg.audioOffset<0?'earlier':'later'):'On time';
+            $('audioStatus').textContent=message||(reader?'Reading local audio…':
+                cfg.syncAudio?selectedTrack()?'Following '+selectedTrack().label+'. Play to listen.':'Track missing. Choose audio or switch to manual timing.':
+                !tracks.length?'Add speech or music to this slide to enable sync.':'');
+            $('legacy').hidden=!legacy;
+            for(const id of ['strength','beat','timing','advanced','tools','timeline','clock','restart'])$(id).hidden=!!legacy;
+            $('timeline').max=length();
+            $('durationHint').textContent=cfg.preset==='shape'&&cfg.holdToEnd?'The completed shape stays until the slide ends.':cfg.continuous?'Duration sets one cycle. Preview shows one cycle.':'The picture stays visible after the last cycle.';
+            $('result').textContent=legacy?'Original Focus Formation':ENERGY_STYLES[cfg.preset].label;
+            $('help').textContent=legacy?'Edit the original controls or choose a new style.':
+                sketching?'Draw one or more lines on the picture. Choose Done to form your shape.':
+                painting?'Paint where particles can appear. Erase to protect an area, then choose Done.':
+                positioning?'Drag the center to place the particles. Choose End to move them across the picture.':'Choose Start or End to move the center. Drag the timeline to preview.';
+            for(const id of ['start','end'])$(id).setAttribute('aria-pressed',String(positioning&&id===endpoint));
+            $('reverse').setAttribute('aria-pressed',String(cfg.reverse));
+            $('empty').hidden=!!src||!!legacy||ready;
+            for(const id of ['start','end','reverse','timeline'])$(id).disabled=!ready||((painting||sketching)&&id!=='timeline');
+            $('runBtn').disabled=$('restart').disabled=!ready||!!reader||readingShape;
+            paintGuide();
+        }
+        let original=false;
+        function update(){
+            const next=window.img1Data||window.imgData||'';
+            if(disposed)return;
+            const name=window.name1||window.imgName||'';
+            combined();
+            const second=usesSprite()?window.img2Data||'':'';
+            if(next!==src||original!==!!legacy||second!==other){
+                other=second;missingPicture=false;
+                // The maker resolves the same image from its project URL to
+                // a data URL during opening. Keep its painted regions.
+                if(next!==src&&src&&imageName&&name&&imageName!==name){
+                    stopPainting();historyRows=[];
+                    cfg.mask=[];for(const point of sources)point.mask=[];
+                }
+                stopAudio();revision++;finishLoad?.();finishLoad=null;controller?.();controller=null;
+                ready=false;imageName=name;src=next;original=!!legacy;playing=false;drag=null;time=0;endpoint='start';positioning=!legacy;
+                $('runBtn').textContent='▶ Play';$('warning').textContent='';
+            }
+            fields();
+            if(controller){if(legacy)controller.restart({...legacy,imgSrc:src});else controller.update(combined());return;}
+            const request=revision;
+            pending=new Promise(resolve=>{finishLoad=resolve;});
+            function complete(ok){
+                if(disposed||request!==revision)return;
+                ready=ok;finishLoad?.();finishLoad=null;
+                if(!ok)$('warning').textContent='Cannot open this picture. Choose another image.';
+                fields();layout();
+            }
+            controller=mount(canvas,ctx,{...(legacy||combined()),imgSrc:src,imgSrc2:other,layerPlacement,energyPreview:true,isPainting:()=>painting||sketching,
+                onResize:legacy?()=>complete(true):layout,onEnergyTime:display,
+                previewTime:()=>audio&&!audio.loop&&!audio.ended?audio.currentTime:NaN,
+                previewLoop:()=>!!selectedTrack()?.loop,previewPosition:()=>audio?.currentTime,
+                preloadedImages:window.PlannerEffectImages,onReady:()=>complete(true),onError:custom=>{if(custom)missingPicture=true;else complete(false);}});
+        }
+        function cancelPreview(){
+            clearTimeout(previewTimer);previewTimer=null;
+            if(dragFrame!==null)cancelAnimationFrame(dragFrame);
+            dragFrame=null;
+        }
+        function apply(){
+            cancelPreview();
+            cfg=energySettings(cfg);
+            controller?.update?.(combined());
+            fields();
+        }
+        function flush(){if(previewTimer!==null||dragFrame!==null)apply();}
+        function pause(){stopAudio();controller?.pause?.();}
+        function loadEditConfig(input={}){
+            stopPainting();cancelOutline();cancelPreview();cancelAnalysis();pause();
+            saved=input.imgSrc?.startsWith?.('img/')?input.imgSrc:'';
+            legacy=null;
+            savedPicture=typeof input.imgSrc2==='string'?input.imgSrc2:'';
+            if(input.energyVersion!==1){
+                const {preloadedImages,onResize,...old}=normalizeConfig(input);
+                legacy=old;
+            }
+            cfg=energySettings({...input,duration:input.duration||duration});
+            sources=[energySource(cfg),...cfg.extraSources];cfg.extraSources=[];active=0;
+            historyRows=[];classicControls();
+            readTracks();endpoint='start';positioning=!legacy;time=0;
+            update();controller?.seek?.(edgeTime(),true);
+            if(!legacy&&input.syncAudio){
+                if(tracks.some(t=>t.key===input.audioTrack))sync(true,input.audioTrack);
+                else{
+                    cfg.syncAudio=false;delete cfg.rhythm;cfg.audioTrack=tracks[0]?.key??0;
+                    message='Saved audio is unavailable. Using manual timing.';apply();
+                }
+            }
+        }
+        function select(which){
+            flush();pause();
+            endpoint=which;positioning=!legacy;
+            controller?.seek?.(edgeTime(),positioning);fields();
+        }
+        function play(start){
+            if(!ready||reader)return;
+            if(legacy){controller.restart({imgSrc:src});return;}
+            stopPainting();flush();pause();positioning=false;fields();previewAudio(start);controller.play(start);
+        }
+        function replay(){play(0);}
+        function beginEdit(){if(!positioning||playing)select(endpoint);}
+        $('start').onclick=()=>select('start');
+        $('end').onclick=()=>select('end');
+        $('reverse').onclick=()=>{
+            beginEdit();cfg.reverse=!cfg.reverse;apply();select('start');notify();
+        };
+        $('runBtn').onclick=()=>{
+            if(playing){pause();return;}
+            play(positioning||time>=length()?0:time);
+        };
+        $('restart').onclick=replay;
+        $('timeline').oninput=e=>{
+            const t=Number(e.target.value);stopPainting();flush();positioning=false;
+            controller?.seek(t);endpoint=t>cfg.startDelay+cfg.duration*.5?'end':'start';fields();
+        };
+        for(const id of ['duration','startDelay','repeats'])$(id).onchange=e=>{
+            const v=Number(e.target.value);beginEdit();
+            cfg[id]=v||({duration,startDelay:0,repeats:1})[id];
+            if(id==='duration'){
+                const cap=Math.max(.5,cfg.duration)*.9;
+                for(const p of [cfg,...sources])if(p.holdSeconds!==null)p.holdSeconds=Math.min(cap,p.holdSeconds);
+            }
+            apply();select(endpoint);
+        };
+        for(const id of ['kind','shape','palette','responseMode'])$(id).onchange=e=>{
+            const value=e.target.value;stopPainting();beginEdit();
+            if(id==='shape'&&cfg.shape!==value){cancelOutline();cfg.outline=[];}
+            cfg[id]=value;
+            if(id==='kind')update();
+            apply();select(endpoint);
+            if(id==='shape'&&value==='draw')sketchMode(true);
+        };
+        $('zeroOffset').onclick=()=>{cfg.audioOffset=0;apply();notify();};
+        $('resetMotion').onclick=()=>{
+            cfg.gravity=cfg.wind=cfg.acceleration=cfg.turbulence=0;apply();notify();
+        };
+        $('holdSeconds').onchange=e=>{
+            const seconds=e.target.valueAsNumber;
+            cfg.holdSeconds=Number.isFinite(seconds)?Math.max(0,Math.min(cfg.duration*.9,seconds)):null;
+            apply();notify();
+        };
+        for(const id of ['continuous','continueQuiet','bursts','holdToEnd'])$(id).onchange=e=>{
+            const checked=e.target.checked;beginEdit();cfg[id]=checked;apply();select(endpoint);
+        };
+        $('reset').onclick=()=>choose(cfg.preset,true);
+        $('center').onclick=()=>{beginEdit();writePoint(.5,.5);apply();notify();};
+        $('stationary').onclick=()=>{
+            beginEdit();cfg.x=cfg.endX=cfg[edgeKey('x')];cfg.y=cfg.endY=cfg[edgeKey('y')];apply();notify();
+        };
+        for(const id of ['power','count','size','spread','glow','sensitivity','tint','accent','audioOffset','trail','wind','gravity','turbulence','twinkle','acceleration']){
+            $(id).oninput=e=>{
+                const v=e.target.type==='color'?e.target.value:Number(e.target.value);
+                beginEdit();cfg[id]=v;
+                fields();clearTimeout(previewTimer);previewTimer=setTimeout(apply,PREVIEW_DEBOUNCE_MS);
+            };
+            $(id).onchange=()=>{flush();notify();};
+        }
+        function writePoint(x,y){
+            const pinned=endpoint==='start'&&cfg.x===cfg.endX&&cfg.y===cfg.endY;
+            cfg[edgeKey('x')]=Math.min(1,Math.max(0,x));cfg[edgeKey('y')]=Math.min(1,Math.max(0,y));
+            if(pinned){cfg.x=cfg.endX=cfg[edgeKey('x')];cfg.y=cfg.endY=cfg[edgeKey('y')];}
+        }
+        function stopPainting(){if(sketching)sketchMode(false);if(painting)brushMode(false);}
+        function brushMode(active){
+            if(active){if(sketching)sketchMode(false);beginEdit();flush();}
+            painting=active;
+            $('brushCursor').hidden=true;
+            guide.classList.toggle('painting',active);
+            $('area').hidden=$('brushBar').hidden=!active;
+            if(active)brushTool(false);
+            apply();
+        }
+        function brushTool(erase){
+            erasing=erase;
+            $('paint').setAttribute('aria-pressed',String(!erase));
+            $('erase').setAttribute('aria-pressed',String(erase));
+        }
+        function rememberArea(){
+            historyRows.push({mask:cfg.mask,x:cfg.x,y:cfg.y,endX:cfg.endX,endY:cfg.endY});
+            if(historyRows.length>12)historyRows.shift();
+        }
+        function showArea(){
+            $('undoBrush').disabled=!historyRows.length;
+            $('resetBrush').disabled=!cfg.mask.length;
+            const c=$('area'),rows=cfg.mask;
+            if(!rows.length){c.width=c.height=1;return;}
+            const w=rows[0].length,h=rows.length;
+            if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+            const g=c.getContext('2d'),pixels=g.createImageData(w,h);
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+                if(rows[y][x]==='0')continue;
+                const i=(y*w+x)*4;
+                pixels.data[i]=37;pixels.data[i+1]=255;pixels.data[i+2]=215;pixels.data[i+3]=255;
+            }
+            g.putImageData(pixels,0,0);
+        }
+        // Store strokes as a compact image-relative grid. Empty means unrestricted.
+        // The first paint stroke starts blank, the first eraser stroke starts full.
+        function stroke(u,v){
+            if(!cfg.mask.length&&!erasing&&cfg.x===cfg.endX&&cfg.y===cfg.endY){
+                cfg.x=cfg.endX=Math.min(1,Math.max(0,u));
+                cfg.y=cfg.endY=Math.min(1,Math.max(0,v));
+            }
+            const scale=160/Math.max(canvas.width,canvas.height);
+            const w=cfg.mask[0]?.length||Math.max(1,Math.round(canvas.width*scale));
+            const h=cfg.mask.length||Math.max(1,Math.round(canvas.height*scale));
+            const rows=cfg.mask.length?cfg.mask.slice():Array(h).fill((erasing?'1':'0').repeat(w));
+            const x=Math.min(w,Math.max(0,u*w)),y=Math.min(h,Math.max(0,v*h));
+            const px=previous?.x??x,py=previous?.y??y,dx=x-px,dy=y-py;
+            const r=Math.max(1,Number($('brushSize').value)*Math.min(w,h)/200);
+            const x0=Math.max(0,Math.floor(Math.min(x,px)-r)),x1=Math.min(w,Math.ceil(Math.max(x,px)+r));
+            const y0=Math.max(0,Math.floor(Math.min(y,py)-r)),y1=Math.min(h,Math.ceil(Math.max(y,py)+r));
+            for(let j=y0;j<y1;j++){
+                const row=rows[j].split('');
+                for(let i=x0;i<x1;i++){
+                    const a=i+.5-px,b=j+.5-py;
+                    const t=Math.max(0,Math.min(1,(a*dx+b*dy)/(dx*dx+dy*dy||1)));
+                    if((a-t*dx)**2+(b-t*dy)**2<=r*r)row[i]=erasing?'0':'1';
+                }
+                rows[j]=row.join('');
+            }
+            cfg.mask=rows;previous={x,y};
+        }
+        $('brushBtn').onclick=()=>brushMode(!painting);
+        $('doneBrush').onclick=()=>brushMode(false);
+        $('paint').onclick=()=>brushTool(false);
+        $('erase').onclick=()=>brushTool(true);
+        $('undoBrush').onclick=()=>{if(historyRows.length){Object.assign(cfg,historyRows.pop());apply();notify();}};
+        $('resetBrush').onclick=()=>{rememberArea();cfg.mask=[];apply();notify();};
+        function locate(e){
+            const b=guide.getBoundingClientRect();
+            const coord=n=>Math.round(n*1000)/1000;
+            const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+            if(sketching){
+                const line=strokes.at(-1);
+                if(!line)return;
+                const u=Math.max(0,Math.min(1,x))*canvas.width,v=Math.max(0,Math.min(1,y))*canvas.height;
+                if(line.length<2000&&(!line.length||Math.hypot(u-line.at(-1)[0],v-line.at(-1)[1])>=1)){
+                    line.push([u,v]);
+                    if(dragFrame===null)dragFrame=requestAnimationFrame(()=>{dragFrame=null;drawSketch();});
+                }
+                return;
+            }
+            if(painting)stroke(x,y);
+            else writePoint(coord(x),coord(y));
+            if(dragFrame===null)dragFrame=requestAnimationFrame(()=>{dragFrame=null;apply();});
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||drag!==null||e.button!==0)return;
+            if(e.target?.dataset?.source!==undefined){pickSource(Number(e.target.dataset.source));return;}
+            if(sketching){if(strokes.length>=40)return;strokes.push([]);}
+            else if(painting){previous=null;rememberArea();}
+            else select(e.target?.dataset?.edge||endpoint);
+            guide.setPointerCapture(e.pointerId);
+            drag=e.pointerId;locate(e);
+        };
+        guide.onpointermove=e=>{
+            if(painting){
+                const c=$('brushCursor'),b=guide.getBoundingClientRect();
+                c.hidden=false;
+                c.style.left=(e.clientX-b.left)+'px';c.style.top=(e.clientY-b.top)+'px';
+                c.style.width=c.style.height=Math.min(b.width,b.height)*Number($('brushSize').value)/100+'px';
+            }
+            if(e.pointerId===drag)locate(e);
+        };
+        guide.onpointerleave=()=>{$('brushCursor').hidden=true;};
+        guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=e=>{
+            if(e.pointerId!==drag)return;
+            drag=null;
+            if(sketching){cancelPreview();drawSketch();return;}
+            flush();notify();
+        };
+        guide.onkeydown=e=>{
+            if(painting||sketching||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+            e.preventDefault();beginEdit();
+            const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
+            const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
+            const step=e.shiftKey ? .05 : .005;
+            writePoint(cfg[edgeKey('x')]+dx*step,cfg[edgeKey('y')]+dy*step);
+            apply();notify();
+        };
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        $('customChoose').onclick=()=>$('img2Input').click();
+        $('customLibrary').onclick=()=>window.openMediaLibrary('img','img2');
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        $('open').onclick=$('choose').onclick;
+        function runStressCheck(){
+            const layers=[];
+            const mask=Array(160).fill('1'.repeat(160));
+            const source={preset:'orbit',kind:'star',count:96,trail:100,mask};
+            const group={...cfg,...source,extraSources:Array(4).fill(source)};
+            try{
+                for(const layerPlacement of ['foreground','background']){
+                    const target=document.createElement('canvas');
+                    layers.push(mount(target,target.getContext('2d'),{
+                        ...group,imgSrc:'stress',preloadedImages:new Map([['stress',canvas]]),layerPlacement,energyPreview:true
                     }));
-                });
-
-                for (let index = 0; index < 30; index += 1) {
-                    const target = controllers[index % controllers.length];
-                    target.restart({
-                        count: 96,
-                        size: 72,
-                        randomness: 100,
-                        destination: { x: 0.08 + (index % 10) * 0.09, y: 0.15 + (index % 8) * 0.1 }
-                    });
                 }
-
-                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                await new Promise(resolve => setTimeout(resolve, 450));
-                const surfacePixels = canvases.map(item => item.width * item.height);
-                const safe = surfacePixels.every(pixels => (
-                    pixels <= MAX_ANIMATED_PIXELS
-                    && pixels + SPRITE_ATLAS_PIXELS <= MAX_TOTAL_SURFACE_PIXELS
-                ));
-                if (!safe) throw new Error('Focus Formation exceeded its surface budget.');
-                return { safe, instances: controllers.length, surfacePixels };
-            } finally {
-                controllers.forEach(stop => stop());
-                host.remove();
+                for(let i=0;i<30;i++)for(const layer of layers){
+                    layer.update({...group,size:30+i});layer.play();layer.seek(i*.12);
+                }
+                const reports=layers.map(layer=>layer.inspect());
+                const safe=reports.every(r=>r.surfacePixels>0&&r.surfacePixels<=2073600&&!r.frameScheduled&&!r.timerScheduled);
+                return {safe,reports};
+            }finally{for(const layer of layers)layer();}
+        }
+        const needsOutline=p=>p.preset==='shape'&&['image','draw'].includes(p.shape)&&!p.outline.length;
+        window.MakerAPI={
+            run:update,replay,onImageLoaded:update,loadEditConfig,runStressCheck,
+            get analyzingAudio(){return !!reader;},
+            get needsOutline(){return readingShape||sketching||sources.some(needsOutline);},
+            optionalConfigKeys:['holdSeconds','rhythm','imgSrc2','randomness','destination','extraSources','outline'],
+            async whenMatched(){
+                flush();
+                if(sketching)sketchMode(false);
+                let imageTask,soundTask,pathTask;
+                do{
+                    imageTask=pending;soundTask=audioTask;pathTask=outlineTask;
+                    await Promise.all([imageTask,soundTask,pathTask]);
+                }while(imageTask!==pending||soundTask!==audioTask||pathTask!==outlineTask);
+            },
+            prepareExport(){
+                pause();
+                if(!ready)throw Error('Wait for the preview to open.');
+                if(!legacy&&sources.some(needsOutline))throw Error('Draw the shape or choose an outline image for source '+(sources.findIndex(needsOutline)+1)+'.');
+                if(!legacy&&usesSprite()&&(!other||missingPicture))throw Error('Choose a particle picture.');
+            },
+            getExportJSON:()=>{
+                flush();
+                const path=(name,fallback)=>name?(name.startsWith('img/')?name:'img/'+name):fallback;
+                const imgSrc=path(window.name1||window.imgName,saved);
+                if(legacy){
+                    const oldName=legacy.imgSrc.replace(/^img\//,'');
+                    const replacement=name&&name.replace(/^img\//,'')!==oldName;
+                    return {engine:ENGINE,name:'Focus Formation',config:{...legacy,imgSrc:replacement?imgSrc:legacy.imgSrc}};
+                }
+                const config={...energySettings(combined()),imgSrc};
+                if(config.holdSeconds===null)delete config.holdSeconds;
+                if(usesSprite())config.imgSrc2=path(window.name2,savedPicture);
+                return {engine:ENGINE,name:'Particles & Energy',maker:'effects/focus-formation-maker.html',config};
             }
-        }
-
-        window.MakerAPI = {
-            run: restartPreview,
-            getExportJSON,
-            loadEditConfig,
-            runStressCheck
         };
-        window.run = restartPreview;
-
-        function disposePreview() {
-            previewRequest += 1;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = null;
-            window.removeEventListener('resize', updateDestinationMarker);
-            if (controller) controller();
-            controller = null;
-        }
-
-        window.addEventListener('pagehide', disposePreview, { once: true });
-        Object.keys(units).forEach(updateValueLabel);
-        restartPreview();
+        window.run=window.runPreview=update;
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+        window.addEventListener('pagehide',()=>{
+            disposed=true;cancelOutline();revision++;finishLoad?.();observer.disconnect();cancelPreview();cancelAnalysis();stopAudio();controller?.();
+        },{once:true});
+        readTracks();update();
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>
-
 </html>

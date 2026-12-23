@@ -262,7 +262,7 @@
 
                     const btn = document.createElement('button');
                     btn.className = 'transition-btn';
-                    btn.textContent = cleanName(engine);
+                    btn.textContent = engine === 'wipe-compare' ? 'Wipe & Compare' : engine === 'slide-push' ? 'Slide & Push' : cleanName(engine);
                     btn.dataset.file = file;
                     btn.dataset.engine = engine;
                     btn.addEventListener('click', () => loadTransition(file, btn));

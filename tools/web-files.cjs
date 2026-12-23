@@ -29,6 +29,7 @@ function websiteFiles(root) {
     if (stat.isDirectory()) {
       for (const name of fs.readdirSync(absolute).sort()) visit(`${relative}/${name}`);
     } else if (/\.(?:php|js|css|html|json|svg|png|webp|ico|woff2?)$/i.test(relative) ||
+      /^studio\/maker\/depth\/(?:depth-small\.onnx|ort\.wasm\.min\.mjs|ort-wasm-simd-threaded\.(?:mjs|wasm)|LICENSE-2\.0\.txt|ORT-LICENSE\.txt|ThirdPartyNotices\.txt|NOTICE\.txt)$/.test(relative) ||
       /^studio\/maker\/mediapipe\/(?:vision_wasm_nosimd_internal\.wasm|face_landmarker\.task|LICENSE\.txt|NOTICE\.txt)$/.test(relative)) result.push(relative);
   }
   roots.forEach(visit);

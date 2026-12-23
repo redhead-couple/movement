@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const os = require('node:os');
 const test = require('node:test');
 const vm = require('node:vm');
 const { buildPortablePlayerHtml } = require('../desktop/services/portable-project-service.cjs');
@@ -20,7 +21,7 @@ function createContextRecorder() {
     filter: 'none',
     save() {},
     restore() {},
-    setTransform() {},
+    scale() {}, setTransform() {},
     clearRect() { this.clearCount += 1; },
     drawImage(...args) {
       this.drawCalls.push({
@@ -81,7 +82,7 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
   const source = loadEffectEngineSource(enginePath)
     + '\n;globalThis.__pulses = {'
     + 'MAX_ANIMATED_PIXELS, MAX_ANIMATED_DIMENSION, TARGET_FPS, MAX_REPEATED_OBJECTS, '
-    + 'DEFAULTS, schema, normalizeConfig, calculateCappedSize, calculatePulseEnvelope, mount};';
+    + 'DEFAULTS, schema, normalizeConfig, calculateCappedSize, calculatePulseEnvelope, mount, rhythmSettings, rhythmPose, pulseDelay, analyzeAudioRhythm, createAudioRhythm};';
   const sandbox = {
     Image: FakeImage,
     Math,
@@ -296,105 +297,101 @@ test('replay reuses media while simultaneous instances, stale loads, missing med
   reduced();
 });
 
-test('maker exposes every requested control, restores all values, and reuses one debounced preview', () => {
-  const maker = fs.readFileSync(makerPath, 'utf8');
-  const { api } = loadEngineHarness();
-  const expectedControls = {
-    startDelay: { min: '0', max: '5', step: '0.1', value: api.DEFAULTS.startDelay },
-    duration: { min: '1', max: '20', step: '0.1', value: api.DEFAULTS.duration },
-    pulseCount: { min: '1', max: '12', step: '1', value: api.DEFAULTS.pulseCount },
-    pulseSpeed: { min: '20', max: '100', step: '1', value: api.DEFAULTS.pulseSpeed },
-    spacing: { min: '0', max: '70', step: '1', value: api.DEFAULTS.spacing },
-    intensity: { min: '0', max: '25', step: '1', value: api.DEFAULTS.intensity },
-    brightnessBoost: { min: '0', max: '40', step: '1', value: api.DEFAULTS.brightnessBoost },
-    opacityBoost: { min: '0', max: '30', step: '1', value: api.DEFAULTS.opacityBoost }
-  };
+test('Pulse & Rhythm exposes manual and synced controls and preserves classic slides',()=>{
+  const maker=fs.readFileSync(makerPath,'utf8');
+  for(const id of ['presets','start','end','reverse','interval','continuous','startDelay','syncAudio','audioTrack','sensitivity','power','size','advanced','meter',
+    'tap','responseMode','audioOffset','continueQuiet','stagger','brushBtn','undoBrush','addPulse','removePulse','pulseSelect'])
+    assert.ok(maker.includes('id="'+id+'"'),id);
+  assert.match(maker,/runStressCheck/);
+  assert.match(maker,/normalizeConfig\(input\)/);
+  assert.doesNotMatch(maker,/https?:\/\//);
+});
 
-  for (const [key, attributes] of Object.entries(expectedControls)) {
-    const input = maker.match(new RegExp(`<input[^>]+id=["']${key}["'][^>]*>`));
-    assert.ok(input, `missing maker control: ${key}`);
-    for (const attribute of ['min', 'max', 'step']) {
-      assert.match(input[0], new RegExp(`${attribute}=["']${attributes[attribute].replace('.', '\\.')}["']`));
-    }
-    const value = input[0].match(/value=["']([^"']+)["']/);
-    assert.ok(value);
-    assert.equal(Number(value[1]), Number(attributes.value));
-  }
-  assert.match(maker, /<base href="\.\.\/">/);
-  assert.match(maker, /id="advancedControls"/);
-  assert.match(maker, /const PREVIEW_DEBOUNCE_MS = 140/);
-  assert.match(maker, /if \(!controller\) controller = mount/);
-  assert.match(maker, /controller\.restart\(previewConfig\(\)\)/);
-  assert.match(maker, /if \(request !== previewRequest\) return/);
-  assert.match(maker, /const canvases = \[document\.createElement\('canvas'\), document\.createElement\('canvas'\)\]/);
-  assert.match(maker, /for \(let index = 0; index < 30; index \+= 1\)/);
-  assert.doesNotMatch(maker, /new Function|eval\s*\(/);
+test('local rhythm analysis is compact, seekable and silent outside the audible region',()=>{
+  const {api}=loadEngineHarness();
+  const samples=new Float32Array(12000*31);
+  const clip={numberOfChannels:1,length:samples.length,sampleRate:12000,getChannelData:()=>samples};
+  assert.equal(api.analyzeAudioRhythm(clip),null);
+  samples.fill(.9,6000,7800);
+  const map=api.analyzeAudioRhythm(clip);
+  assert.equal(map.chunks.length,2);
+  const rhythm=api.createAudioRhythm(JSON.parse(JSON.stringify(map)));
+  assert.ok(rhythm.sample(.53).beat>.9);
+  assert.equal(rhythm.sample(.1).level,0);
+  assert.ok(rhythm.sample(.53).level>.9);
+  assert.equal(rhythm.sample(31).level,0);
+  assert.equal(api.createAudioRhythm({...map,chunks:['invalid']}),null);
+  assert.equal(api.rhythmSettings({syncAudio:true,rhythm:{}}).syncAudio,false);
+});
 
-  const elements = new Map();
-  function element(id) {
-    const target = {
-      id,
-      value: '',
-      textContent: '',
-      listeners: new Map(),
-      addEventListener(type, listener) { this.listeners.set(type, listener); }
-    };
-    elements.set(id, target);
-    return target;
-  }
-  for (const key of Object.keys(expectedControls)) {
-    element(key);
-    element(`val-${key}`);
-  }
-  element('runBtn');
-  const canvas = element('cvs');
-  canvas.getContext = () => createContextRecorder();
-  const previewCalls = [];
-  function mountStub(_canvas, _ctx, config) {
-    const controller = () => {};
-    controller.restart = next => previewCalls.push(next);
-    previewCalls.push(config);
-    return controller;
-  }
-  const makerWindow = {
-    img1Data: '',
-    imgData: '',
-    imgName: '',
-    addEventListener() {}
-  };
-  const moduleSource = maker.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
-    .replace(/\s*import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];\s*/, '');
-  const makerSandbox = {
-    DEFAULTS: api.DEFAULTS,
-    MAX_ANIMATED_PIXELS: api.MAX_ANIMATED_PIXELS,
-    mount: mountStub,
-    normalizeConfig: api.normalizeConfig,
-    encodeURIComponent,
-    document: { getElementById: id => elements.get(id) || null },
-    window: makerWindow,
-    setTimeout: () => 1,
-    clearTimeout() {},
-    requestAnimationFrame() {}
-  };
-  vm.runInNewContext(moduleSource, makerSandbox, { filename: makerPath });
+test('shared response modes, offset, looping and silence are deterministic on seek',()=>{
+  const {api}=loadEngineHarness(),samples=new Float32Array(24000);
+  samples.fill(.2,3600,4400);samples.fill(1,12000,13200);
+  const map=api.analyzeAudioRhythm({length:samples.length,sampleRate:12000,numberOfChannels:1,getChannelData:()=>samples});
+  const rhythm=api.createAudioRhythm(map);
+  const at=(t,responseMode,settings={})=>rhythm.sample(t,{},{responseMode,...settings});
+  assert.ok(at(.33,'speech').level>at(.33,'music').level);
+  assert.equal(at(.33,'strong').beat,0);
+  assert.ok(at(1.04,'strong').beat>.85);
+  assert.ok(at(.84,'music',{audioOffset:-200}).level>.9);
+  assert.ok(at(1.24,'music',{audioOffset:200}).level>.9);
+  assert.equal(at(.05,'music',{audioOffset:200}).level,0);
+  assert.ok(rhythm.sample(3.24,{}, {},.2,true).beat>.9);
+  assert.equal(at(.33,'strong',{continueQuiet:true}).quiet,0);
+  const silent=at(2.1,'music',{continueQuiet:true});
+  const s=api.rhythmSettings({interval:1});
+  assert.equal(api.rhythmPose(s,2.25,at(2.1,'music')).amount,0);
+  assert.ok(api.rhythmPose(s,2.25,silent).amount>0);
+  assert.equal(at(-1,'music',{continueQuiet:true}).quiet,1);
+});
 
-  const saved = {
-    imgSrc: 'img/saved.jpg',
-    startDelay: 1.2,
-    duration: 12.5,
-    pulseCount: 9,
-    pulseSpeed: 88,
-    spacing: 54,
-    intensity: 19,
-    brightnessBoost: 31,
-    opacityBoost: 21
-  };
-  makerWindow.MakerAPI.loadEditConfig(saved);
-  const exported = makerWindow.MakerAPI.getExportJSON();
-  assert.equal(exported.engine, 'pulses');
-  assert.equal(exported.maker, 'effects/pulses-maker.html');
-  assert.deepEqual(JSON.parse(JSON.stringify(exported.config)), saved);
-  assert.ok(previewCalls.length >= 2);
+test('grouped pulses cap layers, validate masks and distribute one cycle',()=>{
+  const {api}=loadEngineHarness();
+  const s=api.rhythmSettings({interval:2,stagger:'sequence',mask:['111','1'],
+    extraPulses:Array(12).fill({preset:'energy',mask:['01'],extraPulses:[{}]}),
+    audioOffset:50000,responseMode:'bad'});
+  assert.equal(s.extraPulses.length,4);
+  assert.equal(s.mask.length,0);
+  assert.equal(s.extraPulses[0].mask[0],'01');
+  assert.equal(s.extraPulses[0].extraPulses,undefined);
+  assert.equal(s.audioOffset,500);
+  assert.equal(s.responseMode,'music');
+  assert.equal(api.pulseDelay(s,3),1.2);
+  s.stagger='alternate';
+  assert.equal(api.pulseDelay(s,3),1);
+  assert.equal(api.pulseDelay(s,4),0);
+  assert.equal(api.rhythmPose(s,.24,null,{},false,1).amount,0);
+  assert.ok(api.rhythmPose(s,1.24,null,{},false,1).amount>0);
+  s.stagger='together';
+  assert.equal(api.pulseDelay(s,3),0);
+});
+
+test('heartbeat has a second peak, reverses position and respects the delay and duration',()=>{
+  const {api}=loadEngineHarness();
+  const s=api.rhythmSettings({x:.2,endX:.9,interval:1,reverse:true,duration:2,startDelay:.2,continuous:false});
+  const pose=t=>api.rhythmPose(s,t);
+  assert.equal(pose(.15).amount,0);
+  assert.ok(Math.abs(pose(.2).x-.9)<.001);
+  assert.ok(pose(.32).amount>pose(.56).amount&&pose(.56).amount>.25);
+  assert.equal(pose(.44).amount,0);
+  assert.equal(pose(2.2).amount,0);
+  assert.equal(pose(2.2).x,.2);
+});
+
+test('a synced layer follows the selected audio clock and cleans up after a slide',()=>{
+  const h=loadEngineHarness(),g=createContextRecorder();
+  const samples=new Float32Array(12000);samples.fill(.7,4800,7000);
+  const rhythm=h.api.analyzeAudioRhythm({length:12000,sampleRate:12000,numberOfChannels:1,getChannelData:()=>samples});
+  let pos=.1;
+  const layer=h.api.mount({},g,{pulseVersion:1,preset:'breathing',imgSrc:'image',syncAudio:true,rhythm,audioTrack:-2,
+    playbackClock:{getTime:()=>1.9,getAudioTime:(key,duration)=>{assert.equal(key,-2);assert.equal(duration,1);return pos;}}});
+  h.loadImage(0,8000,6000);
+  const base=g.drawCalls.at(-1).args[3];
+  pos=.5;h.fireFrame(200);
+  assert.ok(g.drawCalls.at(-1).args[3]>base);
+  pos=-1;h.fireFrame(250);assert.equal(g.drawCalls.at(-1).args[3],base);
+  assert.ok(layer.inspect().surfacePixels<=2073600);
+  layer();layer();assert.equal(h.animationFrames.size+h.listeners.size,0);
 });
 
 test('the hot loop uses cached media and portable output includes both layer placements once', () => {
@@ -439,4 +436,16 @@ test('the PHP portable exporter inlines Pulses without module syntax', () => {
     `PHP portable-player test failed.\nSTDOUT:\n${result.stdout}\nSTDERR:\n${result.stderr}`
   );
   assert.match(result.stdout, /PULSES_PHP_PORTABLE_OK/);
+});
+
+test('Pulse & Rhythm in the Electron maker, editor, full player, portable player and stress checks', {
+    skip: process.env.MOVEMENT_TEST_PULSES_BROWSER !== '1'
+}, () => {
+    const fixture = path.join(os.tmpdir(), 'movement-pulses-' + Date.now());
+    const env = { ...process.env, MOVEMENT_PULSES_FIXTURE: fixture }; delete env.ELECTRON_RUN_AS_NODE;
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'fixtures/pulses-browser.cjs')],
+        { env, encoding: 'utf8', windowsHide: true, timeout: 140000 });
+    console.log('Browser evidence: ' + fixture);
+    assert.equal(result.status, 0, result.stdout + '\n' + result.stderr);
+    assert.match(result.stdout, /PULSES_BROWSER_OK/); console.log(result.stdout.trim());
 });

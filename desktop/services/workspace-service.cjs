@@ -205,6 +205,10 @@ function collectEffectImageUsage(value, usage, reference, rolePrefix) {
   const collectionKeys = /^(?:frames|images)$/i;
 
   for (const [key, item] of Object.entries(value)) {
+    if (key === 'src' && typeof item === 'string' && /^speech\/voice-[0-9a-f]{64}\.wav$/.test(item)) {
+      addMediaUsage(usage, 'speech', item, { ...reference, role: rolePrefix + ' voice' });
+      continue;
+    }
     if (typeof item === 'string' && singularKeys.test(key)) {
       addMediaUsage(usage, 'img', item, {
         ...reference,
@@ -1497,6 +1501,38 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     };
   }
 
+  // Makers send only short mono PCM clips. Never accept a path or overwrite a
+  // recording. The same recording can be shared by many slides in this project.
+  function storeVoiceClip(workspaceId, projectId, input) {
+    const root = resolveProjectRoot(workspaceId, projectId, true);
+    if (!isFile(path.join(root, 'flow.json')) || fs.lstatSync(root).isSymbolicLink()) {
+      throw workspaceError('NOT_FOUND', 'Project not found.');
+    }
+    if (!(input instanceof Uint8Array) || input.length < 46 || input.length > 44 + 15 * 48000
+        || input.length % 2) throw workspaceError('INVALID_MEDIA', 'Invalid recording length.');
+    const bytes = Buffer.from(input);
+    if (bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.readUInt32LE(4) !== bytes.length - 8
+        || bytes.toString('latin1', 8, 16) !== 'WAVEfmt ' || bytes.readUInt32LE(16) !== 16
+        || bytes.readUInt16LE(20) !== 1 || bytes.readUInt16LE(22) !== 1
+        || bytes.readUInt32LE(24) !== 24000 || bytes.readUInt32LE(28) !== 48000
+        || bytes.readUInt16LE(32) !== 2 || bytes.readUInt16LE(34) !== 16
+        || bytes.toString('latin1', 36, 40) !== 'data' || bytes.readUInt32LE(40) !== bytes.length - 44) {
+      throw workspaceError('INVALID_MEDIA', 'Expected a mono 24 kHz WAV recording.');
+    }
+    const folder = path.join(root, 'speech');
+    if (!fs.existsSync(folder)) fs.mkdirSync(folder);
+    if (!fs.lstatSync(folder).isDirectory()) throw workspaceError('INVALID_MEDIA', 'Invalid speech folder.');
+    const filename = 'voice-' + crypto.createHash('sha256').update(bytes).digest('hex') + '.wav';
+    const target = path.join(folder, filename);
+    try {
+      fs.writeFileSync(target, bytes, { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST' || !fs.lstatSync(target).isFile()
+          || fs.statSync(target).size !== bytes.length || !fs.readFileSync(target).equals(bytes)) throw error;
+    }
+    return 'speech/' + filename;
+  }
+
   function importProjectMedia(workspaceId, projectId, requestedType, selectedPath, replaceExisting = false) {
     resolveUserWorkspace(workspaceId);
     const type = mediaTypeOrThrow(requestedType);
@@ -1600,6 +1636,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     inspectPortableProject,
     importPortableProject,
     importProjectMedia,
+    storeVoiceClip,
     prepareImageImport,
     commitImageImport,
     cancelImageImport,

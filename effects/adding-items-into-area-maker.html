@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <base href="../">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Adding items into area Maker</title>
+    <title>Count &amp; Calculate</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
         .help { color: #b3c1d5; font-size: .8rem; line-height: 1.5; }
@@ -17,11 +17,198 @@
         .preview-note { position: absolute; bottom: 10px; background: #0f172ae8; padding: 6px 12px; border-radius: 6px; }
         .origin-row { border-top: 1px solid #334155; margin-top: 12px; padding-top: 8px; }
         .origin-row button { background: #475569; }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{grid-template-columns:clamp(270px,26vw,322px) minmax(0,1fr);font:14px "Segoe UI",sans-serif;background:#0b1322;color:#eff6ff}
+        .sidebar{padding:14px;gap:11px;background:#142034;scrollbar-color:#45607e transparent;scrollbar-width:thin}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        summary{cursor:pointer}summary::marker{color:#6fdccc}
+        .group{padding:12px;background:#0c1628;border:1px solid #304663;border-radius:10px}
+        .stack{display:flex;flex-direction:column;gap:10px}
+        .row{align-items:center}
+        button,select,input[type=text],input[type=number]{min-width:0;width:100%;background:#192b46;border:1px solid #3b5575;border-radius:6px;padding:7px 9px;color:#f4f8ff;font:500 13px "Segoe UI",sans-serif}
+        button{font-weight:600}button.run{background:#2563eb;border-color:#4287f1}
+        button:hover:not(:disabled){background:#284775}button:disabled{opacity:.45;cursor:default}
+        input[type=number]{background:#0f1e33;font-size:16px;font-weight:650}
+        input,select{accent-color:#4ad5be}input[type=checkbox]{width:15px;height:15px;margin:0}
+        label{margin:9px 0 4px;align-items:center;gap:7px;font-size:13px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        select{margin:0}
+        .help{font-size:12px;line-height:1.45;color:#b4c7dc}
+        .help:not(:empty){margin-top:8px}
+        #modeBox label,#objectLabel{margin-top:0}
+        #examples{color:#84efda;white-space:nowrap;margin-top:0;flex:0 0 auto;width:auto}
+        #operands label{display:block;font-size:12px;color:#bcd0e9}
+        #operands input{margin-top:5px}
+        #sum{margin-top:9px;padding:8px;text-align:center;color:#94f6de;font-size:18px;font-weight:700;background:#0f3541;border:1px solid #215566;border-radius:7px}
+        #warning{color:#ffd390}
+        #objectList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}
+        #objectList button{margin:0;padding:5px;display:grid;place-items:center}
+        #objectList button[data-object=custom]{grid-column:1/-1;font-size:12px;padding:6px}
+        #objectList canvas{width:33px;height:33px;max-width:100%;max-height:none;box-shadow:none}
+        button[aria-pressed=true]{background:#104353;border-color:#42ded0;color:#99ffee}
+        .compact input{width:88px;text-align:right;font-size:14px}
+        .stack>.group>label:first-child{margin-top:0}
+        .stack>.group>summary+label{margin-top:12px}
+        main{display:flex;flex-direction:column;gap:12px;padding:16px;min-width:0;min-height:0}
+        #stage{background:radial-gradient(#1d3552 1px,transparent 1px) 0 0 / 16px 16px,#080f1d;flex:1;min-height:100px;contain:size;border-radius:11px}
+        #cvs{max-width:97%;max-height:97%;cursor:default;box-shadow:0 4px 20px #040e2059}
+        #cvs.drawing{cursor:crosshair}
+        #guideHint{text-align:center;margin:0}
+        .bar{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+        .bar button{width:auto;margin:0}
+        #lessonTitle{font-weight:650;font-size:16px}
+        #topStatus{margin-left:auto;color:#9bdfd7}
+        #transport{border-radius:10px;border:1px solid #2c4361;background:#111e32;padding:12px;gap:8px}
+        #playBtn{min-width:80px}#timeline{flex:1;min-width:68px;margin:0}
+        #clock{font-size:13px;font-variant-numeric:tabular-nums}
+        #generator .row label{flex:1;display:block}
+        #generator .row input{margin-top:4px}
+        #exerciseDialog .bar{justify-content:space-between;margin-block:8px}
+        #exerciseDialog button{width:auto;margin:0}
+        #exerciseDialog button[aria-pressed=true]{border-color:#52d6c9;background:#144251}
+        #practiceStage{position:relative;display:grid;place-items:center}
+        #practiceCanvas{max-height:42vh;max-width:100%;border-radius:10px}
+        #exerciseList{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;max-height:17vh;overflow:auto}
+        #exerciseList button{font-variant-numeric:tabular-nums}
+        #generator,#feedbackTools,#teachTools{padding-block:10px}
+        #lessonGallery,#packDialog,#exerciseDialog{background:#101d33;color:white;border:1px solid #446181;border-radius:14px;width:min(630px,94vw);padding:16px;max-height:94vh}
+        #lessonGallery::backdrop,#packDialog::backdrop,#exerciseDialog::backdrop{background:#0009}
+        #speechOptions{display:grid;gap:6px;margin-top:6px}
+        #voicePanel>label.check{margin:0;font-weight:650}
+        .group:has(#speakNumbers:checked){border-color:#288c89}
+        #speechOptions label{margin-bottom:0}
+        #speechOptions select{background:#15283c}
+        #speechOptions #newPack{color:#7cefd9}
+        #voicePanel .row button,#packDialog button{margin:0;width:auto}
+        #speechOptions details{margin-top:4px}
+        #voicePanel input[type=range]{width:100%;margin:5px 0}
+        #packDialog{width:min(500px,94vw);font-size:14px;line-height:1.4}
+        #packDialog .bar{justify-content:space-between}
+        #packDialog h3{margin:0}
+        #packDialog #packName{display:block;width:100%;padding:9px;color:#fff;background:#0d1b2d;border:1px solid #476287;border-radius:7px}
+        #packDialog #addClips{width:100%;background:#2154bb;margin-top:6px}
+        #packDialog details{margin:12px auto;font-size:13px}
+        #clipList{max-height:36vh;overflow:auto;margin:8px 0 14px}
+        .voiceClip{display:grid;grid-template-columns:minmax(0,1fr) 85px 85px;align-items:center;gap:8px;padding:5px 2px;border-top:1px solid #355070}
+        #voiceInfo{color:#80e8ce}
+        #voiceInfo.incomplete,#speechNotice,#packMessage{color:#ffd390;overflow-wrap:anywhere}
+        #galleryCanvas{display:block;max-width:100%;width:auto;max-height:42vh;margin:14px auto;border-radius:12px;box-shadow:none}
+        #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+        #samples button{margin:0;line-height:1.25}
+        #sampleTitle{margin-right:auto}#useExample{margin-left:auto}
+        :focus-visible{outline:2px solid #92f2de;outline-offset:2px}
+        @media(max-width:920px){main{padding:9px;gap:8px}.sidebar{padding:9px}#timeline{flex-basis:100%;order:9}#samples{grid-template-columns:repeat(2,1fr)}}
     </style>
 </head>
 <body>
     <div class="sidebar">
-        <h2>Adding items into area</h2>
+        <h2>Count &amp; Calculate</h2>
+        <div id="modeBox" class="group">
+            <label for="mode">Teaching mode</label>
+            <div class="row"><select id="mode"></select><button id="examples" type="button" aria-haspopup="dialog">▷ Examples</button></div>
+            <div id="numbersPanel">
+                <div class="row" id="operands">
+                    <label><span id="aLabel"></span><input type="number" id="first" step="1" inputmode="numeric"></label>
+                    <label id="secondField"><span id="bLabel"></span><input type="number" id="second" step="1" inputmode="numeric"></label>
+                </div>
+                <div id="sum" aria-live="polite"></div>
+                <p id="lessonHelp" class="help"></p>
+            </div>
+            <p id="warning" class="help" role="status" hidden></p>
+        </div>
+        <div class="stack" id="teaching">
+            <div class="group" id="fractionTools" hidden>
+                <label for="shape">Fraction picture</label>
+                <select id="shape"><option value="circle">Circle</option><option value="bar">Rectangle</option><option value="objects">Group of objects</option></select>
+            </div>
+            <details class="group" id="teachTools">
+                <summary>Teaching tools</summary>
+                <label for="display">Number display</label>
+                <select id="display"><option value="digits">5</option><option value="words">Five</option><option value="both">5 · Five</option></select>
+                <div id="gapField">
+                    <label for="missing">Find the missing number</label>
+                    <select id="missing">
+                        <option value="result">Answer</option><option value="first">First number</option>
+                        <option value="second">Second number</option><option value="term">Middle term</option>
+                    </select>
+                </div>
+                <div id="takeField">
+                    <label for="removal">Take away</label>
+                    <select id="removal"><option value="fly">Fly away</option><option value="disappear">Disappear</option>
+                        <option value="cross">Cross out</option><option value="fade">Turn transparent</option><option value="move">Move aside</option></select>
+                </div>
+                <label class="check" id="splitRow"><input type="checkbox" id="split">Two colors for addition</label>
+                <label class="check" id="tenRow"><input type="checkbox" id="tenFrame">Use ten-frames</label>
+                <label class="check"><input type="checkbox" id="highlight">Highlight the spoken object</label>
+            </details>
+            <details class="group" id="feedbackTools">
+                <summary>Interaction &amp; feedback</summary>
+                <label class="check"><input type="checkbox" id="interactive">Wait for an answer</label>
+                <div id="tryControls" hidden>
+                    <p class="help">Show three choices. Children can try again until they find the answer.</p>
+                    <button id="tryQuestion">Try question</button>
+                </div>
+                <label class="check"><input type="checkbox" id="encourage">Spoken encouragement</label>
+                <p id="encourageHint" class="help" hidden>Turn on Speak numbers and choose a voice to hear encouragement.</p>
+            </details>
+            <details class="group" id="generator">
+                <summary>Generate exercises</summary>
+                <p id="generateMode" class="help"></p>
+                <div class="row">
+                    <label>From<input type="number" id="rangeMin" min="0" max="144" value="0"></label>
+                    <label>To<input type="number" id="rangeMax" min="1" max="144" value="10"></label>
+                </div>
+                <label for="level">Difficulty</label>
+                <select id="level"><option value="easy">Easy</option><option value="mixed" selected>Mixed</option><option value="challenge">Challenge</option></select>
+                <label class="compact">Exercises<input type="number" min="1" max="30" value="10" id="quantity"></label>
+                <button id="makeExercises" class="run">Preview exercises</button>
+                <p id="generatorNote" role="status" class="help"></p>
+            </details>
+            <div class="group"><div id="voicePanel"></div>
+                <label class="check" id="narrationRow" hidden><input type="checkbox" id="afterNarration" checked>Wait for slide narration</label>
+            </div>
+            <div class="group">
+                <label id="objectLabel" for="object">Object</label>
+                <select id="object"></select>
+                <div id="objectList"></div>
+                <div id="customSlot"></div>
+                <label for="arrange">Arrangement</label>
+                <select id="arrange">
+                    <option value="auto">Automatic</option><option value="rows">Rows</option>
+                    <option value="columns">Columns</option><option value="circle">Circle</option><option value="scatter">Scattered</option><option value="ten">Ten-frames</option>
+                </select>
+                <label for="container">Container</label>
+                <select id="container">
+                    <option value="basket">Baskets</option><option value="box">Boxes</option>
+                    <option value="plate">Plates</option><option value="outline">Outlined areas</option><option value="none">No container</option>
+                </select>
+            </div>
+            <div class="group">
+                <label class="check"><input type="checkbox" id="numbers">Show numbers</label>
+                <label class="check"><input type="checkbox" id="equation">Show equation or question</label>
+                <label class="check"><input type="checkbox" id="line">Show number line</label>
+                <label class="check"><input type="checkbox" id="reveal">Reveal answer</label>
+                <label class="check"><input type="checkbox" id="sound">Sound effects</label>
+            </div>
+            <details class="group" id="lessonTiming">
+                <summary>Timing &amp; narration</summary>
+                <label class="compact">Duration (s)<input id="seconds" type="number" min=".3" max="86400" step="any"></label>
+                <button id="fitTime">Fit to narration</button>
+                <label class="compact">Start delay (s)<input id="delay" type="number" min="0" step=".1"></label>
+                <label class="compact" id="waitField">Think time (s)<input id="wait" type="number" min="0" step=".1"></label>
+                <p class="help" id="speedHelp"></p>
+            </details>
+            <details class="group" id="areas">
+                <summary>Place containers</summary>
+                <label class="check"><input type="checkbox" id="board">Show light background panel</label>
+                <label for="selectedArea">Container to move</label><select id="selectedArea"></select>
+                <button id="drawArea" aria-pressed="false">Draw area on slide</button>
+                <button id="resetAreas">Reset positions</button>
+                <p class="help">Draw a rectangle for each container. The dotted guides are only visible here.</p>
+            </details>
+        </div>
+        <div class="stack" id="free" hidden>
         <div class="group">
             <button id="runBtn" class="run" type="button">Play from beginning</button>
             <div class="row"><button id="initialBtn" type="button">Initial slide</button><button id="finalBtn" type="button">Final slide</button></div>
@@ -41,13 +228,15 @@
             <div id="origins"></div><button id="addOrigin" type="button">Add origin point</button>
         </div>
         <div class="group" id="states"><h4>Initial & final slides</h4></div>
-        <div class="group"><h4>Item image</h4>
+        <div id="freeSlot"></div>
+        </div>
+        <div id="itemImage" class="group"><h4>Item image</h4>
             <input type="file" id="img2Input" accept="image/*" aria-label="Choose item image">
             <div id="overrideContainer2"></div>
             <button type="button" onclick="openMediaLibrary('img', 'img2')">Project image library</button>
             <button type="button" id="clearItem">Use default items</button>
         </div>
-        <div class="group"><h4>Background image</h4>
+        <details class="group" id="backdrop"><summary>Background image</summary>
             <label><input id="useSlideImage" type="checkbox" checked> Use slide image</label>
             <div id="backgroundOverride" hidden>
                 <input type="file" id="img1Input" accept="image/*" aria-label="Choose background image">
@@ -55,22 +244,48 @@
                 <button type="button" onclick="openMediaLibrary('img', 'img1')">Project image library</button>
             </div>
             <p class="help">The slide image is inherited automatically. On a foreground layer, the surrounding slide stays visible and the layer image becomes the default item.</p>
-        </div>
-        <div class="group"><h4>Preview</h4>
+        </details>
+        <div class="group" id="placementGroup"><h4>Preview</h4>
             <label for="placement">Placement</label><select id="placement"><option value="background">Background</option><option value="foreground">Foreground</option></select>
             <label><input id="guides" type="checkbox" checked> Show rectangle and origin guides</label>
         </div>
-        <div class="group"><h4>Export</h4>
+        <div class="group" id="export"><h4>Export</h4>
             <input type="text" id="filename" value="adding-items-into-area.json" aria-label="Effect filename">
             <button id="downloadBtn" type="button">Download Effect</button>
         </div>
     </div>
-    <div class="preview" id="stage">
+    <main>
+        <div class="bar" id="topBar"><span id="lessonTitle">Counting</span><span id="topStatus"></span></div>
+        <div class="preview" id="stage">
         <canvas id="cvs" width="1280" height="720"></canvas><svg id="overlay" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
-        <div class="preview-note help">One throw at a time. A place for every item.</div>
-    </div>
+        </div>
+        <p id="guideHint" class="help"></p>
+        <div class="bar" id="transport">
+            <button id="playBtn" class="run">▶ Play</button><button id="restart">↺ Restart</button>
+            <button id="previous" aria-label="Previous step" title="Previous step">◀</button>
+            <button id="next" aria-label="Next step" title="Next step">▶</button>
+            <input type="range" min="0" value="0" max="8" step="any" id="timeline" aria-label="Lesson time">
+            <output id="clock"></output><button id="answer">Answer</button>
+        </div>
+    </main>
+    <dialog id="exerciseDialog" aria-labelledby="exerciseTitle">
+        <div class="bar"><h2 id="exerciseTitle">Practice set</h2><button id="cancelExercises">Cancel</button></div>
+        <div id="practiceStage"><canvas id="practiceCanvas"></canvas></div>
+        <div class="bar"><button id="prevExercise">◀ Previous</button><button id="playExercise">▶ Play</button><button id="nextExercise">Next ▶</button></div>
+        <div id="exerciseList"></div>
+        <p id="exerciseInfo" role="status" class="help"></p>
+        <div class="bar"><button id="remix">Shuffle</button><button class="run" id="addExercises"></button></div>
+    </dialog>
+    <dialog id="lessonGallery" aria-labelledby="sampleTitle">
+        <div class="bar"><h2 id="sampleTitle"></h2><button id="cancelSample">Cancel</button></div>
+        <canvas id="galleryCanvas" width="640" height="360"></canvas>
+        <div id="samples"></div>
+        <div class="bar"><button id="replaySample">↺ Replay</button><button id="useExample" class="run">Use example</button></div>
+    </dialog>
     <script type="module">
-        import { DEFAULTS, exportConfig, normalizeConfig, mount } from './effects/adding-items-into-area-engine.js';
+        import { setupVoicePacks, saveEffectVoice } from './studio/maker/voice-packs.js';
+        import { localEffectVoices } from './effects/effect-media.js';
+        import { VOICE_KEYS, generateExercises, DEFAULTS, exportConfig, mount, LESSONS, OBJECTS, illustrate, normalizeLesson, lessonLimits, lessonPlan, lessonFrame, lessonStage, lessonRegions } from './effects/adding-items-into-area-engine.js';
         const $ = id => document.getElementById(id);
         const PREVIEW_DEBOUNCE_MS = 160;
         let cfg = exportConfig(DEFAULTS), controller = null, previewTimer = null, previewRequest = 0, disposed = false;
@@ -85,6 +300,305 @@
             return src.startsWith('img/') ? src : 'img/' + src;
         }
         const inheritedSource = params.get('imgUrl') || resolveMedia(inheritedName);
+        const modes={
+            count:['Count to','','Count each object as it appears.'],
+            add:['Start with','Add','The first set stays in place as new items arrive.'],
+            subtract:['Start with','Take away','Watch one object leave at a time.'],
+            multiply:['Groups','In each group','Each group arrives together. The number line jumps by the size of a group.'],
+            divide:['Share','Groups','Deal one item to each group in turn. Extra items go in a separate area.'],
+            compare:['First set','Second set','Compare the two sets with <, > or =.'],
+            back:['Start from','','Watch the objects disappear one by one, down to zero.'],
+            skip:['Steps','Count by','Each jump adds another equal group.'],
+            fraction:['Shaded parts','Equal parts','Choose how many equal parts to shade, or use a group of objects.']
+        };
+        const speech=Number(params.get('soundSeconds'));
+        const seconds=Number.isFinite(speech)&&speech>0?Math.round(speech*100)/100:8;
+        let lesson=normalizeLesson({mode:'count',seconds}),plan=lessonPlan(lesson);
+        let free=false,mountedFree=null,drawing=false,currentTime=0,running=false;
+        const mode=$('mode');
+        for(const [key,[name]] of Object.entries(LESSONS))mode.add(new Option(name,key));
+        mode.add(new Option('Free Movement','free'));
+        const narration=Number(params.get('countNarration'))||0;
+        const voiceRefs=new Map();
+        const voices=setupVoicePacks($('voicePanel'),{
+            keys:[...Array.from({length:145},(_,i)=>String(i)),...VOICE_KEYS],
+            styles:{count:'Count aloud',equation:'Read equation',both:'Count and read equation',question:'Question & answer'},
+            getVoices:localEffectVoices,
+            change:voice=>{
+                lesson.voice=voice;
+                if(voice)voice.narration=$('afterNarration').checked?narration:0;
+                $('narrationRow').hidden=!voice||!narration;
+                if(!free)updateLesson();
+            },
+            pause:()=>{if(!free)controller?.pause();}
+        });
+        $('afterNarration').onchange=()=>{
+            lesson.voice.narration=$('afterNarration').checked?narration:0;
+            updateLesson();
+        };
+        const gallery=$('lessonGallery');
+        let sampleId=null,sampleController=null;
+        function sample(id,animate=true){
+            sampleId=id;
+            $('sampleTitle').textContent=LESSONS[id][0];
+            for(const btn of $('samples').children)btn.setAttribute('aria-pressed',btn.dataset.mode===id);
+            const demo=$('galleryCanvas'),details={lesson:normalizeLesson({mode:id,seconds:4,wait:.55}),lessonPreview:true};
+            if(sampleController)sampleController.restart(details);
+            else sampleController=mount(demo,demo.getContext('2d'),details);
+            if(animate)sampleController.play();
+        }
+        for(const [key,[name]] of Object.entries(LESSONS)){
+            const button=document.createElement('button');button.dataset.mode=key;button.textContent=name;
+            button.onclick=()=>sample(key);
+            $('samples').append(button);
+        }
+        $('examples').onclick=()=>{
+            if(free)controller?.showState('final');else controller?.pause();
+            gallery.showModal();sample(lesson.mode,!matchMedia('(prefers-reduced-motion: reduce)').matches);
+        };
+        $('cancelSample').onclick=()=>gallery.close();
+        $('replaySample').onclick=()=>sampleController?.play();
+        gallery.onclose=()=>{sampleController?.();sampleController=null;};
+        $('useExample').onclick=()=>{gallery.close();chooseMode(sampleId,true);};
+        for(const [key,label] of Object.entries(OBJECTS)){
+            $('object').add(new Option(label,key));
+            const b=document.createElement('button');b.dataset.object=key;b.title=label;b.setAttribute('aria-label',label);
+            if(key==='custom')b.textContent='+ My image';
+            else {
+                const icon=document.createElement('canvas');icon.width=icon.height=128;
+                illustrate(icon.getContext('2d'),key);b.append(icon);
+            }
+            b.onclick=()=>{lesson.object=key;updateLesson();};$('objectList').append(b);
+        }
+        $('fitTime').hidden=!(speech>0);
+        $('fitTime').onclick=()=>{lesson.seconds=seconds;updateLesson();};
+        $('fitTime').textContent='Fit to slide · '+seconds+' s';
+        $('export').hidden=window.parent!==window;
+        $('placement').value=params.get('countLayer')==='foreground'?'foreground':'background';
+        function warning(text=''){$('warning').textContent=text;$('warning').hidden=!text;}
+        function chooseMode(id,example=false){
+            free=id==='free';drawing=false;
+            if(!free&&(example||id!==lesson.mode)){
+                const current=lesson;
+                lesson=normalizeLesson({mode:id,seconds:current.seconds,voice:current.voice,...(example?{}:{
+                    interactive:current.interactive,encourage:current.encourage,highlight:current.highlight,display:current.display,
+                    split:current.split,removal:current.removal,object:current.object,numbers:current.numbers,equation:current.equation,line:current.line,
+                    sound:current.sound,reveal:current.reveal,board:current.board,wait:current.wait,delay:current.delay
+                })});
+            }
+            run();
+            if(example)controller.play(lesson.voice?.narration||0);
+        }
+        mode.onchange=()=>chooseMode(mode.value);
+        function updateLesson(){
+            lesson=normalizeLesson(lesson);run();
+        }
+        for(const id of ['first','second','seconds','wait','delay']){
+            $(id).onchange=()=>{
+                const key=id==='first'?'a':id==='second'?'b':id,raw=Number($(id).value);
+                if($(id).value===''){refreshControls();return;}
+                const prev=lesson.b;
+                lesson[key]=raw;
+                if(key==='a'||key==='b')lesson.regions=[];
+                updateLesson();
+                if(lesson[key]!==raw||key==='a'&&prev!==lesson.b)warning('Values adjusted to fit the lesson. Check the numbers above.');
+            };
+        }
+        $('tenFrame').onchange=()=>{lesson.layout=$('tenFrame').checked?'ten':'auto';updateLesson();};
+        $('tryQuestion').onclick=()=>{drawing=false;guides();controller.ask();};
+        for(const id of ['shape','display','interactive','encourage','split','removal','missing','highlight','object','arrange','container','numbers','equation','line','reveal','sound','board']){
+            $(id).onchange=()=>{
+                const field=$(id);
+                lesson[id==='arrange'?'layout':id]=field.type==='checkbox'?field.checked:field.value;
+                if(id==='interactive'&&field.checked){lesson.reveal=true;lesson.equation=true;}
+                if(id==='missing'&&field.value!=='result')lesson.equation=true;
+                updateLesson();
+            };
+        }
+        function displayTime(t,playing){
+            if(free)return;
+            currentTime=t;running=playing;
+            $('clock').textContent=t.toFixed(1)+' / '+plan.duration+' s';
+            $('timeline').value=t;
+            $('playBtn').textContent=playing?'Ⅱ Pause':t>=plan.duration?'▶ Play':t>0?'▶ Resume':'▶ Play';
+            $('topStatus').textContent=t>=plan.duration?'Final slide':lessonFrame(plan,t).waiting?'Think time':playing?'Playing':'Preview';
+        }
+        $('playBtn').onclick=()=>{
+            if(running)controller.pause();
+            else {drawing=false;guides();controller.play(currentTime>=plan.duration?(lesson.voice?.narration||0):currentTime);}
+        };
+        $('restart').onclick=()=>{drawing=false;guides();controller.play(lesson.voice?.narration||0);};
+        $('timeline').oninput=e=>controller.seek(Number(e.target.value));
+        $('answer').onclick=()=>controller.showState('final');
+        function jump(direction){
+            const times=[0];
+            for(let i=1;i<=plan.steps;i++)times.push(plan.beats?.[i-1].land??plan.intro+(plan.last-plan.intro)*i/plan.steps);
+            times.push(plan.duration);
+            const t=direction>0?times.find(t=>t>currentTime+.0001):times.reverse().find(t=>t<currentTime-.0001);
+            if(t!=null)controller.seek(t);
+        }
+        $('next').onclick=()=>jump(1);$('previous').onclick=()=>jump(-1);
+        $('areas').ontoggle=()=>{if(!$('areas').open){drawing=false;guides();}};
+        $('drawArea').onclick=()=>{drawing=!drawing;controller.showState('final');guides();};
+        $('selectedArea').onchange=guides;
+        $('resetAreas').onclick=()=>{lesson.regions=[];drawing=false;run();};
+        // Generated lessons are ordinary editable effects. Only the previewed
+        // batch is committed, and never by the single-lesson Apply button.
+        const exerciseDialog=$('exerciseDialog');
+        let batch=[],practice=null,exerciseIndex=0,saving=false;
+        const inEditor=window.parent!==window&&params.has('countLayer');
+        function showExercise(index){
+            exerciseIndex=index;
+            const surface=$('practiceCanvas'),item=batch[index];
+            const config={...previewConfig(),lesson:item.c,lessonPreview:true,onResize:null};
+            if(practice)practice.restart(config);
+            else practice=mount(surface,surface.getContext('2d'),config);
+            $('exerciseTitle').textContent=LESSONS[lesson.mode][0]+' · '+(index+1)+' of '+batch.length;
+            $('prevExercise').disabled=index===0;
+            $('nextExercise').disabled=index===batch.length-1;
+            for(const [i,button] of [...$('exerciseList').children].entries())button.setAttribute('aria-pressed',i===index);
+            if(item.c.interactive)practice.ask();
+        }
+        function makeSet(){
+            if(saving)return;
+            const settings={min:$('rangeMin').value,max:$('rangeMax').value,level:$('level').value,count:$('quantity').value};
+            if(!['quantity','rangeMin','rangeMax'].every(id=>$(id).value!==''&&$(id).checkValidity())){
+                $('generatorNote').textContent='Enter whole numbers from 0 to 144 and 1–30 exercises.';return;
+            }
+            batch=generateExercises(lesson,settings).map(lessonPlan);
+            if(!batch.length){$('generatorNote').textContent='No exercises fit these settings. Widen the range or change the operation.';return;}
+            $('generatorNote').textContent='';
+            controller.pause();
+            $('exerciseList').replaceChildren();
+            const missing=new Set();
+            batch.forEach((entry,index)=>{
+                const button=document.createElement('button');
+                button.textContent=(index+1)+'. '+entry.answer;
+                button.onclick=()=>showExercise(index);
+                $('exerciseList').append(button);
+                for(const key of entry.missing||[])missing.add(key);
+            });
+            $('exerciseInfo').textContent=(inEditor?'Adds new slides after this one using its visuals, without the original narration or caption.':'Play each practice question here or download the effect settings.')+
+                (missing.size?' Missing recordings or words — '+[...missing].slice(0,10).join(', ')+'.':'');
+            $('addExercises').textContent=inEditor?'Add '+batch.length+(batch.length===1?' slide':' slides'):'Download set';
+            if(!exerciseDialog.open)exerciseDialog.showModal();
+            showExercise(0);
+        }
+        $('makeExercises').onclick=$('remix').onclick=makeSet;
+        $('playExercise').onclick=()=>practice.play();
+        $('nextExercise').onclick=()=>showExercise(exerciseIndex+1);
+        $('prevExercise').onclick=()=>showExercise(exerciseIndex-1);
+        $('cancelExercises').onclick=()=>{if(!saving)exerciseDialog.close();};
+        exerciseDialog.oncancel=e=>{if(saving)e.preventDefault();};
+        exerciseDialog.onclose=()=>{practice?.();practice=null;batch=[];};
+        $('addExercises').onclick=async()=>{
+            if(saving)return;
+            saving=true;$('addExercises').disabled=true;practice.pause();
+            try{
+                const exercises=batch.map(entry=>({duration:entry.duration,effect:definitionFor(entry.c,entry)}));
+                if(!inEditor){
+                    const link=document.createElement('a');
+                    link.href=URL.createObjectURL(new Blob([JSON.stringify(exercises)],{type:'application/json'}));
+                    link.download='practice-set.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+                    return;
+                }
+                const saved=new Map();
+                for(const {effect} of exercises){
+                    const voice=effect.config.lesson.voice;
+                    for(const clip of Object.values(voice?.clips||{})){
+                        const original=clip.src;
+                        if(!saved.has(original)){
+                            await saveEffectVoice({type:'pack',clips:{item:clip}});
+                            saved.set(original,clip.src);
+                        }
+                        clip.src=saved.get(original);
+                    }
+                }
+                window.parent.postMessage({engine:'adding-items-into-area',exercises},'*');
+            }catch(error){$('exerciseInfo').textContent=error.message;}
+            finally{saving=false;$('addExercises').disabled=false;}
+        };
+
+        function lessonControls(){
+            plan=lessonPlan(lesson);lesson=plan.c;
+            const [labelA,labelB,help]=modes[lesson.mode],limits=lessonLimits(lesson.mode,lesson.a);
+            $('aLabel').textContent=labelA;$('bLabel').textContent=labelB;$('secondField').hidden=!labelB;
+            for(const [id,value,min,max] of [['first',lesson.a,limits.minA,limits.maxA],['second',lesson.b,limits.minB,limits.maxB]]){
+                $(id).value=value;$(id).min=min;$(id).max=max;
+            }
+            const m=lesson.mode,fraction=m==='fraction',diagram=fraction&&lesson.shape!=='objects';
+            $('fractionTools').hidden=!fraction;
+            $('objectLabel').parentElement.hidden=diagram;
+            $('tenRow').hidden=diagram;
+            $('tenFrame').checked=lesson.layout==='ten';
+            $('container').parentElement.querySelector('label[for=container]').hidden=$('container').hidden=lesson.layout==='ten';
+            $('line').parentElement.hidden=fraction;
+            $('areas').hidden=diagram;
+            $('gapField').hidden=!['add','subtract','multiply','divide','skip'].includes(m);
+            for(const option of $('missing').options){
+                option.hidden=option.value!=='result'&&(m==='skip'?option.value!=='term':option.value==='term');
+                option.disabled=option.value==='term'&&lesson.a<3||
+                    option.value!=='result'&&m==='divide'&&plan.rem>0||
+                    option.value==='second'&&!lesson.a&&(m==='divide'||m==='multiply');
+            }
+            $('splitRow').hidden=m!=='add';$('takeField').hidden=!plan.take;
+            for(const key of ['shape','display','missing','removal'])$(key).value=lesson[key];
+            for(const key of ['interactive','encourage','highlight','split'])$(key).checked=lesson[key];
+            $('tryControls').hidden=!lesson.interactive;
+            $('reveal').parentElement.hidden=lesson.interactive;
+            $('encourageHint').hidden=!lesson.encourage||!!lesson.voice;
+            $('generateMode').textContent=LESSONS[m][0]+' · whole numbers in the selected range';
+            $('sum').textContent=plan.answer;
+            $('lessonHelp').textContent=help;
+            $('object').value=lesson.object;$('arrange').value=lesson.layout;$('container').value=lesson.container;
+            for(const b of $('objectList').children)b.setAttribute('aria-pressed',lesson.object===b.dataset.object);
+            for(const id of ['line','numbers','equation','reveal','sound','board'])$(id).checked=lesson[id];
+            for(const id of ['seconds','wait','delay'])$(id).value=lesson[id];
+            $('wait').max=Math.min(30,lesson.seconds*.6);$('delay').max=lesson.seconds*.25;
+            $('waitField').hidden=$('answer').hidden=!lesson.reveal;
+            $('timeline').max=plan.duration;
+            if($('speakNumbers').checked){
+                const speechPlan=lesson.voice?plan:lessonPlan({...lesson,voice:{style:$('speechStyle').value}});
+                const extension=lesson.voice&&speech>0&&plan.duration>seconds+.001?
+                    'Applying will extend the slide to '+plan.duration.toFixed(2)+' s for speech.':
+                    plan.duration>lesson.seconds?'Speech needs '+plan.duration.toFixed(2)+' s.':'';
+                voices.describe(speechPlan.needed,speechPlan.missing,extension);
+            }
+            $('lessonTitle').textContent=LESSONS[lesson.mode][0];
+            const answerTime=lesson.interactive?'Wait for a correct answer':lesson.reveal?'Answer at '+plan.finish.toFixed(1)+' s':'Answer hidden';
+            const shortWait=lesson.reveal&&lesson.wait>plan.finish-plan.last+.001;
+            const timeHelp=shortWait?'Think time shortened to fit. Increase the duration to allow more time.':
+                plan.steps>(plan.last-plan.intro)*4?'For slower counting, allow more time.':'Playback follows the slide clock.';
+            $('speedHelp').textContent=answerTime+' · '+plan.steps+(plan.steps===1?' step. ':' steps. ')+timeHelp;
+            const old=Number($('selectedArea').value)||0;
+            $('selectedArea').replaceChildren();
+            plan.counts.forEach((_,i)=>$('selectedArea').add(new Option(plan.rem&&i===lesson.b?'Left over':'Area '+(i+1),i)));
+            $('selectedArea').value=Math.min(old,plan.counts.length-1);
+        }
+        function showMode(){
+            mode.value=free?'free':lesson.mode;
+            $('free').hidden=!free;$('placementGroup').hidden=!free;
+            for(const id of ['teaching','numbersPanel','transport'])$(id).hidden=free;
+            const slot=free?$('freeSlot'):$('customSlot');
+            if($('itemImage').parentNode!==slot)slot.append($('itemImage'));
+            $('itemImage').hidden=!free&&lesson.object!=='custom';
+            $('clearItem').textContent=free?'Use default items':'Use apples';
+            if(free){$('lessonTitle').textContent='Free Movement';$('topStatus').textContent='';}
+            else lessonControls();
+        }
+        function drawRegions(rect){
+            $('drawArea').setAttribute('aria-pressed',drawing);
+            if(!drawing||!plan)return;
+            const stage=lessonStage(lesson,rect.width,rect.height);
+            lessonRegions(plan,stage.w,stage.h).forEach((r,i)=>{
+                const el=document.createElementNS('http://www.w3.org/2000/svg','rect');
+                const chosen=Number($('selectedArea').value)===i;
+                const props={x:stage.x+r.x*stage.w,y:stage.y+r.y*stage.h,width:r.w*stage.w,height:r.h*stage.h,
+                    stroke:chosen?'#e06427':'#168ba5',fill:'none','stroke-width':chosen?3:1.5,'stroke-dasharray':'6 4'};
+                for(const [k,v] of Object.entries(props))el.setAttribute(k,v);
+                overlay.append(el);
+            });
+        }
         function valueAt(key) { return key.split('.').reduce((value, part) => value[part], cfg); }
         function setAt(key, value) {
             const parts = key.split('.');
@@ -127,6 +641,8 @@
         select('states', 'initialState', 'Initial slide', [['hidden', 'Items appear when thrown'], ['origins', 'Items wait at origin points']]);
         select('states', 'finalState', 'Final slide', [['settled', 'Keep items in the rectangle'], ['hidden', 'Clear items after the last throw']]);
         function refreshControls() {
+            showMode();
+            if(!free){guides();return;}
             bindings.forEach(refresh => refresh());
             const seconds = cfg.startDelay + (cfg.count * cfg.duration + (cfg.count - 1) * cfg.gap) / cfg.speed;
             $('sequenceSummary').textContent = `${cfg.count} items · ${seconds.toFixed(1)} seconds including start delay`;
@@ -166,6 +682,10 @@
             // Static vector guides stay crisp without an extra raster surface.
             const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
             overlay.setAttribute('viewBox', `0 0 ${w} ${h}`); overlay.replaceChildren();
+            canvas.classList.toggle('drawing',free||drawing);
+            $('guideHint').textContent=free?'Place the target and choose where the items come from.':
+                drawing?'Drag a rectangle for the selected container.':'Use the arrows to step through the lesson, or press Play.';
+            if(!free){drawRegions(rect);return;}
             if (!$('guides').checked) return;
             function shape(tag, attrs) {
                 const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -189,9 +709,21 @@
         function run() {
             if (disposed) return;
             ++previewRequest; clearTimeout(previewTimer); previewTimer = null;
-            if (!controller) controller = mount(canvas, ctx, previewConfig());
-            else controller.restart(previewConfig());
+            warning();
+            if(mountedFree!==free){controller?.();controller=null;mountedFree=free;}
             refreshControls();
+            const config=previewConfig();
+            if(!free)Object.assign(config,{lesson,lessonPreview:true,onLessonTime:displayTime,onQuestion:()=>{$('topStatus').textContent='Choose an answer';},onLessonWarning:warning,onSpeechWarning:voices.status});
+            if(!controller)controller=mount(canvas,ctx,config);
+            else controller.restart(config);
+            if(!free&&lesson.regions.length){
+                const stage=lessonStage(lesson,canvas.width,canvas.height);
+                const areas=lessonRegions(plan,stage.w,stage.h);
+                if(areas.some((a,i)=>areas.slice(0,i).some(b=>
+                    a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h))){
+                    warning('Some containers overlap. Move them apart or reset their positions.');
+                }
+            }
         }
         function schedulePreview() {
             const request = ++previewRequest; clearTimeout(previewTimer);
@@ -203,18 +735,37 @@
             if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') || value.includes('\\') || value.split('/').includes('..')) return '';
             return value.startsWith('img/') ? value : 'img/' + value;
         }
-        function getExportJSON() {
-            const config = exportConfig(cfg);
+        function getExportJSON(){return definitionFor(lesson,plan);}
+        function definitionFor(source,entry){
+            const config = free?exportConfig(cfg):{lesson:normalizeLesson(source)};
+            const voice=config.lesson?.voice;
+            if(voice){
+                voice.clips=Object.fromEntries(entry.needed.filter(k=>voice.clips[k]).map(k=>{
+                    const clip=voice.clips[k];
+                    return [k,{...clip,src:voiceRefs.get(clip.src)||clip.src}];
+                }));
+            }
             config.imgSrc = $('useSlideImage').checked ? '' : safeReference(window.name1, cfg.imgSrc);
-            config.imgSrc2 = safeReference(window.name2, cfg.imgSrc2);
-            return { enabled: true, name: 'Adding items into area', engine: 'adding-items-into-area', config };
+            config.imgSrc2 = free||source.object==='custom'?safeReference(window.name2,cfg.imgSrc2):'';
+            return { enabled: true, name: 'Count & Calculate', engine: 'adding-items-into-area', maker:'effects/adding-items-into-area-maker.html', config };
         }
         function loadEditConfig(config) {
-            cfg = exportConfig(config);
+            drawing=false;free=!config?.lesson;
+            lesson=normalizeLesson(config?.lesson||{seconds});
+            cfg=exportConfig({...config,lesson:null});
             $('useSlideImage').checked = !cfg.imgSrc; $('backgroundOverride').hidden = !cfg.imgSrc;
             window.name1 = cfg.imgSrc; window.name2 = cfg.imgSrc2;
             window.img1Data = config?.preloadedData1 || resolveMedia(cfg.imgSrc);
             window.img2Data = config?.preloadedData2 || resolveMedia(cfg.imgSrc2);
+            voiceRefs.clear();
+            for(const clip of Object.values(lesson.voice?.clips||{})){
+                if(clip.src.startsWith('speech/')&&window.top.effectVoiceURL){
+                    const url=window.top.effectVoiceURL(clip.src);
+                    voiceRefs.set(url,clip.src);clip.src=url;
+                }
+            }
+            $('afterNarration').checked=!lesson.voice||lesson.voice.narration>0;
+            voices.restore(lesson.voice);
             rebuildOrigins(); refreshControls(); run();
         }
         $('runBtn').onclick = run;
@@ -224,14 +775,21 @@
         $('selectedOrigin').onchange = guides; $('guides').onchange = guides;
         $('placement').onchange = run;
         $('useSlideImage').onchange = () => { $('backgroundOverride').hidden = $('useSlideImage').checked; run(); };
-        $('clearItem').onclick = () => { cfg.imgSrc2 = ''; window.name2 = window.img2Data = ''; $('img2Input').value = ''; $('overrideContainer2').replaceChildren(); run(); };
+        $('clearItem').onclick = () => { if(!free)lesson.object='apple';cfg.imgSrc2 = ''; window.name2 = window.img2Data = ''; $('img2Input').value = ''; $('overrideContainer2').replaceChildren(); run(); };
         let dragStart = null;
         function pointer(event) {
             const r = canvas.getBoundingClientRect();
             return { x: Math.max(0, Math.min(1, (event.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (event.clientY - r.top) / r.height)) };
         }
+        function regionPoint(event){
+            const r=canvas.getBoundingClientRect(),s=lessonStage(lesson,r.width,r.height);
+            return {x:Math.max(0,Math.min(1,(event.clientX-r.left-s.x)/s.w)),
+                y:Math.max(0,Math.min(1,(event.clientY-r.top-s.y)/s.h))};
+        }
         canvas.onpointerdown = event => {
-            dragStart = pointer(event); canvas.setPointerCapture(event.pointerId);
+            if(!free&&!drawing||!event.isPrimary||event.button!==0)return;
+            dragStart = free?pointer(event):regionPoint(event); canvas.setPointerCapture(event.pointerId);
+            if(!free)return;
             if ($('drawMode').value === 'origin') {
                 const index = Number($('selectedOrigin').value);
                 if (index === 0) cfg.origin = dragStart; else cfg.origins[index - 1] = dragStart;
@@ -239,18 +797,39 @@
             }
         };
         canvas.onpointermove = event => {
-            if (!dragStart || $('drawMode').value !== 'area') return;
+            if(!dragStart)return;
+            if(!free){
+                const p=regionPoint(event);
+                const region={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};
+                if(region.w<.05||region.h<.08)return;
+                const index=Number($('selectedArea').value);
+                lesson.regions[index]=region;
+                plan.c.regions=lesson.regions;guides();
+                return;
+            }
+            if ($('drawMode').value !== 'area') return;
             const end = pointer(event);
             cfg.area = { width: Math.abs(end.x - dragStart.x), height: Math.abs(end.y - dragStart.y) };
             cfg.position = { x: (end.x + dragStart.x) / 2, y: (end.y + dragStart.y) / 2 };
             cfg = exportConfig(cfg); refreshControls(); schedulePreview();
         };
-        canvas.onpointerup = canvas.onpointercancel = () => { dragStart = null; schedulePreview(); };
+        canvas.onpointerup = canvas.onpointercancel = event => {
+            if(!dragStart)return;
+            if(!free)canvas.onpointermove(event);
+            dragStart=null;
+            if(free)schedulePreview();else run();
+        };
         const observer = new ResizeObserver(guides); observer.observe(canvas);
         window.MakerAPI = { run, getExportJSON, loadEditConfig };
+        window.MakerAPI.prepareExport=async definition=>{
+            const voice=definition.config.lesson?.voice;
+            if(!voice)return;
+            if(plan.duration>seconds+.001)definition.voiceSlideSeconds=plan.duration;
+            await saveEffectVoice(voice);
+        };
         window.run = schedulePreview;
         window.addEventListener('pagehide', () => {
-            disposed = true; ++previewRequest; clearTimeout(previewTimer); observer.disconnect(); controller?.(); controller = null;
+            practice?.();voices.close();sampleController?.();disposed = true; ++previewRequest; clearTimeout(previewTimer); observer.disconnect(); controller?.(); controller = null;
         }, { once: true });
         rebuildOrigins(); refreshControls(); run();
     </script>

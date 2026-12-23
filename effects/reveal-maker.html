@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <base href="../">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reveal &amp; Hide</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:308px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        #directions button{font-size:15px}
+        #shapes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+        #shapes button{display:grid;place-items:center;gap:4px;padding:7px 0;font-size:12px}
+        #shapes svg{width:26px;height:26px;fill:currentColor;color:#a8bed9}
+        #shapes button[aria-pressed=true] svg{color:#69e5cc}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #fields label,#coordinates label{display:block}
+        #status{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:#0a1220}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;touch-action:none;cursor:crosshair;background-color:#101e30;
+            background-image:conic-gradient(#21344a 25%,transparent 0 50%,#21344a 0 75%,transparent 0);background-size:24px 24px}
+        #reference:not([hidden])+#cvs{background:none}
+        #pin{position:absolute;pointer-events:none;transform:translate(-50%,-50%);color:white;display:grid;place-items:center;
+            width:28px;height:28px;background:#082436bd;border:2px solid #70ffe4;box-shadow:0 0 0 1px #081629;border-radius:50%;font-size:20px;line-height:1}
+        #blank{position:relative;max-width:330px;text-align:center;padding:16px}
+        #blank p{margin:10px 0 16px}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:56px}
+        #timeline{flex:1;min-width:90px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:12px;text-align:center}
+        #modeTitle{font-size:16px;font-weight:650}
+        #reverse{font-size:12px;padding:6px 12px}
+        #export{display:grid;gap:8px}
+        @media(max-width:890px){body{grid-template-columns:260px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:50vh;gap:5px}#help{display:none}}
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2>Reveal &amp; Hide</h2>
+        <div class="group">
+            <div class="row" id="directions">
+                <button id="reveal">Reveal</button><button id="hide">Hide</button>
+            </div>
+            <label class="check" id="outwardRow" hidden><input type="checkbox" id="outward">Erase from the center</label>
+            <div id="shapes" role="group" aria-label="Opening shape"></div>
+            <label for="softness">Soft edge <output id="edgeValue"></output></label>
+            <input type="range" id="softness" min="0" max="45">
+        </div>
+        <div class="group">
+            <div class="bar"><h3>Timing</h3><button class="small" id="fit">Fit to slide</button></div>
+            <div class="row" id="fields">
+                <label>Delay (s)<input id="delay" type="number" min="0" max="86400" step="any"></label>
+                <label>Duration (s)<input id="duration" type="number" min=".05" max="86400" step="any"></label>
+            </div>
+            <label for="easing">Speed</label>
+            <select id="easing"><option value="smooth">Smooth</option><option value="linear">Constant</option><option value="in">Accelerate</option><option value="out">Slow down</option></select>
+            <label class="check"><input id="reverseAfter" type="checkbox"><span id="returnLabel">Hide again</span></label>
+            <label id="holdRow">Hold before return (s)<input id="hold" type="number" min="0" max="86400" step="any"></label>
+            <p id="status" role="status"></p>
+        </div>
+        <div class="group">
+            <div class="bar"><h3>Origin</h3><button class="small" id="center">Reset to center</button></div>
+            <div class="row" id="coordinates">
+                <label>Across (%)<input id="x" type="number" min="0" max="100" step="any"></label>
+                <label>Down (%)<input id="y" type="number" min="0" max="100" step="any"></label>
+            </div>
+        </div>
+        <details class="group">
+            <summary>Advanced settings</summary>
+            <label for="glow">Edge glow <output id="glowValue"></output></label>
+            <input id="glow" type="range" min="0" max="100">
+            <label for="rotation">Shape rotation <output id="turnValue"></output></label>
+            <input id="rotation" type="range" min="-360" max="360">
+            <label for="zoom">Image zoom <output id="zoomValue"></output></label>
+            <input id="zoom" type="range" min="0" max="100">
+            <label>Pause halfway (s)<input type="number" id="pause" min="0" max="86400" step="any"></label>
+        </details>
+        <div class="group">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Choose image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
+        </div>
+        <div class="group" id="export"><input id="filename" aria-label="Filename" type="text" value="reveal.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar"><span id="modeTitle">Reveal</span><button id="reverse">⇄ Reverse</button></div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540" hidden></canvas>
+            <div id="pin" hidden aria-hidden="true">+</div>
+            <div id="blank"><h2>Choose an image</h2><p class="hint">A circular opening will reveal it from the center.</p><button id="browse" class="run">Choose image</button></div>
+        </div>
+        <p id="help" class="hint">Click or drag on the image to move the origin. The checkerboard represents transparency.</p>
+        <div class="group" id="transport">
+            <button id="start">Start</button><button class="run" id="runBtn">▶ Play</button><button id="end">End</button>
+            <input type="range" id="timeline" min="0" max="2" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
+    <script type="module">
+        import { mount, revealSettings, revealLength, SHAPES } from './effects/reveal-engine.js';
+
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const slide=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const embedded=window.parent!==window;
+        let cfg=revealSettings({duration:slide>0?Math.min(slide,2):2});
+        let renderer=null,src='',saved='',ready=false,playing=false,disposed=false;
+        let queued=null,drag=null,time=cfg.duration/2,dirty=false;
+        const icons=[
+            'M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22',
+            'M2 2h20v20H2Z','M12 0L24 12 12 24 0 12Z',
+            'M12 0L15.5 8 24 9 18 15 19.5 24 12 19.5 4.5 24 6 15 0 9 8.5 8Z',
+            'M12 22C-11 7 5 -5 12 5C19 -5 35 7 12 22',
+            'M8 4Q12 -3 16 4Q25 3 21 12Q25 21 16 20Q12 27 8 20Q-1 21 3 12Q-1 3 8 4'
+        ];
+        for(const [index,shape] of SHAPES.entries()){
+            const b=document.createElement('button');
+            b.dataset.shape=shape;
+            b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[index]+'"/></svg>'+shape[0].toUpperCase()+shape.slice(1);
+            b.onclick=()=>{cfg.shape=shape;refresh(true);};
+            $('shapes').append(b);
+        }
+        // The slideshow fits the foreground inside the background's aspect ratio.
+        function layout(){
+            if(!ready)return;
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth && ref.naturalHeight){
+                const scale=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*scale;
+                h=ref.naturalHeight*scale;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';
+            canvas.style.height=canvas.height*scale+'px';
+            locate();
+        }
+        function locate(){
+            if(!ready)return;
+            const c=canvas.getBoundingClientRect(),s=$('stage').getBoundingClientRect();
+            $('pin').style.left=(c.left-s.left+c.width*cfg.x/100)+'px';
+            $('pin').style.top=(c.top-s.top+c.height*cfg.y/100)+'px';
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('pin').hidden=!ready||running;
+            $('runBtn').textContent=running?'Ⅱ Pause':t>0&&t<revealLength(cfg)&&!dirty?'▶ Resume':'▶ Play';
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(2)+' / '+revealLength(cfg).toFixed(2)+' s';
+        }
+        function fields(){
+            const hide=cfg.mode==='hide';
+            $('modeTitle').textContent=(hide?'Hide':'Reveal')+' · '+cfg.shape[0].toUpperCase()+cfg.shape.slice(1);
+            for(const id of ['reveal','hide'])$(id).setAttribute('aria-pressed',id===cfg.mode);
+            for(const b of $('shapes').children)b.setAttribute('aria-pressed',b.dataset.shape===cfg.shape);
+            $('holdRow').hidden=!cfg.reverseAfter;
+            $('outwardRow').hidden=!hide;
+            $('returnLabel').textContent=hide?'Reveal again':'Hide again';
+            $('rotation').disabled=cfg.shape==='circle';
+            for(const id of ['softness','duration','delay','x','y','zoom','glow','pause','hold','rotation','easing'])$(id).value=cfg[id];
+            for(const id of ['reverseAfter','outward'])$(id).checked=cfg[id];
+            $('edgeValue').textContent=cfg.softness+'%';
+            $('glowValue').textContent=cfg.glow+'%';
+            $('turnValue').textContent=cfg.rotation+'°';
+            $('zoomValue').textContent=cfg.zoom+'%';
+            $('timeline').max=revealLength(cfg);
+            $('fit').hidden=!(slide>0);
+            $('status').textContent=slide>0&&revealLength(cfg)>slide+.001?'This effect runs past the '+slide.toFixed(2)+' s slide. Fit it or shorten the timing.':'';
+            for(const id of ['runBtn','timeline','start','end'])$(id).disabled=!ready;
+            locate();
+        }
+        function flush(){
+            if(queued===null)return;
+            cancelAnimationFrame(queued);
+            queued=null;
+            renderer?.update(cfg,time);
+        }
+        function refresh(animate=false){
+            if(playing)renderer?.pause();
+            cfg=revealSettings(cfg);
+            dirty=true;time=cfg.delay+cfg.duration/2;
+            fields();display(time,false);
+            if(queued===null)queued=requestAnimationFrame(flush);
+            if(animate){flush();if(ready){dirty=false;renderer.play();}}
+        }
+        function run(){
+            if(disposed)return;
+            const next=window.img1Data||window.imgData||'';
+            if(next===src)return;
+            renderer?.();renderer=null;ready=false;src=next;
+            canvas.hidden=true;$('blank').hidden=false;$('pin').hidden=true;
+            if(!src){fields();return;}
+            renderer=mount(canvas,ctx,{...cfg,imgSrc:src,revealPreview:true,onRevealTime:display,
+                onReady(){ready=true;$('blank').hidden=true;canvas.hidden=false;layout();fields();display(time,false);},
+                onError(){$('blank').querySelector('p').textContent='The image could not be opened. Choose another image.';fields();}
+            });
+            refresh();
+        }
+        function direction(mode){cfg.mode=mode;refresh(true);}
+        $('hide').onclick=()=>direction('hide');
+        $('reveal').onclick=()=>direction('reveal');
+        $('reverse').onclick=()=>direction(cfg.mode==='reveal'?'hide':'reveal');
+        $('center').onclick=()=>{cfg.x=cfg.y=50;refresh();};
+        $('fit').onclick=()=>{
+            const legs=cfg.reverseAfter?2:1;
+            const available=slide-cfg.delay-(cfg.reverseAfter?cfg.hold:0)-legs*cfg.pause;
+            if(available<.05*legs){$('status').textContent='Shorten the delay, pause or hold to leave time for the movement.';return;}
+            cfg.duration=available/legs;refresh();
+        };
+        for(const key of ['delay','duration','pause','hold','x','y','glow','softness','rotation','zoom','easing','outward','reverseAfter']){
+            const field=$(key);
+            field.addEventListener(field.type==='range'?'input':'change',()=>{
+                cfg[key]=field.type==='checkbox'?field.checked:field.value;
+                refresh();
+            });
+        }
+        function move(e){
+            const rect=canvas.getBoundingClientRect();
+            cfg.x=Math.round((e.clientX-rect.left)*1000/rect.width)/10;
+            cfg.y=Math.round((e.clientY-rect.top)*1000/rect.height)/10;
+            refresh();
+        }
+        canvas.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            drag=e.pointerId;canvas.setPointerCapture(drag);move(e);
+        };
+        canvas.onpointermove=e=>{if(e.pointerId===drag)move(e);};
+        canvas.onlostpointercapture=()=>{drag=null;};
+        function seek(t){flush();dirty=false;renderer?.seek(t);}
+        $('start').onclick=()=>seek(0);
+        $('end').onclick=()=>seek(revealLength(cfg));
+        $('timeline').oninput=()=>seek(Number($('timeline').value));
+        $('runBtn').onclick=()=>{
+            if(playing){renderer.pause();return;}
+            const offset=dirty||time>=revealLength(cfg)?0:time;
+            flush();dirty=false;renderer.play(offset);
+        };
+        $('choose').onclick=$('browse').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=embedded;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();$('help').textContent='Drag the origin to move it. The slide background appears behind this layer.';};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        function imageRef(name){
+            const file=String(name||'').replace(/^img\//,'');
+            return file&&!/[\\/:]/.test(file)&&file!=='.'&&file!=='..'?'img/'+file:'';
+        }
+        window.MakerAPI={
+            run, onImageLoaded:run,
+            loadEditConfig(input){
+                saved=imageRef(input?.imgSrc);
+                cfg=revealSettings(input);
+                run();refresh();
+            },
+            getExportJSON(){
+                return {enabled:true,name:'Reveal & Hide',engine:'reveal',maker:'effects/reveal-maker.html',
+                    config:{...cfg,imgSrc:imageRef(window.name1||window.imgName)||saved}};
+            }
+        };
+        window.run=run;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;observer.disconnect();
+            if(queued!==null)cancelAnimationFrame(queued);
+            renderer?.();
+        },{once:true});
+        refresh();run();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

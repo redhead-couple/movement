@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<title>Magnify &amp; Explore</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="studio/maker/maker-theme.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323;color:#f0f7ff}
+.sidebar{padding:14px;gap:12px;background:#122036;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+main{display:flex;flex-direction:column;gap:12px;padding:15px;min-width:0;min-height:0}
+h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+summary{cursor:pointer}summary::marker{color:#64e7db}
+.group{border:1px solid #314560;background:#0d192c;border-radius:11px;padding:12px}
+.row,.bar{display:flex;gap:7px;align-items:center}
+.row>*{flex:1;min-width:0}
+.bar{justify-content:space-between;flex-wrap:wrap}
+label,p{font-size:13px;color:#c8d5e7;line-height:1.4}
+label{align-items:center;margin:10px 0 4px;gap:6px}
+button,select,input{accent-color:#64e7db;font-family:inherit}
+button,select,input[type=number]{background:#192d49;border:1px solid #405778;border-radius:7px;padding:8px;color:#f4f8ff;font-size:13px;margin:0}
+button:hover:not(:disabled){background:#254875}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+button.run{background:#2260df;border-color:#508cff}
+:focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+select{width:auto;max-width:66%}
+input[type=number]{width:84px}
+input[type=range]{margin:0}
+input[type=color]{width:54px;height:30px;background:none;border:0;cursor:pointer}
+output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
+#presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+#presets button{display:grid;gap:5px;padding:4px 3px 6px;font-size:12px;min-width:0}
+.check{justify-content:flex-start;cursor:pointer}
+.check input{width:15px;height:15px;margin:0}
+#stage{flex:1;min-height:0;contain:size;border-radius:12px;background:#070e1c}
+#reference{position:absolute;width:97%;height:97%;object-fit:contain;pointer-events:none}
+#picture{position:relative;flex:none;max-width:97%;max-height:97%}
+#picture.grid{background:repeating-conic-gradient(#253245 0 25%,#1d2839 0 50%) 0 0/26px 26px}
+#cvs,#guide{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none}
+#guide{touch-action:none;cursor:crosshair;outline-offset:3px}
+#help{text-align:center}
+#description,#timingHint{font-size:12px;margin-top:9px}
+#transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+#timeline{flex:1;width:auto;min-width:80px}
+#clock{font-size:12px;white-space:nowrap}
+#transport button,.bar button,#controls button,#empty button{width:auto}
+#controls{display:flex;gap:6px;flex-wrap:wrap}
+#warning{color:#ffd18b}
+#warning:empty{display:none}
+#presets{grid-template-columns:repeat(6,minmax(0,1fr))}
+#presets button{grid-column:span 2;place-items:center;padding:6px 1px;gap:3px}
+#presets button:nth-child(n+4){grid-column:span 3}
+#presets svg{width:54px;height:32px}
+#overrideContainer1,#overrideContainer2{overflow-wrap:anywhere}
+#imageGroup .row,#advanced .row,#sync .row,#routeTools{margin-top:8px}
+#secondary{border-top:1px solid #354761;margin-top:10px;padding-top:3px}
+#advanced p,#sync p,#secondary p,#help{font-size:12px;margin-top:7px}
+#speech{width:100%;height:36px;margin-top:8px}
+#stopList{display:flex;align-items:center;gap:6px;overflow:auto;scrollbar-width:thin;padding:3px 1px;min-height:44px}
+#stopList button{flex:none;width:auto;font-size:12px;font-variant-numeric:tabular-nums}
+#stopList span{color:#a5c2df}
+#stopList button[aria-pressed=true] span{color:#8cebe1}
+#guide{user-select:none}
+#guide path{stroke-linecap:round;stroke-linejoin:round;fill:none}
+#guide text{font:600 12px 'Segoe UI',sans-serif}
+#guide:focus-visible{outline-offset:0}
+#empty{max-width:260px;padding:18px;text-align:center}
+#openImage{margin-top:12px}
+#routeTools button{padding:8px 3px}
+#help{margin:0;min-height:18px}
+#status{font-size:12px;max-width:70%;overflow-wrap:anywhere}
+#mark{color:#8cebe1}
+#stopPanel,#alignPanel{margin-top:10px;padding-top:10px;border-top:1px solid #314560}
+#stopPanel summary,#alignPanel summary{color:#9deae0}
+#stopPanel p,#alignPanel p,#lenses p,#glassHint{font-size:12px;line-height:1.45;margin-top:7px}
+#alignPanel .row,#lenses .row{margin-top:8px}
+#lenses button,#alignPanel button,#sync button{font-size:12px;padding:8px 4px}
+#stopPanel button,#suggest{margin-top:9px}
+#suggest{border-color:#407782;color:#8cebe1}
+#overlayHint{font-size:12px;color:#ffda98}
+#overlayHint:empty{display:none}
+#guide.adjusting{cursor:move}
+#guide .handle{cursor:grab}
+#markHint,#warning{color:#ffd18b}
+#markHint:empty{display:none}
+#guide.drag{cursor:grabbing}
+@media(max-width:910px){body{grid-template-columns:272px minmax(0,1fr)}.sidebar,main{padding:9px;gap:8px}.group{padding:9px}button,select,#presets button{font-size:12px}#presets button{font-size:11px}#controls{gap:4px}}
+@media(max-width:630px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:56vh}#help,#previewTitle{display:none}#transport{padding:4px}}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+    <h2>Magnify &amp; Explore</h2>
+    <section class="group" id="imageGroup">
+        <input id="img1Input" type="file" accept="image/*" hidden>
+        <div class="row" style="margin:0"><button id="choose1">Choose picture</button><button id="library1">Library</button></div>
+        <div id="overrideContainer1"></div>
+        <div id="secondary" hidden>
+            <input id="img2Input" type="file" accept="image/*" hidden>
+            <div class="row"><button id="choose2" class="run">Reveal picture</button><button id="library2">Library</button></div>
+            <div id="overrideContainer2"></div>
+            <p id="secondHint"></p>
+        </div>
+    </section>
+    <section class="group">
+        <h3>Lens preset</h3>
+        <div id="presets"></div>
+        <label for="zoom">Magnification<output id="zoomValue"></output></label>
+        <input type="range" id="zoom" min="1" max="8" step=".1" value="2.4">
+        <label for="size">Lens size<output id="sizeValue"></output></label>
+        <input type="range" id="size" min="12" max="85" value="35">
+        <button id="customView" hidden></button>
+        <label class="check"><input type="checkbox" id="reveal">Reveal a second picture</label>
+        <div id="alignPanel" hidden>
+            <button id="match" aria-pressed="false">Align pictures</button>
+            <div id="matchTools" hidden>
+                <p>Drag the second picture over the first. Use the arrow keys for fine adjustments.</p>
+                <label for="matchZoom">Second picture zoom<output id="matchValue"></output></label>
+                <input type="range" id="matchZoom" min="50" max="400" value="100">
+                <div class="row"><button id="matchReset">Reset</button><button id="matchDone" class="run">Done</button></div>
+            </div>
+        </div>
+    </section>
+    <section class="group">
+        <h3>Movement</h3>
+        <div class="row" id="routeTools"><button id="start">Start</button><button id="end">End</button><button id="reverse">Reverse</button></div>
+        <label class="check"><input type="checkbox" id="stationary">Stay in one place</label>
+        <label>Start delay (s)<input type="number" id="startDelay" value="0" min="0" max="86400" step="any"></label>
+        <label>Duration (s)<input type="number" id="duration" value="6" min=".25" max="86400" step="any"></label>
+        <p id="timingHint"></p>
+        <details id="stopPanel">
+            <summary id="stopTitle">Stop settings</summary>
+            <p>Set the view here. The lens zooms and resizes smoothly between stops.</p>
+            <label for="stopZoom">Magnification<output id="stopZoomValue"></output></label>
+            <input type="range" id="stopZoom" min="1" max="8" step=".1">
+            <label for="stopSize">Lens size<output id="stopSizeValue"></output></label>
+            <input type="range" id="stopSize" min="12" max="85">
+            <div id="nextLeg">
+                <label>Pause here (s)<input type="number" min="0" max="10" step="any" id="stopPause"></label>
+                <label>To next stop<select id="stopSpeed"><option value=".5">Slow</option><option value="1">Normal</option><option value="2">Fast</option></select></label>
+                <p>Marked arrival times stay fixed. Long pauses shorten to fit the available time.</p>
+            </div>
+            <button id="resetStop">Use shared settings</button>
+        </details>
+    </section>
+    <details class="group" id="lenses"><summary>Floating &amp; extra lenses</summary>
+        <label class="check"><input type="checkbox" id="floating">Float the main lens</label>
+        <p>Drag F to move the floating view. The line points to the original detail.</p>
+        <div class="row"><button id="pinAdd">+ Pin a lens</button><button id="pinRemove">Remove pin</button></div>
+        <p id="pinHint">Pin up to two more lenses for comparison.</p>
+        <div id="pinTools" hidden>
+            <label>Adjust<select id="pinChoice" aria-label="Pinned lens"></select></label>
+            <label for="pinZoom">Magnification<output id="pinZoomValue"></output></label>
+            <input type="range" id="pinZoom" min="1" max="8" step=".1">
+            <label for="pinSize">Lens size<output id="pinSizeValue"></output></label>
+            <input type="range" id="pinSize" min="12" max="85">
+        </div>
+    </details>
+    <details class="group" id="advanced"><summary>Advanced settings</summary>
+        <label>Shape<select id="shape"><option value="circle">Circle</option><option value="oval">Oval</option><option value="rectangle">Rectangle</option><option value="rounded">Rounded rectangle</option></select></label>
+        <label>Border<select id="style"><option value="classic">Classic handle</option><option value="glass">Glass</option><option value="modern">Modern</option><option value="none">Invisible</option></select></label>
+        <label for="feather">Soft edges<output id="featherValue"></output></label>
+        <input type="range" id="feather" min="0" max="60" value="0">
+        <label class="check"><input type="checkbox" id="optics">Realistic glass</label>
+        <p id="glassHint">Soft edges fade the border. Glass adds reflections, curved magnification and a shadow.</p>
+        <label for="dim">Darken outside<output id="dimValue"></output></label>
+        <input type="range" id="dim" min="0" max="85" value="22">
+        <label for="blur">Blur outside<output id="blurValue"></output></label>
+        <input type="range" id="blur" min="0" max="18" value="0">
+        <label>Entrance<select id="entrance"><option value="grow">Expand</option><option value="fade">Fade in</option><option value="none">Instant</option></select></label>
+        <label>Exit<select id="exit"><option value="hold">Keep visible</option><option value="fade">Fade out</option><option value="shrink">Shrink</option></select></label>
+        <label>Pause at stops (s)<input type="number" id="pause" min="0" max="10" step="any" value=".6"></label>
+        <p>Pauses and fades are included in the duration.</p>
+    </details>
+    <details class="group" id="sync"><summary>Sync to speech</summary>
+        <p id="noSpeech">Add narration to the slide to listen and mark arrivals.</p>
+        <div id="speechTools" hidden>
+            <button id="suggest">Suggest times from speech</button>
+            <p>Use pauses in local narration to time unmarked stops. You can edit every arrival.</p>
+            <button id="undoSuggest" hidden>Undo suggestions</button>
+            <audio id="speech" controls preload="metadata"></audio>
+            <div class="row"><button id="listen">▶ With speech</button><button id="mark">Mark stop 2</button></div>
+            <p>Press Mark as each detail is mentioned. Use the audio controls to pause or seek.</p>
+        </div>
+        <label>Stop<select id="cueStop"></select></label>
+        <label>Arrive at (s)<input id="arrival" type="number" step="any" min="0" max="86400"></label>
+        <div class="row"><button id="clearMark">Clear mark</button><button id="clearCues">Auto timing</button></div>
+        <p id="markHint" role="status"></p>
+    </details>
+    <div id="export" hidden><input id="filename" type="hidden" value="magnify.json"><button id="downloadBtn">Download effect</button></div>
+</aside>
+<main>
+    <div class="bar"><strong id="previewTitle">Preview</strong><output id="status"></output></div>
+    <div id="stage" class="preview">
+        <img id="reference" alt="" hidden>
+        <div id="empty"><h3>Explore a picture</h3><p>Choose a picture, then drag the lens to the detail you want to show.</p><button id="openImage" class="run">Choose picture</button></div>
+        <div id="picture" hidden>
+            <canvas id="cvs"></canvas>
+            <svg id="guide" tabindex="0" role="group" aria-label="Lens route. Drag a point or use arrow keys to move the selected stop."></svg>
+        </div>
+    </div>
+    <p id="help"></p><p id="overlayHint"></p><p id="warning" role="status"></p>
+    <div id="transport" class="group">
+        <button id="restart" title="Play from the beginning" aria-label="Replay">↺</button>
+        <button class="run" id="runBtn">▶ Play</button>
+        <input type="range" id="timeline" min="0" max="6" step=".001" value="0" aria-label="Preview time"><output id="clock"></output>
+    </div>
+    <section id="route" class="group">
+        <div class="bar"><h3>Lens path</h3>
+            <div id="controls"><button id="add">+ Stop</button><button id="remove">Remove</button><button id="draw">Draw path</button><button id="straight">Straighten</button></div>
+        </div>
+        <div id="stopList" aria-label="Stops in order"></div>
+    </section>
+</main>
+<script type="module">
+import { mount, lensSettings, lensPlan, lensPauseMarks, LENS_PRESETS } from './effects/magnify-engine.js';
+import { localRhythmSource, readAudioRhythm } from './effects/effect-media.js';
+
+const $=id=>document.getElementById(id);
+const canvas=$('cvs'),guide=$('guide'),speech=$('speech'),planner=!!window.PlannerEffectEngine;
+const params=new URLSearchParams(location.search),slide=Number(params.get('soundSeconds')),voice=Number(params.get('lensSpeech'));
+const fmt=n=>String(Math.round(n*1000)/1000);
+function defaultLength(seconds){
+    return seconds>0?Math.min(slide||Infinity,seconds+2):slide||6;
+}
+let cfg=lensSettings({duration:defaultLength(voice)});
+let first='',second='',saved1='',saved2='',ready=false,both=false,revision=0,disposed=false;
+let controller,pending=Promise.resolve(),finishLoad,request=null,selected=0,pose=true,time=0,playing=false;
+let aligning=false,pin=0,analysis=null,suggestions=[];
+let drawing=false,drag=null,listening=false,audioFrame=null,markIndex=1,manual=false;
+const length=()=>cfg.startDelay+cfg.duration;
+const leg=()=>Math.min(selected+1,cfg.points.length-1);
+const timing=()=>lensPlan(cfg,canvas.width/canvas.height).arrivals;
+const notify=()=>document.dispatchEvent(new Event('change',{bubbles:true}));
+
+// Small local illustrations keep the presets recognizable without loading media.
+for(const [key,p] of Object.entries(LENS_PRESETS)){
+    const b=document.createElement('button');b.dataset.preset=key;
+    const glass=p.style==='glass',magic=key==='magic';
+    const shape=key==='clean'?'<rect x="6" y="4" width="42" height="24" rx="6"':
+        '<ellipse cx="25" cy="15" rx="'+(magic?20:13)+'" ry="13"';
+    const color=magic?'#b594ff':key==='microscope'?'#57e5d0':key==='clean'?'#9bbdf9':'#90dbff';
+    b.innerHTML='<svg viewBox="0 0 54 32" aria-hidden="true">'+shape+' fill="'+color+'" stroke="'+(glass?'#fff':'#a8bcdb')+'" stroke-width="1.5"/>'+
+        (key==='microscope'?'<circle cx="25" cy="15" r="9" fill="#14394a"/><path stroke="#fff" d="M25 4v22M14 15h22"/>':
+        magic?'<path fill="#fff" d="M25 4l3 8 9 3-9 3-3 8-3-8-9-3 9-3z"/>':
+        '<path fill="#174369" d="M14 19l8-9 6 7 4-4 5 6-6 5H20z"/><circle cx="30" cy="9" r="2.8" fill="#fff5c1"/>')+
+        (key==='detective'?'<path d="M35 24l7 6" stroke="#dce6fe" stroke-width="5" stroke-linecap="round"/>':'')+'</svg>';
+    b.append(p.name);
+    b.onclick=()=>{
+        const {name,...values}=p;
+        Object.assign(cfg,values,{preset:key,reveal:magic});
+        edit();notify();
+    };
+    $('presets').append(b);
+}
+function display(at,running){
+    time=at;playing=running||listening;
+    $('clock').textContent=fmt(at)+' / '+fmt(length())+' s';
+    $('timeline').value=at;
+    $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+}
+function cueFields(){
+    const points=cfg.points;
+    const i=selected||1;
+    $('cueStop').replaceChildren();
+    for(let j=1;j<points.length;j++)$('cueStop').add(new Option(j===points.length-1?'End · '+(j+1):'Stop '+(j+1),j));
+    $('cueStop').value=i;
+    $('arrival').value=fmt(cfg.startDelay+timing()[i]);
+    $('clearMark').disabled=points[i].at===undefined;
+    $('mark').disabled=markIndex>=points.length||!ready;
+    $('mark').textContent=markIndex>=points.length?'All marked':'Mark stop '+(markIndex+1);
+}
+function optionFields(){
+    const p=cfg.points[selected],pins=cfg.pins||[];
+    const customized=['zoom','size','pause','speed'].some(k=>p[k]!==undefined);
+    const localView=[p.zoom!==undefined?'zoom':'',p.size!==undefined?'size':''].filter(Boolean).join(' and ');
+    $('customView').hidden=!localView;
+    $('customView').textContent='Edit stop '+(selected+1)+'’s custom '+localView;
+    $('stopPanel').hidden=cfg.stationary&&!localView;
+    $('stopTitle').textContent='Stop '+(selected+1)+' settings'+(customized?' •':'');
+    $('nextLeg').hidden=cfg.stationary||selected===cfg.points.length-1;
+    $('stopPause').value=p.pause??(selected?cfg.pause:0);
+    $('stopSpeed').value=(p.speed===.5?'.5':p.speed||1);
+    $('resetStop').disabled=!customized;
+    $('floating').checked=!!cfg.floatAt;
+    $('pinTools').hidden=!pins.length;
+    $('pinAdd').disabled=pins.length>=2;
+    $('pinRemove').disabled=!pins.length;
+    $('pinHint').textContent=pins.length?'Drag the P markers on the picture to place your extra lenses.':'Pin up to two more lenses for comparison.';
+    pin=Math.min(pin,Math.max(0,pins.length-1));
+    const choice=$('pinChoice');
+    if(choice.options.length!==pins.length)choice.replaceChildren(...pins.map((_,i)=>new Option('Pin '+(i+1),i)));
+    choice.value=pin;
+    for(const [prefix,point] of [['stop',p],['pin',pins[pin]]]){
+        if(!point)continue;
+        $(prefix+'Zoom').value=point.zoom??cfg.zoom;
+        $(prefix+'ZoomValue').textContent=fmt(point.zoom??cfg.zoom)+'×';
+        $(prefix+'Size').value=point.size??cfg.size;
+        $(prefix+'SizeValue').textContent=(point.size??cfg.size)+'%';
+    }
+    $('feather').value=cfg.feather||0;
+    $('featherValue').textContent=(cfg.feather||0)+'%';
+    $('optics').checked=!!cfg.optics;
+    $('alignPanel').hidden=!both||!cfg.reveal;
+    $('matchTools').hidden=!aligning;
+    $('match').textContent=aligning?'Show lens':'Align pictures';
+    $('match').setAttribute('aria-pressed',String(aligning));
+    $('matchZoom').value=Math.round((cfg.align?.zoom||1)*100);
+    $('matchValue').textContent=$('matchZoom').value+'%';
+    guide.classList.toggle('adjusting',aligning);
+    $('overlayHint').textContent=aligning?'Aligning the two pictures at half opacity. Choose Done to return to the lens.':'';
+    $('suggest').disabled=!ready||!!analysis;
+}
+function editOption(){
+    if(!pose||drawing)edit();
+    optionFields();queuePaint();
+}
+for(const [id,key] of [['stopZoom','zoom'],['stopSize','size'],['pinZoom','zoom'],['pinSize','size']]){
+    $(id).oninput=e=>{
+        const point=id.startsWith('pin')?cfg.pins?.[pin]:cfg.points[selected];
+        if(!point)return;
+        point[key]=+e.target.value;editOption();
+    };
+}
+$('stopPause').onchange=e=>{
+    if(e.target.value&&e.target.checkValidity())cfg.points[selected].pause=+e.target.value;
+    else delete cfg.points[selected].pause;
+    edit();
+};
+$('stopSpeed').onchange=e=>{
+    if(+e.target.value===1)delete cfg.points[selected].speed;
+    else cfg.points[selected].speed=+e.target.value;
+    edit();
+};
+$('customView').onclick=()=>{
+    edit();$('stopPanel').open=true;
+    $('stopPanel').scrollIntoView({block:'nearest'});
+    $('stopTitle').focus({preventScroll:true});
+};
+$('resetStop').onclick=()=>{
+    for(const key of ['zoom','size','pause','speed'])delete cfg.points[selected][key];
+    edit();notify();
+};
+$('feather').oninput=e=>{
+    if(+e.target.value)cfg.feather=+e.target.value;else delete cfg.feather;
+    editOption();
+};
+$('optics').onchange=e=>{
+    if(e.target.checked)cfg.optics=true;else delete cfg.optics;
+    edit();
+};
+function openSpot(){
+    const options=[{x:.23,y:.25},{x:.77,y:.75},{x:.77,y:.25},{x:.23,y:.75}];
+    const occupied=[...(cfg.stationary?[cfg.points[0]]:cfg.points),cfg.floatAt,...(cfg.pins||[])].filter(Boolean);
+    const score=p=>Math.min(...occupied.map(q=>Math.hypot((q.x-p.x)*canvas.width,(q.y-p.y)*canvas.height)));
+    return options.sort((a,b)=>score(b)-score(a))[0];
+}
+$('floating').onchange=e=>{
+    if(e.target.checked)cfg.floatAt=openSpot();
+    else delete cfg.floatAt;
+    edit();
+};
+$('pinAdd').onclick=()=>{
+    const pins=cfg.pins??=[];
+    if(pins.length>=2)return;
+    const spot=openSpot();
+    pin=pins.length;pins.push({...spot,zoom:cfg.zoom,size:Math.min(30,cfg.size)});
+    edit();notify();
+};
+$('pinChoice').onchange=e=>{pin=+e.target.value;edit();};
+$('pinRemove').onclick=()=>{
+    cfg.pins.splice(pin,1);if(!cfg.pins.length)delete cfg.pins;
+    edit();notify();
+};
+function alignMode(active){
+    edit();aligning=active;fields();paint();
+}
+$('match').onclick=()=>alignMode(!aligning);
+$('matchDone').onclick=()=>alignMode(false);
+$('matchReset').onclick=()=>{delete cfg.align;optionFields();paint();notify();};
+$('matchZoom').oninput=e=>{
+    cfg.align??={x:0,y:0};
+    cfg.align.zoom=+e.target.value/100;
+    optionFields();queuePaint();
+};
+function moveOverlay(point,x,y){
+    const clamp=n=>aligning?Math.max(-2,Math.min(2,n)):Math.max(0,Math.min(1,n));
+    point.x=clamp(x);point.y=clamp(y);
+    queuePaint();
+}
+function targets(){
+    return [...(cfg.pins||[]).map((p,i)=>({p,name:'P'+(i+1),i})),
+        ...(cfg.floatAt?[{p:cfg.floatAt,name:'F'}]:[])];
+}
+
+function fields(){
+    optionFields();
+    const points=cfg.points,n=points.length;
+    for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.preset===cfg.preset));
+    for(const id of ['size','zoom','dim','blur','shape','style','entrance','exit','duration','startDelay','pause']){
+        $(id).value=typeof cfg[id]==='number'?fmt(cfg[id]):cfg[id];
+    }
+    for(const id of ['size','zoom','dim','blur'])$(id+'Value').textContent=cfg[id]+(id==='zoom'?'×':id==='blur'?' px':'%');
+    $('reveal').checked=cfg.reveal;$('stationary').checked=cfg.stationary;
+    $('secondary').hidden=!cfg.reveal;
+    $('secondHint').textContent=both?'Use Align pictures to line up the two views.':'Choose the picture to see inside the lens.';
+    $('route').hidden=$('routeTools').hidden=$('sync').hidden=cfg.stationary;
+    $('pause').disabled=cfg.stationary||n<3;
+    $('start').setAttribute('aria-pressed',String(pose&&selected===0));
+    $('end').setAttribute('aria-pressed',String(pose&&selected===n-1));
+    $('timeline').max=length();
+    $('picture').hidden=!ready;$('empty').hidden=ready;$('openImage').hidden=planner;
+    $('draw').textContent=drawing?'Cancel drawing':'Draw path';
+    $('draw').setAttribute('aria-pressed',String(drawing));
+    $('add').disabled=drawing||n>=24;
+    $('remove').disabled=drawing||n===2;
+    $('straight').disabled=drawing||!points[leg()].via;
+    for(const id of ['timeline','runBtn','restart','listen'])$(id).disabled=!ready||drawing;
+    $('draw').disabled=!ready;
+    $('status').textContent=cfg.reveal&&!both?'Choose a reveal picture':cfg.stationary?'Fixed lens':n+' stops';
+    $('help').textContent=!ready?'':drawing?'Draw from stop '+leg()+' to '+(leg()+1)+'. Release to set this part of the path.':
+        cfg.reveal&&!both?(planner?'Choose the second picture above.':'Choose Reveal picture to complete Magic Lens.'):
+        !pose?'Select a stop or click the picture to edit.':cfg.stationary?'Click or drag to position the lens.':
+        'Drag a numbered stop or click to place stop '+(selected+1)+'.';
+    $('timingHint').textContent=slide&&length()>slide+.01?'This slide ends at '+fmt(slide)+' s. Shorten the motion or extend the slide.':
+        planner?'Duration follows speech or silence + 2 seconds.':'';
+    const list=$('stopList'),scroll=list.scrollLeft;
+    list.replaceChildren();
+    const times=timing();
+    points.forEach((p,i)=>{
+        const b=document.createElement('button'),label=document.createElement('span');
+        b.append(i===0?'Start ':i===n-1?'End ':'Stop '+(i+1)+' ');
+        label.textContent=(p.at===undefined?'· ':'● ')+fmt(cfg.startDelay+times[i])+' s';
+        b.append(label);b.setAttribute('aria-pressed',String(pose&&selected===i));
+        b.onclick=()=>select(i);list.append(b);
+    });
+    list.scrollLeft=scroll;cueFields();layout();
+}
+function layout(){
+    if(!ready)return;
+    const bg=$('reference');
+    let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+    if(!bg.hidden&&bg.naturalWidth){
+        const z=Math.min(w/bg.naturalWidth,h/bg.naturalHeight);
+        w=bg.naturalWidth*z;h=bg.naturalHeight*z;
+    }
+    const z=Math.min(w/canvas.width,h/canvas.height);
+    $('picture').style.width=canvas.width*z+'px';$('picture').style.height=canvas.height*z+'px';
+    overlay();
+}
+function overlay(){
+    guide.replaceChildren();
+    if(!ready||!pose||aligning)return;
+    const {width:w,height:h}=guide.getBoundingClientRect();
+    if(!w||!h)return;
+    const el=(tag,attrs)=>{
+        const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
+        for(const [k,v] of Object.entries(attrs))item.setAttribute(k,v);
+        guide.append(item);return item;
+    };
+    for(const {p,name,i} of targets()){
+        const x=p.x*w,y=p.y*h;
+        el('circle',{cx:x,cy:y,r:13,class:'handle',fill:i===pin?'#ffda98':'#142c45',stroke:'#ffda98','stroke-width':2});
+        el('text',{x,y:y+4,'text-anchor':'middle',class:'handle',fill:i===pin?'#142c45':'white'}).textContent=name;
+    }
+    if(cfg.stationary)return;
+    const coords=p=>p.x*w+' '+p.y*h;
+    const d='M'+cfg.points.flatMap(p=>[...(p.via||[]),p]).map(coords).join(' L');
+    el('path',{d,stroke:'#061b32','stroke-width':3,opacity:.62});
+    el('path',{d,stroke:'#b1fff2','stroke-width':1.8,'stroke-dasharray':'5 5'});
+    if(drag?.line)el('path',{d:'M'+drag.line.map(coords).join(' L'),stroke:'#ffcc75','stroke-width':3});
+    cfg.points.forEach((p,i)=>{
+        const x=p.x*w,y=p.y*h;
+        el('circle',{cx:x,cy:y,r:11,fill:i===selected?'#8cebe1':'#132947',stroke:'#fff','stroke-width':1.6});
+        el('text',{x,y:y+4,'text-anchor':'middle',fill:i===selected?'#102438':'white'}).textContent=i+1;
+    });
+}
+const observer=new ResizeObserver(layout);observer.observe($('stage'));
+function pause(){
+    listening=false;cancelAnimationFrame(audioFrame);audioFrame=null;speech.pause();controller?.pause();
+    $('listen').textContent='▶ With speech';display(time,false);
+}
+function paint(){
+    if(request!==null)cancelAnimationFrame(request);
+    request=null;
+    if(!ready||disposed)return;
+    const at=cfg.startDelay+timing()[selected];
+    controller.update(cfg,at,cfg.points[selected],aligning);overlay();
+}
+function queuePaint(){
+    if(request===null)request=requestAnimationFrame(paint);
+}
+function edit(){
+    pause();pose=true;aligning=false;drawing=false;drag=null;
+    fields();paint();
+}
+function select(i){
+    selected=i;edit();
+    $('stopList').children[i]?.scrollIntoView({inline:'nearest',block:'nearest'});
+}
+function playingView(){
+    pause();if(request!==null)paint();
+    pose=false;aligning=false;drawing=false;drag=null;fields();
+}
+function seek(at){playingView();controller?.seek(at);}
+function replay(at=0){
+    if(!ready||drawing)return;
+    playingView();controller.play(at);
+}
+$('start').onclick=()=>select(0);
+$('end').onclick=()=>select(cfg.points.length-1);
+$('runBtn').onclick=()=>playing?pause():replay(pose||time>=length()?0:time);
+$('restart').onclick=()=>replay();
+$('timeline').oninput=e=>{
+    const at=+e.target.value;
+    if(pose||playing)playingView();
+    controller?.seek(at);
+};
+for(const id of ['zoom','size','dim','blur']){
+    $(id).oninput=e=>{
+        cfg[id]=+e.target.value;
+        if(!pose||aligning)edit();
+        optionFields();
+        $(id+'Value').textContent=cfg[id]+(id==='zoom'?'×':id==='blur'?' px':'%');
+        queuePaint();
+    };
+}
+for(const id of ['shape','style','entrance','exit','reveal','stationary']){
+    $(id).onchange=e=>{
+        cfg[id]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+        if(cfg.stationary)selected=0;
+        edit();
+    };
+}
+function duration(value){
+    clearSuggestions();const old=cfg.duration;
+    cfg.duration=Math.max(.25,Math.min(86400,value));
+    for(const p of cfg.points)if(p.at!==undefined)p.at*=cfg.duration/old;
+}
+for(const id of ['duration','startDelay','pause'])$(id).onchange=e=>{
+    const el=e.target;
+    if(el.value&&el.checkValidity()){
+        if(id==='duration'){manual=true;duration(+el.value);}
+        else cfg[id]=+el.value;
+    }
+    edit();
+};
+
+function changePath(){
+    clearSuggestions();markIndex=nextUnmarked();$('markHint').textContent='';
+    select(selected);notify();
+}
+$('reverse').onclick=()=>{
+    const points=cfg.points,n=points.length,links=points.map(p=>p.via),times=timing();
+    const marked=points.some(p=>p.at!==undefined);
+    const speeds=points.map(p=>p.speed);
+    points.reverse().forEach((p,i)=>{
+        delete p.at;delete p.via;delete p.speed;
+        if(i<n-1&&speeds[n-2-i]!==undefined)p.speed=speeds[n-2-i];
+        if(i&&links[n-i])p.via=links[n-i].slice().reverse();
+        if(marked&&i)p.at=times[n-1]-times[n-1-i];
+    });
+    selected=0;changePath();
+};
+$('add').onclick=()=>{
+    const i=leg(),a=cfg.points[i-1],b=cfg.points[i];
+    let p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    if(b.via?.length){
+        const mid=Math.floor(b.via.length/2);
+        p=b.via[mid];
+        const before=b.via.slice(0,mid),after=b.via.slice(mid+1);
+        if(before.length)p.via=before;
+        if(after.length)b.via=after;else delete b.via;
+    }
+    cfg.points.splice(i,0,p);selected=i;changePath();
+};
+$('remove').onclick=()=>{
+    cfg.points.splice(selected,1);
+    if(cfg.points[selected])delete cfg.points[selected].via;
+    delete cfg.points[0].at;selected=Math.min(selected,cfg.points.length-1);
+    changePath();
+};
+$('straight').onclick=()=>{delete cfg.points[leg()].via;edit();notify();};
+$('draw').onclick=()=>{
+    if(drawing){edit();notify();return;}
+    edit();drawing=true;fields();notify();
+};
+function position(e){
+    const r=guide.getBoundingClientRect();
+    const unit=n=>Math.round(10000*Math.max(0,Math.min(1,n)))/10000;
+    return {x:unit((e.clientX-r.left)/r.width),y:unit((e.clientY-r.top)/r.height)};
+}
+function movePoint(p){
+    const point=cfg.points[selected];
+    const dx=p.x-point.x,dy=p.y-point.y;
+    for(const [index,atEnd] of [[selected,true],[selected+1,false]]){
+        const via=cfg.points[index]?.via;
+        via?.forEach((v,i)=>{
+            const f=(i+1)/(via.length+1),amount=atEnd?f:1-f;
+            v.x=Math.max(0,Math.min(1,v.x+dx*amount));v.y=Math.max(0,Math.min(1,v.y+dy*amount));
+        });
+    }
+    Object.assign(point,p);queuePaint();
+}
+guide.onpointerdown=e=>{
+    if(e.button!==0||!ready||drag)return;
+    const p=position(e);
+    const rect=guide.getBoundingClientRect();
+    const target=targets().find(t=>Math.hypot((p.x-t.p.x)*rect.width,(p.y-t.p.y)*rect.height)<18);
+    if(drawing)drag={id:e.pointerId,line:[p]};
+    else if(aligning||pose&&target){
+        const item=aligning?(cfg.align??={zoom:1,x:0,y:0}):target.p;
+        if(!aligning&&target.i!==undefined)pin=target.i;
+        drag={id:e.pointerId,item,dx:item.x-p.x,dy:item.y-p.y};
+        optionFields();overlay();
+    }
+    else{
+        pause();pose=true;
+        const r=guide.getBoundingClientRect();
+        let nearest=-1,distance=17;
+        if(!cfg.stationary)cfg.points.forEach((q,i)=>{
+            const d=Math.hypot((q.x-p.x)*r.width,(q.y-p.y)*r.height);
+            if(d<distance){nearest=i;distance=d;}
+        });
+        if(nearest>=0)selected=nearest;
+        const q=cfg.points[selected];
+        drag={id:e.pointerId,dx:nearest>=0?q.x-p.x:0,dy:nearest>=0?q.y-p.y:0};
+        if(nearest<0)movePoint(p);
+        fields();queuePaint();
+    }
+    guide.classList.add('drag');guide.setPointerCapture(e.pointerId);
+};
+guide.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const p=position(e);
+    if(drag.item){moveOverlay(drag.item,p.x+drag.dx,p.y+drag.dy);return;}
+    if(drag.line){
+        const line=drag.line,q=line.at(-1);
+        if(Math.hypot(p.x-q.x,p.y-q.y)<.003)return;
+        if(line.length>=768)drag.line=line.filter((_,i)=>!(i%2));
+        drag.line.push(p);queuePaint();
+    }else movePoint({x:Math.min(1,Math.max(0,p.x+drag.dx)),y:Math.min(1,Math.max(0,p.y+drag.dy))});
+};
+function finishPointer(e){
+    if(drag?.id!==e.pointerId)return;
+    const line=drag.line;
+    guide.classList.remove('drag');drag=null;
+    if(line&&e.type==='pointerup'){
+        line.push(position(e));
+        const i=leg(),a=cfg.points[i-1],b=cfg.points[i];
+        if(line.some(p=>Math.hypot(p.x-line[0].x,p.y-line[0].y)>.012)){
+            Object.assign(a,line[0]);Object.assign(b,line.at(-1));
+            const count=Math.min(96,line.length-2);
+            delete b.via;
+            if(count)b.via=Array.from({length:count},(_,j)=>line[Math.round((j+1)*(line.length-1)/(count+1))]);
+            selected=i-1;
+        }
+    }
+    if(aligning)paint();else edit();
+    notify();
+}
+guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=finishPointer;
+guide.onkeydown=e=>{
+    if(e.key==='Escape'){edit();notify();return;}
+    const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+    if(!delta||drawing)return;
+    e.preventDefault();pause();pose=true;
+    const p=cfg.points[selected],step=e.shiftKey?.03:.005;
+    if(aligning){
+        const q=cfg.align??={zoom:1,x:0,y:0};
+        moveOverlay(q,q.x+delta[0]*step,q.y+delta[1]*step);notify();return;
+    }
+    movePoint({x:Math.min(1,Math.max(0,p.x+delta[0]*step)),y:Math.min(1,Math.max(0,p.y+delta[1]*step))});notify();
+};
+
+// Listen to the slide's existing speech. Only the arrival seconds are saved.
+function stopAnalysis(){
+    analysis?.abort();analysis=null;
+    $('suggest').textContent='Suggest times from speech';
+    $('suggest').disabled=!ready;
+}
+function clearSuggestions(){
+    stopAnalysis();suggestions=[];$('undoSuggest').hidden=true;
+}
+function nextUnmarked(){
+    const i=cfg.points.findIndex((p,i)=>i>0&&p.at===undefined);
+    return i<0?cfg.points.length:i;
+}
+$('suggest').onclick=async()=>{
+    const url=speech.getAttribute('src');
+    if(!ready||analysis||!localRhythmSource(url))return;
+    if(nextUnmarked()===cfg.points.length){
+        $('markHint').textContent='Every arrival is marked. Clear a mark to suggest a new time.';return;
+    }
+    edit();
+    const job=analysis=new AbortController();
+    $('suggest').disabled=true;$('suggest').textContent='Listening for pauses…';
+    $('markHint').textContent='';notify();
+    try{
+        const rhythm=await readAudioRhythm(url,job.signal);
+        if(job.signal.aborted||disposed||url!==speech.getAttribute('src'))return;
+        const marks=lensPauseMarks(cfg,rhythm);
+        if(!marks.length){
+            $('markHint').textContent='No suitable speech pauses found. Current timing is unchanged.';return;
+        }
+        for(const {index,at} of marks){
+            const point=cfg.points[index];point.at=at;suggestions.push({point,at});
+        }
+        markIndex=nextUnmarked();
+        $('undoSuggest').hidden=false;
+        $('markHint').textContent=marks.length+' arrival'+(marks.length===1?'':'s')+' set. Play with speech to review.';
+        edit();
+    }catch{
+        if(!job.signal.aborted)$('markHint').textContent='Could not read this narration. Use Mark or enter arrival times.';
+    }finally{
+        if(analysis===job){stopAnalysis();notify();}
+    }
+};
+$('undoSuggest').onclick=()=>{
+    for(const {point,at} of suggestions)if(point.at===at)delete point.at;
+    clearSuggestions();markIndex=nextUnmarked();$('markHint').textContent='';edit();notify();
+};
+
+function loadSpeech(){
+    let url='';
+    try{url=window.PlannerAudioTracks?.find(t=>t.key===0)?.url||window.top?.getMakerNarration?.()||'';}catch{}
+    if(!localRhythmSource(url))url='';
+    if(url!==(speech.getAttribute('src')||'')){
+        if(url)speech.src=url;else speech.removeAttribute('src');
+    }
+    $('speechTools').hidden=!url;$('noSpeech').hidden=!!url;
+}
+speech.onloadedmetadata=()=>{
+    if(!manual&&!planner&&Number.isFinite(speech.duration)&&speech.duration>0){duration(defaultLength(speech.duration));edit();}
+};
+function setMark(i,absolute){
+    const at=absolute-cfg.startDelay,points=cfg.points;
+    const previous=points.slice(0,i).reverse().find(p=>p.at!==undefined)?.at||0;
+    const next=points.slice(i+1).find(p=>p.at!==undefined)?.at??cfg.duration;
+    const limit=cfg.duration-(cfg.exit==='hold'?0:Math.min(.55,cfg.duration*.18));
+    if(!Number.isFinite(at)||at<=previous||at>limit||at>=next&&i!==points.length-1){
+        $('markHint').textContent='Choose a time after the previous mark and before the next stop or exit.';
+        cueFields();return;
+    }
+    stopAnalysis();aligning=false;
+    suggestions=suggestions.filter(m=>m.point!==points[i]);
+    $('undoSuggest').hidden=!suggestions.length;
+    points[i].at=at;selected=i;markIndex=nextUnmarked();
+    $('markHint').textContent='';
+    controller?.update(cfg,listening?speech.currentTime:absolute,listening?null:points[i]);
+    if(!listening)pose=true;
+    fields();notify();
+}
+$('cueStop').onchange=e=>select(+e.target.value);
+$('arrival').onchange=e=>{pause();setMark(selected||1,+e.target.value);};
+$('mark').onclick=()=>setMark(markIndex,speech.currentTime);
+$('clearMark').onclick=()=>{
+    stopAnalysis();markIndex=selected||1;
+    suggestions=suggestions.filter(m=>m.point!==cfg.points[markIndex]);
+    $('undoSuggest').hidden=!suggestions.length;
+    delete cfg.points[markIndex].at;$('markHint').textContent='';edit();notify();
+};
+$('clearCues').onclick=()=>{
+    clearSuggestions();for(const p of cfg.points)delete p.at;
+    markIndex=1;$('markHint').textContent='';edit();notify();
+};
+function followSpeech(now){
+    if(!listening)return;
+    if(now-lastFollow>=33){controller.seek(Math.min(length(),speech.currentTime));lastFollow=now;}
+    audioFrame=requestAnimationFrame(followSpeech);
+}
+let lastFollow=0;
+speech.onplay=()=>{
+    if(!ready||drawing){speech.pause();return;}
+    controller.pause();listening=true;pose=false;aligning=false;fields();
+    $('listen').textContent='Ⅱ Pause';cancelAnimationFrame(audioFrame);
+    audioFrame=requestAnimationFrame(followSpeech);
+};
+speech.onpause=()=>{if(listening&&!speech.ended)pause();};
+speech.onseeked=()=>{if(ready&&!listening&&!drawing)seek(Math.min(length(),speech.currentTime));};
+speech.onended=()=>{
+    const at=speech.currentTime,tail=listening&&at<length();
+    pause();if(tail)replay(at);
+};
+speech.onerror=()=>{pause();$('markHint').textContent='Slide narration is unavailable. You can enter arrival times manually.';};
+$('listen').onclick=async()=>{
+    if(listening){pause();return;}
+    pause();speech.currentTime=0;
+    try{await speech.play();}catch{$('markHint').textContent='Could not play narration.';}
+};
+
+function refresh(force=false){
+    if(disposed)return;
+    const a=window.img1Data||window.imgData||'',b=window.img2Data||'';
+    if(controller&&first===a&&second===b){if(force===true)edit();return;}
+    pause();stopAnalysis();aligning=false;drawing=false;drag=null;pose=true;
+    if(request!==null)cancelAnimationFrame(request);request=null;
+    finishLoad?.();finishLoad=null;controller?.();controller=null;
+    const token=++revision;
+    first=a;second=b;ready=both=false;$('warning').textContent='';fields();
+    if(!a)return;
+    pending=new Promise(resolve=>finishLoad=resolve);
+    function complete(ok,hasSecond){
+        if(token!==revision||disposed)return;
+        ready=ok;both=hasSecond;fields();finishLoad?.();finishLoad=null;
+        if(controller&&ready)paint();
+    }
+    controller=mount(canvas,canvas.getContext('2d'),{...cfg,imgSrc:a,imgSrc2:b,lensPreview:true,
+        preloadedImages:window.PlannerEffectImages,onLensTime:display,
+        onReady:hasSecond=>complete(true,hasSecond),
+        onError:index=>{
+            $('warning').textContent='Could not open picture '+index+'. Choose another file.';
+            if(index===1)complete(false,false);
+        }});
+    if(ready)paint();
+}
+for(const i of [1,2]){
+    $('choose'+i).onclick=()=>$('img'+i+'Input').click();
+    $('library'+i).onclick=()=>window.openMediaLibrary('img','img'+i);
+}
+$('openImage').onclick=$('choose1').onclick;
+$('export').hidden=window.parent!==window;
+try{
+    const background=window.top?.getMakerPreviewBackground?.();
+    if(background?.src){
+        $('reference').onload=()=>{$('reference').hidden=false;layout();};
+        $('reference').src=background.src;
+    }
+}catch{}
+function loadEditConfig(input={}){
+    clearSuggestions();pin=0;manual=true;loadSpeech();saved1=input.imgSrc||'';saved2=input.imgSrc2||'';
+    cfg=lensSettings(input);selected=0;
+    markIndex=nextUnmarked();
+    $('markHint').textContent='';
+    refresh(true);
+}
+function sourceName(name,saved){
+    return name?'img/'+name.replace(/^img\//,''):saved;
+}
+window.MakerAPI={
+    run:refresh,onImageLoaded:refresh,replay:()=>replay(),loadEditConfig,
+    optionalConfigKeys:['align','pins','feather','floatAt','optics'],
+    get analyzingAudio(){return !!analysis;},
+    get drawingLine(){return drawing||!!drag;},
+    async whenMatched(){while(finishLoad)await pending;if(request!==null)paint();},
+    prepareExport(){
+        if(analysis)throw Error('Wait for speech timing suggestions to finish.');
+        if(!ready)throw Error('Choose a picture first.');
+        if(cfg.reveal&&!both)throw Error('Choose a reveal picture or turn off Reveal a second picture.');
+        if(drawing||drag)throw Error('Finish drawing or cancel drawing first.');
+        pause();
+    },
+    getExportJSON: () => {
+                const config={...lensSettings(cfg),imgSrc:sourceName(window.name1,saved1)};
+                if(cfg.reveal)config.imgSrc2=sourceName(window.name2,saved2);
+                else delete config.align;
+                return {engine:'magnify',name:'Magnify & Explore',maker:'effects/magnify-maker.html',config};
+            }
+};
+window.run=window.runPreview=refresh;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+window.addEventListener('pagehide',()=>{
+    disposed=true;revision++;stopAnalysis();pause();finishLoad?.();finishLoad=null;
+    if(request!==null)cancelAnimationFrame(request);
+    observer.disconnect();controller?.();
+},{once:true});
+loadSpeech();refresh();
+</script>
+<script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

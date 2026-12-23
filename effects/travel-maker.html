@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <base href="../">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Travel &amp; Routes</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        select,#stopName{width:100%;min-width:0}
+        #travelers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:9px}
+        #travelers button{font-size:12px;display:flex;align-items:center;flex-direction:column;gap:4px;padding:6px 0}
+        #travelers canvas{width:42px;height:42px;border-radius:0;background:none;box-shadow:none}
+        #color{width:52px;height:26px;padding:1px;border-radius:4px;background:none;border:1px solid #4a6888}
+        #mapTools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+        #mapTools button{white-space:nowrap}
+        #timeFields label,#pointFields label,.row label{display:block}
+        #pauseRow{max-width:88px}
+        #timingHint,#picturePanel,#cue,#customButtons{margin-top:7px}
+        #stopList{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+        #stopList button{width:auto;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:27px;padding:5px}
+        #stopList .first{border-color:#21ba9d}
+        #stopList .last{border-color:#fc7775}
+        #pointFields{margin-top:7px}
+        #fit{white-space:nowrap}
+        #guide:active{cursor:grabbing}
+        #guide.watch{cursor:pointer}
+        #modeTitle{font-size:14px}
+        #overrideContainer2{overflow-wrap:anywhere}
+        #downloadBtn{margin-top:8px}
+        #transport{margin-top:auto}
+        #mapTools .danger{color:#ffc3bc}
+        #preset{margin-bottom:10px}
+        #stopSettings{margin-top:9px;border-top:1px solid #314560;padding-top:9px}
+        #stopSettings select,#clipHint,#voiceButtons{margin-top:5px}
+        #stopSettings label{overflow-wrap:anywhere}
+        #mapTools{gap:4px}
+        #mapTools button{padding:6px 7px}
+        #journeyTitle{display:flex;align-items:center;gap:8px}
+        #journeyTitle svg{width:24px;color:#5be2cf}
+        @media(max-width:930px){body{grid-template-columns:286px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}#travelers button{font-size:11px}#travelers canvas{width:34px;height:34px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:52vh;gap:5px}#help{font-size:11px}#modeTitle{display:none}}
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 id="journeyTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9"/></svg>Travel &amp; Routes</h2>
+        <input type="file" id="clipFile" accept=".mp3,.wav,.ogg,.aac,.m4a,.flac" hidden>
+        <input type="file" id="img2Input" accept="image/*" hidden>
+        <section class="group">
+            <select id="preset" aria-label="Journey preset"><option value="">Journey presets</option></select>
+            <h3>Traveler</h3>
+            <div id="travelers" role="group" aria-label="Choose a traveler"></div>
+            <div id="picturePanel" hidden>
+                <p class="hint" id="imageHelp"></p>
+                <div class="row" id="customButtons"><button id="customChoose">Choose picture</button><button id="customLibrary">Library</button></div>
+                <div id="overrideContainer2"></div>
+            </div>
+            <label for="size">Size <output id="sizeValue"></output></label>
+            <input type="range" id="size" min="4" max="38" step="1" value="14">
+        </section>
+        <section class="group">
+            <div class="bar"><h3>Route</h3><button class="small" id="reverse">⇄ Reverse</button></div>
+            <div class="row">
+                <label>Path<select id="curve"><option value="straight">Straight</option><option value="smooth">Smooth</option><option value="arc">Flight arc</option></select></label>
+                <label>Trail<select id="line"><option value="solid">Solid</option><option value="dotted">Dotted</option><option value="dashed">Dashed</option><option value="glow">Glow</option><option value="footprints">Footprints</option><option value="none">None</option></select></label>
+            </div>
+            <label class="check"><input id="follow" type="checkbox">Follow with camera</label>
+            <div id="zoomRow" hidden>
+                <label for="zoom">Zoom <output id="zoomValue"></output></label>
+                <input id="zoom" type="range" min="1.1" max="3" step=".05" value="1.65">
+            </div>
+        </section>
+        <section class="group" id="destinations">
+            <div class="bar"><h3>Stops</h3><button id="removeStop" class="small">Remove stop</button></div>
+            <div id="stopList" role="group" aria-label="Choose a stop"></div>
+            <div id="pointFields" class="row">
+                <label>Place name<input id="stopName" type="text" dir="auto" maxlength="32" placeholder="Optional"></label>
+                <label id="pauseRow">Pause (s)<input id="stopPause" type="number" min="0" max="60" step="any" value="0"></label>
+            </div>
+            <p id="cue" class="hint"></p>
+            <details id="stopSettings">
+                <summary>Stop settings</summary>
+                <div id="section">
+                    <label for="vehicle" id="vehicleLabel">Travel to next stop</label>
+                    <select id="vehicle"></select>
+                </div>
+                <div id="arrivalOptions">
+                    <label for="stopEffect">On arrival</label>
+                    <select id="stopEffect"><option value="">Use journey setting</option><option value="bounce">Bounce</option><option value="glow">Glow</option><option value="pulse">Pulse</option><option value="none">None</option></select>
+                    <label for="recording">Arrival announcement</label>
+                    <select id="recording"><option value="">No recording</option></select>
+                    <div class="row" id="voiceButtons">
+                        <button id="importClip" class="small">Import audio</button>
+                        <button id="listen" class="small">Listen</button>
+                    </div>
+                    <p id="clipHint" class="hint"></p>
+                </div>
+            </details>
+        </section>
+        <section class="group">
+            <div class="bar"><h3>Timing</h3><button id="fit" class="small">Fit to slide</button></div>
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input type="number" id="startDelay" min="0" max="86400" step="any" value="0"></label>
+                <label>Duration (s)<input type="number" id="duration" min=".25" max="86400" step="any" value="6"></label>
+            </div>
+            <label for="speed">Speed <output id="speedValue"></output></label>
+            <input type="range" id="speed" min=".25" max="4" step=".05" value="1">
+            <p id="timingHint" class="hint">Speed and duration adjust together.</p>
+            <label class="check"><input id="roundTrip" type="checkbox">Return to the start</label>
+            <label id="returnRow" hidden>Wait before returning (s)<input type="number" id="returnPause" min="0" max="60" step=".1" value="1"></label>
+            <label class="check"><input id="keepFinal" type="checkbox" checked>Keep completed route visible</label>
+            <p id="status" role="status"></p>
+        </section>
+        <details class="group" id="advancedControls">
+            <summary>Advanced settings</summary>
+            <label class="check"><input type="checkbox" id="animate" checked>Animate the traveler</label>
+            <label for="effect">Arrival animation</label>
+            <select id="effect"><option value="none">None</option><option value="bounce">Bounce</option><option value="glow">Glow</option><option value="pulse">Pulse</option></select>
+            <div id="cameraTimes" class="row">
+                <label>Zoom in (s)<input type="number" id="zoomIn" min=".1" max="10" step=".1" value="1"></label>
+                <label>Zoom out (s)<input type="number" id="zoomOut" min=".1" max="10" step=".1" value="1"></label>
+            </div>
+            <label for="marker">Destination markers</label>
+            <select id="marker"><option value="pin">Pins</option><option value="flag">Flags</option><option value="circle">Circles</option><option value="none">None</option></select>
+            <label class="check"><input type="checkbox" id="rotate" checked>Turn with the route</label>
+            <label class="check"><input type="checkbox" id="reveal" checked>Draw trail as you go</label>
+            <label for="color">Trail color<input id="color" type="color" value="#ffce42"></label>
+            <label for="thickness">Trail width <output id="thicknessValue"></output></label>
+            <input id="thickness" type="range" min="1" max="12" value="5">
+            <label for="sound">Travel sound</label>
+            <select id="sound"><option value="off">Off</option><option value="engine">Engine</option><option value="airplane">Airplane</option><option value="steps">Footsteps</option></select>
+            <label class="check"><input id="arrival" type="checkbox">Chime at each arrival</label>
+            <div id="volumeRow" hidden>
+                <label for="volume">Volume <output id="volumeValue"></output></label>
+                <input id="volume" type="range" min="0" max="1" step=".05" value=".35">
+            </div>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
+        </div>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="travel.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <span id="modeTitle"></span>
+            <div id="mapTools">
+                <button class="small" id="edit">Edit route</button>
+                <button class="small" id="points">Click points</button>
+                <button class="small" id="draw">Draw</button>
+                <button class="small" id="insert" title="Insert a stop on the route">Insert stop</button>
+                <button class="small" id="bend" title="Drag the line to bend it">Bend</button>
+                <button class="small" id="resetCurves" hidden>Reset bends</button>
+                <button class="small" id="undo">Undo</button>
+                <button class="small" id="redo">Redo</button>
+                <button class="small danger" id="clear">Clear</button>
+            </div>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" tabindex="0" aria-label="Click to add stops or use arrows to move a selected stop"></canvas>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
+    <script type="module">
+        import { mount, travelPose, localAnnouncement, JOURNEYS, nearestTravelEdge, travelSettings, travelPlan, travelPoints, traceTravelPath, TRAVELERS, drawTraveler, MAX_STOPS } from './effects/travel-engine.js';
+        const ENGINE='travel';
+        const PREVIEW_DEBOUNCE_MS=120;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const guide=$('guide'),ink=guide.getContext('2d');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const speechSeconds=Number(new URLSearchParams(location.search).get('travelSpeech'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.slideSeconds)||slideSeconds;
+        const defaultDuration=()=>speechSeconds>0?speechSeconds+2:slideLength()||6;
+        let cfg=travelSettings({duration:defaultDuration()});
+        let controller=null,previewTimer=null,src='',other='',saved='',savedPicture='',ready=false,disposed=false,revision=0;
+        let playing=false,time=0,drag=null,guideFrame=null,missingPicture=false,baseDuration=cfg.duration;
+        let selected=0,sampleRoute=true,editing=true,tool='points',stroke=[],history=[];
+        const buttons=new Map(),endTime=()=>cfg.startDelay+cfg.duration;
+        const notifyChange=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+        const second=v=>Number(v.toFixed(2))+' s';
+        const controls=['animate','roundTrip','returnPause','zoomIn','zoomOut','effect','curve','line','size','follow','zoom','duration','startDelay','keepFinal','marker','rotate','reveal','color','thickness','sound','arrival','volume'];
+        const stops=()=>cfg.points.filter(p=>!p.via);
+        function route(){return travelPlan(cfg,canvas.width,canvas.height);}
+        const localClips=new Map();
+        let audition=null,loadingClip=null,clipRequest=0;
+        function stopAudition(){
+            if(audition){audition.pause();audition.removeAttribute('src');audition=null;}
+            $('listen').textContent='Listen';
+        }
+        function resolveRecording(key){
+            if(!localAnnouncement(key))return '';
+            if(window.PlannerEffectEngine)return window.PlannerTravelAudio?.find(item=>item.src===key)?.url||'';
+            return localClips.get(key)||window.top?.resolveMakerMediaUrl?.('audio',key.slice(6))||key;
+        }
+        function addClip(key){
+            if(localAnnouncement(key)&&!Array.from($('recording').options).some(option=>option.value===key)){
+                $('recording').add(new Option(key.slice(6),key));
+            }
+        }
+        async function loadClips(){
+            if(window.PlannerEffectEngine){
+                for(const item of window.PlannerTravelAudio||[])addClip(item.src);
+                return;
+            }
+            try{
+                const names=await window.top?.getMakerMediaList?.('audio')||[];
+                if(!disposed)for(const name of names)addClip('audio/'+name);
+            }catch{$('warning').textContent='Could not open the audio library. You can still import a recording.';}
+        }
+        function cancelClip(){
+            clipRequest++;
+            if(loadingClip){
+                loadingClip.onloadedmetadata=loadingClip.onerror=null;
+                loadingClip.removeAttribute('src');loadingClip=null;
+            }
+        }
+        function assignClip(key){
+            cancelClip();stopAudition();
+            const index=selected,p=cfg.points[index],request=clipRequest;
+            if(!p)return;
+            remember();p.recording=key;p.clipSeconds=key?1:0;
+            $('warning').textContent='';sampleRoute=false;addClip(key);update();notifyChange();
+            if(!key)return;
+            const clip=loadingClip=new Audio();
+            clip.preload='metadata';
+            const done=ok=>{
+                if(disposed||clipRequest!==request)return;
+                const point=cfg.points[index];
+                if(point?.recording===key){
+                    if(ok&&Number.isFinite(clip.duration)&&clip.duration>0){
+                        point.clipSeconds=Math.min(600,Math.ceil(clip.duration*100)/100);
+                    }else $('warning').textContent='Could not read this recording. Try another audio file.';
+                    cancelClip();update();notifyChange();
+                }else cancelClip();
+            };
+            clip.onloadedmetadata=()=>done(true);clip.onerror=()=>done(false);clip.src=resolveRecording(key);
+        }
+        $('recording').onchange=e=>assignClip(e.target.value);
+        $('listen').onclick=()=>{
+            if(audition){stopAudition();return;}
+            controller?.pause();
+            const clip=audition=new Audio();$('listen').textContent='Stop';
+            clip.onended=()=>{if(audition===clip)stopAudition();};
+            clip.onerror=()=>{if(audition===clip){stopAudition();$('warning').textContent='Choose an available recording.';}};
+            clip.src=resolveRecording(cfg.points[selected].recording);
+            clip.play().catch(clip.onerror);
+        };
+        async function importClip(file){
+            const host=window.top,index=selected;
+            $('importClip').disabled=true;
+            try{
+                let name;
+                if(!file){
+                    const result=await host.importDesktopMediaForMaker('audio');
+                    if(!result||result.cancelled)return;
+                    name=result.filename;
+                }else if(host.postUploadWithConfirmation){
+                    const {res,data,cancelled}=await host.postUploadWithConfirmation(file,false,'audio');
+                    if(cancelled)return;
+                    if(!res.ok||data.status!=='success')throw Error('Could not import audio.');
+                    name=data.filename||file.name;
+                }else{
+                    name=file.name;
+                    const key='audio/'+name;
+                    if(!localAnnouncement(key))throw Error('Choose a local audio file such as MP3 or WAV.');
+                    if(localClips.has(key))URL.revokeObjectURL(localClips.get(key));
+                    localClips.set(key,URL.createObjectURL(file));
+                }
+                const key=localAnnouncement('audio/'+name);
+                if(!key)throw Error('Choose an MP3 or WAV file with a simple filename.');
+                if(!disposed){addClip(key);if(index===selected)assignClip(key);}
+            }catch(error){$('warning').textContent=error.message||'Could not import audio.';}
+            finally{$('importClip').disabled=false;}
+        }
+        $('importClip').onclick=()=>{
+            if(window.top?.PROJECT_CONTEXT?.desktopMode&&window.top.importDesktopMediaForMaker)importClip();
+            else $('clipFile').click();
+        };
+        $('clipFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)importClip(file);};
+        $('stopSettings').ontoggle=()=>{if($('stopSettings').open)loadClips();};
+        let redo=[],bendEdge=0;
+        function snapshot(){
+            return {cfg:travelSettings(cfg),selected,sampleRoute,baseDuration};
+        }
+        function remember(){
+            history.push(snapshot());redo=[];
+            if(history.length>32)history.shift();
+        }
+        function restore(from,to){
+            if(!from.length)return;
+            cancelClip();to.push(snapshot());
+            const old=from.pop();selected=old.selected;sampleRoute=old.sampleRoute;
+            cfg=old.cfg;baseDuration=old.baseDuration;
+            tool='points';update();notifyChange();
+        }
+        function section(plan){
+            const i=plan.stops.findIndex(p=>p.index===selected);
+            if(i<0||i+1>=plan.stops.length)return null;
+            const next=plan.stops[i+1];
+            return {point:cfg.points[Math.min(selected,next.index)],label:next.label||'stop '+(i+2)};
+        }
+        function stopFields(plan,active){
+            $('stopSettings').hidden=!active||plan.stops.length<2;
+            $('returnRow').hidden=!cfg.roundTrip;
+            $('cameraTimes').hidden=!cfg.follow;
+            $('preset').value=cfg.preset;
+            $('redo').disabled=!redo.length;
+            $('insert').disabled=plan.stops.length<2||plan.stops.length>=MAX_STOPS;
+            $('bend').disabled=plan.stops.length<2;
+            $('resetCurves').hidden=!cfg.points.some(p=>p.bend);
+            if(!active)return;
+            const leg=section(plan);
+            $('section').hidden=!leg;
+            $('arrivalOptions').hidden=plan.stops[0]?.index===selected&&!cfg.roundTrip;
+            if(leg){
+                $('vehicleLabel').textContent='Travel to '+leg.label;
+                $('vehicle').options[0].textContent='Default · '+TRAVELERS[cfg.kind].name;
+                $('vehicle').value=leg.point.vehicle;
+            }
+            $('stopEffect').value=active.effect;
+            if(window.PlannerEffectEngine)loadClips();
+            addClip(active.recording);$('recording').value=active.recording;
+            $('importClip').hidden=!!window.PlannerEffectEngine;
+            $('listen').disabled=!active.recording;
+            $('clipHint').textContent=active.recording?'Allows '+second(active.clipSeconds)+' for this recording.':
+                window.PlannerEffectEngine?'Choose project audio. Import recordings in the desktop editor.':'Choose a short local recording. Its length is included in the stop.';
+        }
+        for(const [key,item] of Object.entries(JOURNEYS))$('preset').add(new Option(item.name,key));
+        $('preset').onchange=e=>{
+            const preset=e.target.value,settings=JOURNEYS[preset];remember();
+            if(settings){
+                Object.assign(cfg,settings,{preset,animate:true,rotate:true,reveal:true});
+                if(cfg.points.some(p=>p.via))cfg.curve='smooth';
+                if(cfg.sound!=='off')cfg.sound=TRAVELERS[cfg.kind].sound;
+            }else cfg.preset='';
+            update();notifyChange();
+        };
+        $('vehicle').add(new Option('Default',''));
+        for(const [id,p] of Object.entries(TRAVELERS))if(id!=='custom')$('vehicle').add(new Option(p.name,id));
+        $('vehicle').onchange=e=>{
+            const leg=section(route());if(!leg)return;
+            remember();leg.point.vehicle=e.target.value;sampleRoute=false;update();notifyChange();
+        };
+        $('stopEffect').onchange=e=>{
+            if(!cfg.points[selected])return;
+            remember();cfg.points[selected].effect=e.target.value;sampleRoute=false;update();notifyChange();
+        };
+        $('resetCurves').onclick=()=>{remember();for(const p of cfg.points)p.bend=null;update();notifyChange();};
+        for(const [kind,preset] of Object.entries(TRAVELERS)){
+            const b=document.createElement('button'),tile=document.createElement('canvas');
+            tile.width=tile.height=100;tile.setAttribute('aria-hidden','true');
+            drawTraveler(tile.getContext('2d'),kind);
+            b.dataset.traveler=kind;b.append(tile,preset.name);
+            $('travelers').append(b);buttons.set(kind,b);
+            b.onclick=()=>{
+                remember();cfg.preset='';cfg.kind=kind;cfg.line=preset.line;cfg.curve=cfg.points.some(p=>p.via)?'smooth':preset.curve;
+                if(cfg.sound!=='off')cfg.sound=preset.sound;
+                update();notifyChange();
+            };
+        }
+        function control(id,value){
+            const field=$(id);
+            if(field.type==='checkbox')field.checked=value;else field.value=value;
+            const out=$(id+'Value');
+            if(out)out.textContent=id==='volume'?Math.round(value*100)+'%':Number(value.toFixed(2))+(id==='size'?'%':id==='thickness'?'':'×');
+        }
+        function hints(){
+            const active=cfg.points[selected],count=stops().length;
+            $('modeTitle').textContent=sampleRoute?'Sample route':count+' stop'+(count===1?'':'s');
+            $('edit').hidden=editing;
+            for(const id of ['points','draw','insert','bend'])$(id).setAttribute('aria-pressed',tool===id&&editing);
+            guide.classList.toggle('watch',!editing);
+            $('help').textContent=!src?'Choose a slide image.':!editing?'Click the picture to return to route editing.':
+                tool==='insert'?'Click the line where you want to add a stop.':
+                tool==='bend'?'Drag any part of the route to change its curve.':
+                tool==='draw'?'Drag across the picture to draw a new route. Undo restores the previous one.':
+                sampleRoute?'Click the picture to set your start, then click your destination.':
+                !count?'Click the starting point.':count===1?'Click your destination.':
+                cfg.points.some(p=>p.via)?'Click the drawn line to add a stop. Drag a numbered stop to move it.':
+                'Drag a stop to move it. Click to add a stop or press Play.';
+            $('removeStop').disabled=!active;$('pointFields').hidden=!active;
+            $('clear').disabled=!cfg.points.length;$('undo').disabled=!history.length;
+        }
+        function fields(){
+            const plan=route(),active=cfg.points[selected];
+            stopFields(plan,active);
+            for(const id of controls)control(id,cfg[id]);
+            for(const [kind,b] of buttons)b.setAttribute('aria-pressed',cfg.kind===kind);
+            const custom=cfg.kind==='custom';
+            $('picturePanel').hidden=!custom;
+            $('customButtons').hidden=!!window.PlannerEffectEngine;
+            $('imageHelp').textContent=window.PlannerEffectEngine?'Select the traveler under Images for this effect.':'Choose a traveler facing right. Transparent pictures work well.';
+            $('zoomRow').hidden=!cfg.follow;$('volumeRow').hidden=cfg.sound==='off'&&!cfg.arrival;
+            $('reverse').setAttribute('aria-pressed',cfg.reverse);
+            $('fit').hidden=!slideLength();$('fit').setAttribute('aria-pressed',cfg.fitSlide);
+            $('timeline').max=endTime();
+            const speed=baseDuration/cfg.duration;
+            control('speed',speed);
+            $('timingHint').textContent=cfg.roundTrip?'Duration includes the trip back and all stops.':cfg.fitSlide?'Fits the remaining slide time.':'Speed and duration adjust together. Ends at '+second(endTime())+'.';
+            $('status').textContent=slideLength()&&endTime()>slideLength()+.001?'Slide ends at '+second(slideLength())+'. Use Fit to slide or shorten Delay.':
+                plan.pauseScale<1?'Pauses are shortened. Increase Duration to allow time for all stops and recordings.':'';
+            $('stopList').replaceChildren(...plan.stops.map((s,i)=>{
+                const b=document.createElement('button');
+                b.textContent=s.label||String(i+1);b.title='Stop '+(i+1)+' · '+second(cfg.startDelay+s.arrive);
+                b.className=i===0?'first':i===plan.stops.length-1?'last':'';
+                b.setAttribute('aria-pressed',selected===s.index);
+                b.onclick=()=>{selected=s.index;sampleRoute=false;tool='points';update();};
+                return b;
+            }));
+            if(active){
+                if(document.activeElement!==$('stopName'))$('stopName').value=active.label;
+                $('stopPause').value=active.pause;
+            }
+            const current=plan.stops.find(s=>s.index===selected);
+            $('cue').textContent=current?'Arrives at '+second(cfg.startDelay+current.arrive)+
+                (current.depart>current.arrive?' · Leaves at '+second(cfg.startDelay+current.depart):''):'Click the picture to add stops.';
+            for(const id of ['runBtn','restart','timeline','reverse'])$(id).disabled=!ready||plan.length<1||custom&&(!other||missingPicture);
+            hints();
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;
+            }
+            paintGuide();
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+endTime().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
+        }
+
+
+        function paintGuide(){
+            ink.clearRect(0,0,guide.width,guide.height);
+            if(!ready||!editing)return;
+            const w=guide.width,h=guide.height,r=Math.max(5,11*w/Math.max(1,guide.clientWidth));
+            if(drag!==null){
+                const line=stroke.length?stroke:route().path;
+                ink.beginPath();
+                for(const p of line)ink.lineTo(stroke.length?p.x*w:p.x,stroke.length?p.y*h:p.y);
+                ink.strokeStyle='#0d233fcc';ink.lineWidth=r*.55;ink.stroke();
+                ink.strokeStyle='#7ffff0';ink.lineWidth=r*.28;ink.stroke();
+                if(stroke.length)return;
+            }
+            if(drag===null&&cfg.points.some(p=>p.vehicle)){
+                // Preview each section's traveler only in the editing overlay.
+                const plan=route();
+                for(let i=0;i<plan.stops.length-1;i++){
+                    const a=plan.visits[i],b=plan.visits[i+1];
+                    const pos=travelPose(plan,(a.depart+b.arrive)/2);
+                    const icon=buttons.get(a.kind)?.firstChild;
+                    if(!icon||Math.abs(b.tripDistance-a.tripDistance)<r*6)continue;
+                    ink.beginPath();ink.arc(pos.x,pos.y,1.45*r,0,Math.PI*2);
+                    ink.fillStyle='#102342';ink.fill();ink.strokeStyle='#b6eee8';ink.lineWidth=.14*r;ink.stroke();
+                    ink.drawImage(icon,pos.x-r*1.16,pos.y-r*1.16,2.32*r,2.32*r);
+                }
+            }
+            const list=stops();if(cfg.reverse)list.reverse();
+            ink.textAlign='center';ink.textBaseline='middle';ink.font='bold '+r+'px "Segoe UI",sans-serif';
+            list.forEach((p,i)=>{
+                const x=p.x*w,y=p.y*h;
+                ink.beginPath();ink.arc(x,y,r,0,Math.PI*2);
+                ink.strokeStyle=cfg.points[selected]===p?'#65ffe1':'white';ink.lineWidth=r*.38;ink.stroke();
+                ink.fillStyle='#0d213b';ink.fill();ink.fillStyle='#fff';ink.fillText(String(i+1),x,y);
+            });
+        }
+        function update(){
+            clearTimeout(previewTimer);previewTimer=null;
+            if(disposed)return;
+            stopAudition();
+            if(cfg.fitSlide&&slideLength())cfg.duration=Math.max(.25,slideLength()-cfg.startDelay);
+            cfg=travelSettings(cfg);cfg.duration=Number(cfg.duration.toFixed(6));
+            const next=window.img1Data||window.imgData||'',extra=cfg.kind==='custom'?window.img2Data||'':'';
+            editing=true;
+            if(next!==src||extra!==other){
+                revision++;controller?.();controller=null;src=next;other=extra;ready=false;missingPicture=false;
+                $('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(!controller){
+                const request=revision;
+                controller=mount(canvas,ctx,{...cfg,imgSrc:src,imgSrc2:other,travelPreview:true,resolveRecording,onResize:layout,onTravelTime:display,
+                    onSoundBlocked(){$('warning').textContent='Sound unavailable. Press Replay to try again.';},
+                    onError(custom){
+                        if(custom)missingPicture=true;
+                        $('warning').textContent=custom?'Choose a different traveler image.':'Could not open the slide image.';
+                    },
+                    onReady(){queueMicrotask(()=>{
+                        if(disposed||request!==revision||!controller)return;
+                        ready=true;fields();layout();paintGuide();
+                    });}
+                });
+            }else controller.update(cfg);
+            paintGuide();
+        }
+        function schedule(){
+            clearTimeout(previewTimer);previewTimer=setTimeout(update,PREVIEW_DEBOUNCE_MS);
+        }
+        function flush(){if(previewTimer!==null)update();}
+        function watch(){stopAudition();editing=false;hints();paintGuide();}
+        function replay(){flush();if(!ready||$('restart').disabled)return;watch();controller.play(0);}
+        $('restart').onclick=replay;
+        $('runBtn').onclick=()=>{
+            flush();
+            if(playing)controller.pause();
+            else if(editing||time>=endTime())replay();
+            else controller.play(time);
+        };
+        $('timeline').oninput=e=>{const t=Number(e.target.value);flush();watch();controller?.seek(t);};
+        $('edit').onclick=update;
+        $('reverse').onclick=()=>{remember();cfg.reverse=!cfg.reverse;update();notifyChange();};
+        $('fit').onclick=()=>{cfg.fitSlide=true;update();baseDuration=cfg.duration;fields();notifyChange();};
+        for(const id of controls){
+            const el=$(id);
+            if(el.type==='range'||el.type==='color')el.oninput=()=>{
+                cfg[id]=el.type==='color'?el.value:Number(el.value);control(id,cfg[id]);schedule();
+            };
+            else el.onchange=()=>{
+                remember();
+                if(['curve','line','follow','marker','effect'].includes(id))cfg.preset='';
+                if(id==='curve')for(const p of cfg.points)p.bend=null;
+                cfg[id]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
+                if(id==='duration'){cfg.fitSlide=false;baseDuration=Math.max(.25,Math.min(86400,cfg.duration));}
+                update();
+            };
+        }
+        $('speed').oninput=e=>{
+            const speed=Number(e.target.value);cfg.fitSlide=false;
+            cfg.duration=Math.max(.25,Math.min(86400,baseDuration/speed));
+            control('speed',baseDuration/cfg.duration);control('duration',Number(cfg.duration.toFixed(3)));schedule();
+        };
+        $('stopName').oninput=e=>{
+            const p=cfg.points[selected];if(p){p.label=e.target.value;sampleRoute=false;schedule();}
+        };
+        $('stopName').onfocus=()=>{if(cfg.points[selected])remember();};
+        $('stopPause').onchange=e=>{
+            const p=cfg.points[selected];if(p){remember();p.pause=Number(e.target.value);sampleRoute=false;update();}
+        };
+        $('undo').onclick=()=>restore(history,redo);
+        $('redo').onclick=()=>restore(redo,history);
+        $('clear').onclick=()=>{remember();cfg.points=[];sampleRoute=false;selected=-1;tool='points';update();notifyChange();};
+        $('removeStop').onclick=()=>{
+            if(!cfg.points[selected])return;
+            remember();sampleRoute=false;
+            if(selected>0&&selected<cfg.points.length-1&&cfg.points.some(p=>p.via))Object.assign(cfg.points[selected],{via:true,recording:'',effect:'',pause:0,vehicle:'',label:'',clipSeconds:0});
+            else{
+                cfg.points.splice(selected,1);
+                while(cfg.points[0]?.via)cfg.points.shift();
+                while(cfg.points[cfg.points.length-1]?.via)cfg.points.pop();
+            }
+            selected=cfg.points.findIndex(p=>!p.via);update();notifyChange();
+        };
+        for(const id of ['points','draw','insert','bend'])$(id).onclick=()=>{tool=id;update();};
+        function closest(p){
+            return nearestTravelEdge(route(),p.x*canvas.width,p.y*canvas.height);
+        }
+        function insertHere(hit){
+            if(!hit||cfg.points.length>=160||stops().length>=MAX_STOPS)return;
+            const i=hit.index,a=cfg.points[i-1],b=cfg.points[i];
+            if(!a||!b)return;
+            if(hit.fraction<.04||hit.fraction>.96){
+                const j=hit.fraction<.04?i-1:i;
+                if(cfg.points[j].via){
+                    remember();cfg.points[j].via=false;selected=j;sampleRoute=false;
+                }else selected=j;
+            }else{
+                remember();cancelClip();
+                const added={x:hit.x/canvas.width,y:hit.y/canvas.height,via:false};
+                // Split a quadratic at the clicked position, retaining its curvature.
+                if(b.bend||cfg.curve==='arc'){
+                    const t=hit.fraction,u=1-t;
+                    const cx=(added.x-u*u*a.x-t*t*b.x)/(2*t*u),cy=(added.y-u*u*a.y-t*t*b.y)/(2*t*u);
+                    added.bend={x:(a.x+2*(u*a.x+t*cx)+added.x)/4,y:(a.y+2*(u*a.y+t*cy)+added.y)/4};
+                    b.bend={x:(added.x+2*(u*cx+t*b.x)+b.x)/4,y:(added.y+2*(u*cy+t*b.y)+b.y)/4};
+                }
+                for(let j=i-1;j>=0;j--)if(!cfg.points[j].via){added.vehicle=cfg.points[j].vehicle;break;}
+                cfg.points.splice(i,0,added);selected=i;sampleRoute=false;
+            }
+            tool='points';update();notifyChange();
+        }
+        function point(e){
+            const r=guide.getBoundingClientRect(),unit=n=>Math.round(Math.max(0,Math.min(1,n))*10000)/10000;
+            return {x:unit((e.clientX-r.left)/r.width),y:unit((e.clientY-r.top)/r.height)};
+        }
+        function move(e){
+            const p=point(e);
+            if(tool==='draw'){
+                if(stroke.length<3000)stroke.push(p);else stroke[stroke.length-1]=p;
+            }else if(tool==='bend')cfg.points[bendEdge].bend=p;
+            else Object.assign(cfg.points[selected],p);
+            if(guideFrame===null)guideFrame=requestAnimationFrame(()=>{guideFrame=null;if(!disposed)paintGuide();});
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||drag!==null||!e.isPrimary||e.button!==0)return;
+            flush();
+            if(!editing){update();return;}
+            const p=point(e);stroke=[];
+            if(tool==='insert'){insertHere(closest(p));return;}
+            if(tool==='bend'){
+                const hit=closest(p);if(!hit)return;
+                remember();sampleRoute=false;bendEdge=hit.index;
+            }else if(tool==='points'){
+                const r=guide.getBoundingClientRect(),distance=a=>Math.hypot((p.x-a.x)*r.width,(p.y-a.y)*r.height);
+                let i=sampleRoute?-1:cfg.points.findIndex(a=>!a.via&&distance(a)<15);
+                if(i<0&&!sampleRoute&&stops().length>=MAX_STOPS){$('help').textContent='Up to 16 stops. Remove a stop to add another.';return;}
+                remember();
+                if(i<0){
+                    if(sampleRoute)cfg.points=[];
+                    let best=16;
+                    cfg.points.forEach((a,j)=>{if(a.via&&distance(a)<best){i=j;best=distance(a);}});
+                    if(i>=0)cfg.points[i].via=false;
+                    else{
+                        const added={...p,label:'',pause:0,via:false};
+                        if(cfg.reverse){cfg.points.unshift(added);i=0;}
+                        else{cfg.points.push(added);i=cfg.points.length-1;}
+                    }
+                }
+                selected=i;sampleRoute=false;
+            }else remember();
+            drag=e.pointerId;guide.setPointerCapture(drag);move(e);
+        };
+        guide.onpointermove=e=>{if(drag===e.pointerId)move(e);};
+        function release(cancel=false){
+            if(drag===null)return;
+            drag=null;
+            if(tool==='draw'){
+                const points=traceTravelPath(stroke,guide.width,guide.height);stroke=[];
+                if(points.length<2)cancel=true;
+                else{
+                    cfg.points=points;cfg.curve='smooth';cfg.reverse=false;selected=points.length-1;
+                    sampleRoute=false;tool='points';
+                }
+            }
+            if(tool==='bend')tool='points';
+            if(cancel){$('undo').onclick();return;}
+            update();notifyChange();
+        }
+        guide.onpointerup=e=>{if(drag===e.pointerId){move(e);release();}};
+        guide.onlostpointercapture=()=>release(true);
+        guide.onkeydown=e=>{
+            if(!ready||!editing||!cfg.points[selected]||!e.key.startsWith('Arrow'))return;
+            e.preventDefault();remember();sampleRoute=false;
+            const step=e.shiftKey ? .05:.005,p=cfg.points[selected];
+            p.x+=e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0;
+            p.y+=e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0;
+            update();notifyChange();
+        };
+        $('customChoose').onclick=()=>$('img2Input').click();
+        $('customLibrary').onclick=()=>window.openMediaLibrary('img','img2');
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        function loadEditConfig(input={}){
+            saved=input.imgSrc?.startsWith?.('img/')?input.imgSrc:'';
+            savedPicture=input.imgSrc2?.startsWith?.('img/')?input.imgSrc2:'';
+            cancelClip();cfg=travelSettings(input);history=[];redo=[];
+            sampleRoute=input.sampleRoute===true||
+                !!window.PlannerEffectEngine&&sampleRoute&&input.kind==='custom'&&
+                JSON.stringify(cfg.points)===JSON.stringify(travelPoints());tool='points';selected=0;
+            baseDuration=Number.isFinite(input.baseDuration)&&input.baseDuration>0?input.baseDuration:cfg.duration;
+            update();
+        }
+        window.MakerAPI={
+            run:update,replay,onImageLoaded:update,loadEditConfig,optionalConfigKeys:['imgSrc2','sampleRoute'],
+            prepareExport(def){
+                if(loadingClip)throw Error('Wait a moment for the announcement to load.');
+                if(route().length<1)throw Error('Click two different points to make a route.');
+                if(cfg.kind==='custom'&&(!def.config.imgSrc2||!other||missingPicture))throw Error('Choose a picture for your traveler.');
+            },
+            getExportJSON: () => {
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):saved;
+                const config={...travelSettings(cfg),baseDuration,imgSrc};
+                if(cfg.kind==='custom'){
+                    const file=window.name2||savedPicture;
+                    config.imgSrc2=file&&!file.startsWith('img/')?'img/'+file:file;
+                }
+                return {engine:ENGINE,name:'Travel & Routes',maker:'effects/travel-maker.html',config};
+            }
+        };
+        window.run=window.runPreview=update;
+        window.addEventListener('pagehide',()=>{
+            cancelClip();stopAudition();
+            for(const url of localClips.values())URL.revokeObjectURL(url);
+            disposed=true;revision++;observer.disconnect();clearTimeout(previewTimer);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            controller?.();
+        },{once:true});
+        update();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

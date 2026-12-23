@@ -138,6 +138,11 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/authoring/effect-prompt-template.js',
   'effects/registry.json',
   'effects/effect-media.js',
+  'effects/wipe-mask.js',
+  'effects/slide-motion.js',
+  'effects/slide-controls.js',
+  'effects/movement-sound.js',
+  'effects/movement-sound-picker.js',
   'studio/editor/json-maker.html',
   'studio/editor/editor-layout.css',
   'studio/editor/editor-layout.js',
@@ -149,11 +154,17 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/editor/media-trash-preview.js',
   'studio/player/local-player.html',
   'studio/maker/maker-engine.js',
+  'studio/maker/voice-packs.js',
   'studio/maker/image-import.js',
   'studio/maker/transform-preview.js',
   'studio/maker/zoom-preview.js',
   'studio/maker/morph-match.js',
   'studio/maker/morph-faces.js',
+  'studio/maker/depth/estimate.js',
+  'studio/maker/depth/ort.wasm.min.mjs',
+  'studio/maker/depth/ort-wasm-simd-threaded.mjs',
+  'studio/maker/depth/ort-wasm-simd-threaded.wasm',
+  'studio/maker/depth/depth-small.onnx',
   'studio/maker/mediapipe/vision_bundle.js',
   'studio/maker/mediapipe/vision_wasm_nosimd_internal.js',
   'studio/maker/mediapipe/vision_wasm_nosimd_internal.wasm',
@@ -696,6 +707,11 @@ function registerIpcHandlers() {
       String(workspaceId || ''),
       String(projectId || '')
     );
+  });
+
+  ipcMain.handle('project:store-voice-clip', (event, workspaceId, projectId, bytes) => {
+    assertTrustedIpcSender(event);
+    return workspaceService.storeVoiceClip(workspaceId, projectId, bytes);
   });
 
   ipcMain.handle('project:list-media', (event, workspaceId, projectId, type) => {

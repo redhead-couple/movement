@@ -1,173 +1,615 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <title>Symbol Tunnel Maker</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Symbols &amp; Expressions</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:grab;max-width:97%;max-height:97%;box-shadow:none}
+        #tabs{display:flex;gap:3px;padding:4px;background:#081223;border-radius:9px}
+        #tabs button{flex:1;padding:6px 3px}
+        #presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+        #presets button{min-width:0;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:center;padding:6px 2px}
+        #presets canvas{width:36px;height:36px;box-shadow:none;border-radius:0;background:none}
+        #shape,#mode,#symbol{width:100%}
+        #symbol{font-size:19px;padding:10px}
+        #color{width:60px;height:28px;border:1px solid #49627d;background:none;border-radius:5px;padding:2px}
+        #colorRow{justify-content:space-between}
+        #keepRow,#loopRow{margin-bottom:0}
+        #timingHint,#imageHelp,#textHint,#customButtons{margin-top:7px}
+        #guide:active{cursor:grabbing}
+        #overrideContainer2{overflow-wrap:anywhere}
+        #toolButtons{display:flex;gap:6px;flex-wrap:wrap}
+        #downloadBtn{margin-top:8px}
+        #story select,#advancedControls select{width:100%;min-width:0}
+        #story button,#advancedControls button{white-space:nowrap}
+        #story strong{font-size:13px}
+        #cueTimes label,#advancedControls .row label{display:block}
+        #advancedControls select{margin-top:4px}
+        #steps,#comics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0}
+        #steps button,#comics button{text-overflow:ellipsis;overflow:hidden;font-size:12px;padding:6px}
+        #comics{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:0}
+        #comics button{color:#ffdf61;font-weight:900;font-style:italic}
+        #cueHint{margin-top:6px}
+        #removeStep{color:#ffb4b7}
+        #guide.aim{cursor:crosshair}
+        @media(max-width:890px){body{grid-template-columns:282px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}#presets button{font-size:11px;gap:3px}#presets canvas{width:30px;height:30px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:50vh;gap:5px}#help{display:none}}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Symbol Tunnel</h2>
-
-        <div class="group">
-            <h4>1. Background</h4>
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+    <aside class="sidebar">
+        <h2>Symbols &amp; Expressions</h2>
+        <section class="group" id="story">
+            <div class="bar">
+                <strong id="stepTitle">Expression</strong>
+                <button id="addStep" class="small">+ Add expression</button>
             </div>
-            <div id="overrideContainer"></div>
-        </div>
-
-        <div class="group">
-            <button id="runBtn" class="run">▶ Restart Animation</button>
-        </div>
-
-        <div class="group">
-            <h4>2. Symbol</h4>
-            <label>Character</label>
-            <input type="text" id="symbol" maxlength="1" value="!" style="text-align:center; font-size:1.2rem;">
-
-            <label>Color</label>
-            <input type="color" id="color" value="#ffffff">
-
-            <label>Opacity <span id="val-opacity"></span></label>
-            <input type="range" id="opacity" min="0.1" max="1" step="0.05" value="0.85">
-
-            <label>Size <span id="val-size"></span></label>
-            <input type="range" id="size" min="12" max="160" value="64">
-        </div>
-
-        <div class="group">
-            <h4>3. Motion</h4>
-            <label>Count <span id="val-count"></span></label>
-            <input type="range" id="count" min="10" max="250" value="90">
-
-            <label>Speed <span id="val-speed"></span></label>
-            <input type="range" id="speed" min="0.2" max="4" step="0.1" value="1.2">
-
-            <label>Spread <span id="val-spread"></span></label>
-            <input type="range" id="spread" min="0.3" max="1.8" step="0.1" value="1.0">
-
-            <label>Start Delay (Seconds) <span id="val-startDelay"></span></label>
-            <input type="range" id="startDelay" min="0" max="10" step="0.1" value="0">
-
-            <label>Duration (Seconds) <span id="val-duration"></span></label>
-            <input type="range" id="duration" min="0.5" max="10" step="0.1" value="4">
-
-            <label>Group Shape</label>
-            <select id="shape">
-                <option value="cloud">Random Cloud</option>
-                <option value="tunnel" selected>Cone / Tunnel</option>
-                <option value="spiral">Spiral</option>
-                <option value="ring">Ring</option>
-                <option value="stream">Left / Right Stream</option>
+            <div id="many" hidden>
+                <div id="steps" role="group" aria-label="Choose an expression"></div>
+                <div class="bar">
+                    <select id="arrangement" aria-label="Show expressions">
+                        <option value="sequence">One after another</option>
+                        <option value="together">All together</option>
+                        <option value="manual">Set times</option>
+                    </select>
+                    <button id="removeStep" class="small">Remove</button>
+                </div>
+                <div class="row" id="cueTimes" hidden>
+                    <label>From (s)<input type="number" id="at" min="0" max="86400" step="any" value="0"></label>
+                    <label>To (s)<input type="number" id="until" min="0" max="86400" step="any" placeholder="End"></label>
+                </div>
+                <p id="cueHint" class="hint"></p>
+            </div>
+            <label for="style">Style</label>
+            <select id="style">
+                <option value="plain">Symbol</option><option value="speech">Speech bubble</option>
+                <option value="thought">Thought bubble</option><option value="comic">Comic</option>
             </select>
+            <div id="comics" hidden></div>
+        </section>
+        <input type="file" id="img2Input" accept="image/*" hidden>
+        <section class="group">
+            <div id="tabs" role="group" aria-label="Expression source">
+                <button data-kind="icon">Symbols</button><button data-kind="text">Text &amp; emoji</button><button data-kind="custom">Picture</button>
+            </div>
+            <div id="presets"></div>
+            <div id="textPanel" hidden>
+                <label for="symbol">Letter, word, number or emoji</label>
+                <input type="text" id="symbol" dir="auto" autocomplete="off" maxlength="256" value="?">
+                <p class="hint" id="textHint">Up to 24 characters. Emoji appearance depends on this device.</p>
+            </div>
+            <div id="picturePanel" hidden>
+                <p class="hint" id="imageHelp">Choose a picture to use as the symbol. Transparent images work well.</p>
+                <div class="row" id="customButtons"><button id="customChoose">Choose picture</button><button id="customLibrary">Library</button></div>
+                <div id="overrideContainer2"></div>
+            </div>
+        </section>
+        <section class="group">
+            <label for="shape">Animation</label>
+            <select id="shape">
+                <optgroup label="One symbol">
+                    <option value="pop">Pop</option><option value="bounce">Bounce</option><option value="pulse">Heartbeat</option>
+                    <option value="wiggle">Wiggle</option><option value="shake">Shake</option><option value="float">Float</option>
+                </optgroup>
+                <optgroup label="Many symbols">
+                    <option value="rise">Rise</option><option value="burst">Burst</option><option value="tunnel">Tunnel</option>
+                    <option value="ring">Ring</option><option value="spiral">Spiral</option><option value="stream">Stream</option><option value="cloud">Cloud</option>
+                </optgroup>
+            </select>
+            <label for="size">Size <output id="sizeValue"></output></label>
+            <input type="range" id="size" min="3" max="80" step=".1" value="28">
+            <label id="colorRow">Color <input type="color" id="color" value="#ffca38"></label>
+            <label for="speed">Speed <output id="speedValue"></output></label>
+            <input type="range" id="speed" min=".2" max="4" step=".1" value="1">
+            <div id="groupControls" hidden>
+                <label for="count">How many <output id="countValue"></output></label>
+                <input type="range" id="count" min="1" max="96" value="26">
+                <label for="spread">Spread <output id="spreadValue"></output></label>
+                <input type="range" id="spread" min=".1" max="2" step=".05" value="1">
+            </div>
+        </section>
+        <section class="group">
+            <div class="bar"><h3>Timing</h3><button id="fit" class="small">Fit to slide</button></div>
+            <label for="mode">Movement</label>
+            <select id="mode"><option value="once">Play once</option><option value="continuous">Continuous</option></select>
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input type="number" id="startDelay" min="0" max="86400" step="any" value="0"></label>
+                <label>Duration (s)<input type="number" id="duration" min=".1" max="86400" step="any" value="5"></label>
+            </div>
+            <label id="loopRow" class="check" hidden><input id="keepUntilSlideEnd" type="checkbox" checked>Keep playing until slide ends</label>
+            <label id="keepRow" class="check"><input id="keepFinal" type="checkbox" checked>Keep final appearance</label>
+            <p class="hint" id="timingHint"></p><p role="status" id="status"></p>
+        </section>
+        <details class="group" id="advancedControls">
+            <summary>Advanced settings</summary>
+            <div class="row">
+                <label>Entrance<select id="entrance">
+                    <option value="pop">Pop</option><option value="fade">Fade</option><option value="grow">Grow</option>
+                    <option value="bounce">Bounce</option><option value="none">Instant</option>
+                </select></label>
+                <label>Exit<select id="exit">
+                    <option value="auto">Automatic</option><option value="pop">Pop</option><option value="fade">Fade</option>
+                    <option value="shrink">Shrink</option><option value="bounce">Bounce</option><option value="disappear">Disappear</option>
+                </select></label>
+            </div>
+            <label class="check"><input type="checkbox" id="settle">Stay still after a brief motion</label>
+            <label for="sound">Sound on entrance</label>
+            <div class="bar">
+                <select id="sound">
+                    <option value="off">Off</option><option value="pop">Pop</option><option value="bell">Bell</option>
+                    <option value="success">Success chime</option><option value="surprise">Surprise</option>
+                </select>
+                <button class="small" id="listen">Listen</button>
+            </div>
+            <div id="soundOptions" hidden>
+                <label for="volume">Volume <output id="volumeValue"></output></label>
+                <input type="range" id="volume" min="0" max="1" step=".05" value=".4">
+            </div>
+            <label for="opacity">Opacity <output id="opacityValue"></output></label>
+            <input type="range" id="opacity" min="0" max="1" step=".01" value="1">
+            <label for="angle">Angle <output id="angleValue"></output></label>
+            <input type="range" id="angle" min="-180" max="180" value="0">
+            <label id="outlineRow" class="check"><input type="checkbox" id="outline">Outline</label>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
         </div>
-
-        <div class="group">
-            <h4>4. Export</h4>
-            <input type="text" id="filename" value="symbol-tunnel.json">
-            <button id="downloadBtn">Download Effect</button>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="symbols.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <span id="modeTitle"></span>
+            <div id="toolButtons">
+                <button class="small" id="tip" hidden>Place tip</button><button class="small" id="resetTip" hidden>Reset tip</button>
+                <button class="small" id="center">Center</button><button class="small" id="reverse">⇄ Reverse</button>
+            </div>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" tabindex="0" aria-label="Drag the symbol or use arrow keys to move it"></canvas>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        const ENGINE_PATH = '/effects/route-engine.js';
-        const ENGINE = 'route';
-        import { mount } from '/effects/route-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanup = null;
-
-        const cfg = {
-            symbol: '!',
-            color: '#ffffff',
-            opacity: 0.85,
-            size: 64,
-            count: 90,
-            speed: 1.2,
-            spread: 1.0,
-            shape: 'tunnel',
-            startDelay: 0,
-            duration: 4
+        import { mount, MAX_EXPRESSIONS, expressionPlan, expressionTip, expressionSettings, expressionText, editRoute, EXPRESSION_PRESETS, GROUP_STYLES, drawExpressionIcon } from './effects/route-engine.js';
+        const ENGINE='route';
+        const PREVIEW_DEBOUNCE_MS = 140;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const guide=$('guide'),ink=guide.getContext('2d');
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.slideSeconds)||slideSeconds;
+        let cfg=expressionSettings();
+        let controller=null,previewTimer=null,src='',other='',saved='',savedPicture='',ready=false,disposed=false,revision=0;
+        let playing=false,time=0,drag=null,guideFrame=null,manualDuration=0,missingPicture=false;
+        const endTime=()=>cfg.startDelay+cfg.duration;
+        const keys=['at','until','arrangement','style','entrance','exit','settle','sound','volume','shape','size','count','speed','color','spread','opacity','angle','outline','mode','startDelay','duration','keepUntilSlideEnd','keepFinal'];
+        const tabs=[...document.querySelectorAll('[data-kind]')];
+        const buttons=new Map();
+        const notifyChange=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+        let selected=0,items=[cfg],aim=false,movingTip=false,editing=false;
+        const globals=['mode','duration','startDelay','keepFinal','keepUntilSlideEnd','fitSlide','arrangement'];
+        const common=()=>Object.fromEntries(globals.map(key=>[key,cfg[key]]));
+        const bubble=()=>['speech','thought'].includes(cfg.style);
+        const stamp=t=>Number(t.toFixed(2))+' s';
+        const label=s=>s.kind==='custom'?'Picture':s.kind==='text'?s.symbol.trim()||'Text':EXPRESSION_PRESETS[s.preset].name;
+        function settings(){
+            items[selected]=cfg;
+            const root={...items[0],...common()};
+            if(items.length>1)root.extra=items.slice(1).map(item=>{
+                const copy={...item};
+                for(const k of globals)delete copy[k];
+                return copy;
+            });
+            return root;
+        }
+        function choose(index){
+            const shared=common();
+            selected=index;cfg={...items[index],...shared};aim=false;
+            restartPreview();notifyChange();
+        }
+        function storyFields(){
+            const multi=items.length>1,manual=cfg.arrangement==='manual';
+            $('stepTitle').textContent=multi?'Expression '+(selected+1):'Expression';
+            $('many').hidden=!multi;$('addStep').disabled=items.length>=MAX_EXPRESSIONS;
+            $('cueTimes').hidden=!manual;
+            if(!cfg.until)$('until').value='';
+            if(multi){
+                const plan=expressionPlan(settings()),s=plan[selected];
+                $('steps').replaceChildren(...items.map((item,i)=>{
+                    const b=document.createElement('button');
+                    b.textContent=(i+1)+' · '+label(item);
+                    b.title=label(item)+' · '+stamp(plan[i].begin)+' – '+stamp(plan[i].finish);
+                    b.setAttribute('aria-pressed',i===selected);
+                    b.onclick=()=>choose(i);
+                    return b;
+                }));
+                $('cueHint').textContent=s.finish<=s.begin?'Choose a start before the end.':
+                    (manual?'Times start after Delay. Leave To empty to play to the end.':
+                    'Shows from '+stamp(s.begin)+' to '+stamp(s.finish)+' after Delay.')+' Replay to watch all.';
+            }
+            $('comics').hidden=cfg.style!=='comic';
+            $('tip').hidden=$('resetTip').hidden=!bubble();
+            $('tip').setAttribute('aria-pressed',aim);
+            guide.classList.toggle('aim',aim);
+            $('shape').querySelector('optgroup:last-child').disabled=cfg.style!=='plain';
+            $('textHint').textContent='Up to '+(cfg.style==='plain'?24:64)+' characters. Emoji appearance depends on this device.';
+            $('soundOptions').hidden=cfg.sound==='off';$('listen').disabled=!ready||cfg.sound==='off'||!cfg.volume;
+        }
+        $('addStep').onclick=()=>{
+            if(items.length>=MAX_EXPRESSIONS)return;
+            settings();
+            const together=cfg.arrangement==='together',manual=cfg.arrangement==='manual';
+            const index=items.length,preset=['question','idea','yes','love','star','surprise','music','thought'][index];
+            const s=expressionSettings({preset,x:cfg.x,y:cfg.y,size:cfg.size});
+            if(together){
+                if(index===1&&cfg.x===.5)items[0].x=.28;
+                s.x=cfg.x<.5 ? .72:.28;
+                s.y=index===1?cfg.y:.25+.25*(Math.floor(index/2)%3);
+            }
+            if(manual){
+                s.at=cfg.until||Math.min(cfg.duration*.8,cfg.at+2);
+                if(s.at>=cfg.duration)s.at=0;
+            }
+            items.push(s);choose(index);
         };
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-            Object.keys(cfg).forEach((k) => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
+        $('removeStep').onclick=()=>{
+            if(items.length<2)return;
+            items.splice(selected,1);
+            if(items.length===1){
+                cfg.arrangement='sequence';items[0].at=items[0].until=0;
+            }
+            choose(Math.min(selected,items.length-1));
+        };
+        function arrangement(value){
+            const plan=expressionPlan(settings());
+            if(value==='manual'&&!items.some(s=>s.at||s.until))items.forEach((s,i)=>{
+                s.at=Number(plan[i].begin.toFixed(3));
+                s.until=plan[i].toEnd?0:Number(plan[i].finish.toFixed(3));
             });
-            cleanup = mount(canvas, ctx, {
-                ...cfg,
-                imgSrc: window.imgData
-            });
+            if(value==='together'&&items.every(s=>s.x===items[0].x&&s.y===items[0].y)){
+                const columns=Math.min(3,items.length);
+                items.forEach((s,i)=>{
+                    s.x=(i%columns+.5)/columns;
+                    if(items.length>3)s.y=(Math.floor(i/columns)+.5)/Math.ceil(items.length/columns);
+                });
+            }
+        }
+        function comic(text){
+            Object.assign(cfg,{kind:'text',symbol:text,shape:'pop',angle:-7,style:'comic',size:Math.max(30,cfg.size)});
+        }
+        for(const word of ['WOW!','OOPS!','BOOM!','HA HA!','OH NO!','YAY!']){
+            const b=document.createElement('button');
+            b.textContent=word;b.onclick=()=>{comic(word);restartPreview();notifyChange();};
+            $('comics').append(b);
+        }
+        function setStyle(style){
+            aim=false;
+            if(style==='comic'&&cfg.kind==='icon')comic('WOW!');
+            if(style==='comic'&&cfg.kind==='text'&&['Hello!','Hmm…'].includes(cfg.symbol))comic('WOW!');
+            if(style!=='plain'&&GROUP_STYLES.includes(cfg.shape))cfg.shape='pop';
+            if(['speech','thought'].includes(style)){
+                if(cfg.kind==='icon'&&cfg.preset==='question'){
+                    cfg.kind='text';cfg.symbol=style==='speech'?'Hello!':'Hmm…';
+                }
+                if(cfg.kind==='text')cfg.color='#172039';
+                cfg.settle=true;
+            }
+            if(cfg.style==='comic'&&style!=='comic'&&cfg.angle===-7)cfg.angle=0;
+        }
+        function tipGuide(){
+            ink.clearRect(0,0,guide.width,guide.height);
+            if(!bubble()||!ready||playing)return;
+            const tip=expressionTip(cfg);
+            ink.beginPath();ink.arc(tip.x*guide.width,tip.y*guide.height,Math.max(8,guide.width*.012),0,Math.PI*2);
+            ink.lineWidth=5;ink.strokeStyle='#0a152a';ink.stroke();
+            ink.lineWidth=2;ink.strokeStyle='#65ffe1';ink.stroke();
+        }
+        function editHere(){
+            controller.edit(settings(),selected);editing=true;tipGuide();
+        }
+        function previewSelection(){
+            if(items.length>1||bubble()||reduced.matches)editHere();
+            else controller.restart(settings());
+        }
+        $('tip').onclick=()=>{aim=!aim;fields();if(ready)editHere();guide.focus();};
+        $('resetTip').onclick=()=>{cfg.tipX=cfg.tipY=null;aim=false;restartPreview();notifyChange();};
+        $('listen').onclick=()=>{flush();controller?.listen(cfg);};
+        for(const [id,preset] of Object.entries(EXPRESSION_PRESETS)){
+            const button=document.createElement('button'),tile=document.createElement('canvas');
+            tile.width=tile.height=100;tile.setAttribute('aria-hidden','true');
+            drawExpressionIcon(tile.getContext('2d'),id,preset.color);
+            button.dataset.preset=id;button.append(tile,preset.name);
+            buttons.set(id,button);$('presets').append(button);
+            button.onclick=()=>{
+                const many=GROUP_STYLES.includes(cfg.shape);
+                cfg.kind='icon';cfg.preset=id;cfg.color=preset.color;
+                if(!many)cfg.shape=preset.shape;
+                restartPreview();notifyChange();
+            };
+        }
+        for(const button of tabs)button.onclick=()=>{
+            cfg.kind=button.dataset.kind;
+            if(bubble()&&cfg.kind==='text')cfg.color='#172039';
+            restartPreview();notifyChange();
+            if(cfg.kind==='text'){$('symbol').focus();$('symbol').select();}
+        };
+        function normalize(){
+            cfg=expressionSettings(cfg);
+            const loop=cfg.mode==='continuous'&&cfg.keepUntilSlideEnd;
+            if(loop){
+                if(!manualDuration)manualDuration=cfg.duration;
+                cfg.duration=slideLength()>0?Math.max(.1,slideLength()-cfg.startDelay):Math.max(6,manualDuration);
+            }else{
+                if(manualDuration){cfg.duration=manualDuration;manualDuration=0;}
+                if(cfg.fitSlide&&cfg.mode==='once'&&slideLength()>0)cfg.duration=Math.max(.1,slideLength()-cfg.startDelay);
+            }
+            cfg.duration=Number(cfg.duration.toFixed(6));
+        }
+        function control(id,value){
+            const el=$(id);
+            if(el.type==='checkbox')el.checked=value;else el.value=value;
+            const out=$(id+'Value');
+            if(!out)return;
+            const n=['spread','opacity','volume'].includes(id)?Math.round(value*100):Number(value.toFixed(2));
+            out.textContent=n+(id==='count'?'':id==='speed'?'×':id==='angle'?'°':'%');
+        }
+        function fields(){
+            const continuous=cfg.mode==='continuous',custom=cfg.kind==='custom';
+            for(const key of keys)control(key,cfg[key]);
+            storyFields();
+            if($('symbol').value!==cfg.symbol)$('symbol').value=cfg.symbol;
+            for(const button of tabs)button.setAttribute('aria-pressed',button.dataset.kind===cfg.kind);
+            for(const [key,b] of buttons)b.setAttribute('aria-pressed',key===cfg.preset);
+            $('presets').hidden=cfg.kind!=='icon';$('textPanel').hidden=cfg.kind!=='text';
+            $('picturePanel').hidden=!custom;
+            $('customButtons').hidden=!!window.PlannerEffectEngine;
+            $('imageHelp').textContent=window.PlannerEffectEngine?'Select a project picture under Images for this effect.':
+                'Choose a picture. All picture expressions share this image.';
+            $('colorRow').hidden=$('outlineRow').hidden=custom||(cfg.kind==='text'&&cfg.style==='comic');
+            $('groupControls').hidden=!GROUP_STYLES.includes(cfg.shape);
+            $('modeTitle').textContent=cfg.style!=='plain'?$('style').selectedOptions[0].textContent:custom?'Picture':cfg.kind==='text'?'Text & emoji':EXPRESSION_PRESETS[cfg.preset].name;
+            $('loopRow').hidden=!continuous;$('keepRow').hidden=continuous||cfg.exit!=='auto'&&items.length===1;
+            $('fit').hidden=continuous||!slideLength();$('fit').setAttribute('aria-pressed',cfg.fitSlide);
+            $('duration').disabled=continuous&&cfg.keepUntilSlideEnd;
+            $('reverse').setAttribute('aria-pressed',cfg.reverse);$('timeline').max=endTime();
+            $('timingHint').textContent=continuous&&cfg.keepUntilSlideEnd?'Uses the full slide after Delay.':
+                (cfg.keepFinal||continuous?'Ends at ':'Fades out by ')+Number(endTime().toFixed(2))+' s.';
+            $('status').textContent=slideLength()&&cfg.startDelay>=slideLength()?'Shorten Delay so the effect can start.':
+                slideLength()&&endTime()>slideLength()+.001?'The slide ends at '+Number(slideLength().toFixed(2))+' s.':'';
+            if(items.length===1&&cfg.exit!=='auto')$('timingHint').textContent='Disappears by '+stamp(endTime())+'.';
+            $('help').textContent=!src?'Choose a slide image.':custom&&(!other||missingPicture)?'Choose a picture for your symbol.':
+                aim?'Click the person the bubble belongs to.':bubble()?'Drag the bubble to move it. Drag the turquoise circle to point to a speaker.':
+                'Click or drag on the picture to place the expression. Use the arrow keys for small adjustments.';
+            for(const id of ['runBtn','restart','timeline','center','reverse'])$(id).disabled=!ready;
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;
+            }
+        }
+        function display(t,running){
+            if(running)editing=false;
+            if(running&&!playing)ink.clearRect(0,0,guide.width,guide.height);
+            time=t;playing=running;
+            if(!running)tipGuide();
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+endTime().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
         }
 
-        // Image preloading and upload wiring are handled centrally by maker-engine.js.
-        ['opacity', 'size', 'count', 'speed', 'spread', 'startDelay', 'duration'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('input', (e) => {
-                cfg[id] = parseFloat(e.target.value);
-                run();
+        function previewConfig(){
+            const request=revision;
+            return {...settings(),imgSrc:src,imgSrc2:other,expressionPreview:true,onResize:layout,onExpressionTime:display,
+                onSoundBlocked(){$('warning').textContent='Sound is unavailable. Try Replay to enable it.';},
+                onError(custom){
+                    if(custom)missingPicture=true;
+                    $('warning').textContent=custom?'Could not open the symbol picture. Choose a different file.':'Could not open the slide image.';
+                },
+                onReady(){
+                    queueMicrotask(()=>{
+                        if(disposed||request!==revision||!controller)return;
+                        ready=true;fields();layout();previewSelection();
+                    });
+                }};
+        }
+        function restartPreview(){
+            clearTimeout(previewTimer);previewTimer=null;
+            if(disposed)return;
+            normalize();items[selected]=cfg;
+            const next=window.img1Data||window.imgData||'',extra=items.some(s=>s.kind==='custom')?window.img2Data||'':'';
+            if(next!==src||extra!==other){
+                revision++;controller?.();controller=null;src=next;other=extra;ready=false;missingPicture=false;
+                $('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(!controller)controller=mount(canvas,ctx,previewConfig());
+            else previewSelection();
+        }
+        function schedule(){
+            clearTimeout(previewTimer);previewTimer=setTimeout(restartPreview,PREVIEW_DEBOUNCE_MS);
+        }
+        function flush(){if(previewTimer!==null)restartPreview();}
+        function update(id){
+            const el=$(id),value=el.type==='checkbox'?el.checked:el.tagName==='SELECT'||el.type==='color'?el.value:Number(el.value);
+            if(id==='shape'&&GROUP_STYLES.includes(cfg.shape)!==GROUP_STYLES.includes(value)){
+                if(GROUP_STYLES.includes(value)){cfg.size=Math.min(cfg.size,13);cfg.count=value==='rise'?9:26;}
+                else cfg.size=Math.max(24,cfg.size);
+            }
+            if(id==='style')setStyle(value);
+            if(id==='arrangement')arrangement(value);
+            cfg[id]=value;
+            if(id==='duration')cfg.fitSlide=false;
+            if(el.type==='range'||el.type==='color'){control(id,value);schedule();}
+            else restartPreview();
+        }
+        for(const id of keys){
+            const el=$(id);
+            if(el.type==='range'||el.type==='color')el.oninput=()=>update(id);
+            else el.onchange=()=>update(id);
+            if(el.type==='number')el.onkeydown=e=>{if(e.key==='Enter')el.blur();};
+        }
+        function typeSymbol(){
+            const el=$('symbol');cfg.symbol=expressionText(el.value,cfg.style==='plain'?24:64);
+            if(el.value!==cfg.symbol)el.value=cfg.symbol;
+            schedule();
+        }
+        $('symbol').oninput=e=>{if(!e.isComposing)typeSymbol();};
+        $('symbol').oncompositionend=typeSymbol;
+        $('fit').onclick=()=>{cfg.fitSlide=true;restartPreview();notifyChange();};
+        $('reverse').onclick=()=>{cfg.reverse=!cfg.reverse;restartPreview();notifyChange();};
+        $('center').onclick=()=>{cfg.x=cfg.y=.5;restartPreview();notifyChange();};
+        $('timeline').oninput=e=>{const t=Number(e.target.value);flush();editing=false;controller.seek(t);};
+        $('runBtn').onclick=()=>{flush();if(playing)controller.pause();else controller.play(editing||time>=endTime()?0:time);};
+        function replay(){flush();controller?.restart(settings(),true);}
+        $('restart').onclick=replay;
+        const unit=v=>Math.round(Math.max(0,Math.min(1,v))*10000)/10000;
+        function position(e){
+            const r=guide.getBoundingClientRect();
+            cfg[movingTip?'tipX':'x']=unit((e.clientX-r.left)/r.width);
+            cfg[movingTip?'tipY':'y']=unit((e.clientY-r.top)/r.height);
+            if(guideFrame===null)guideFrame=requestAnimationFrame(()=>{
+                guideFrame=null;if(disposed||drag===null||!ready)return;
+                editHere();
             });
-        });
-
-        document.getElementById('color').addEventListener('input', (e) => {
-            cfg.color = e.target.value;
-            run();
-        });
-
-        document.getElementById('shape').addEventListener('change', (e) => {
-            cfg.shape = e.target.value;
-            run();
-        });
-
-        document.getElementById('symbol').addEventListener('input', (e) => {
-            const value = String(e.target.value || '!').slice(0, 1);
-            e.target.value = value;
-            cfg.symbol = value || '!';
-            run();
-        });
-
-        document.getElementById('runBtn').addEventListener('click', run);
-
-        run();
-
-        window.MakerAPI = {
-            onImageLoaded: () => { if (typeof run === 'function') run(); },
-            run: () => { if (typeof run === 'function') run(); },
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||!e.isPrimary||e.button!==0)return;
+            const r=guide.getBoundingClientRect(),tip=expressionTip(cfg);
+            movingTip=bubble()&&(aim||Math.hypot(e.clientX-r.left-tip.x*r.width,e.clientY-r.top-tip.y*r.height)<18);
+            flush();drag=e.pointerId;guide.setPointerCapture(drag);position(e);
+        };
+        guide.onpointermove=e=>{if(drag===e.pointerId)position(e);};
+        function release(){
+            if(drag===null)return;
+            drag=null;aim=false;ink.clearRect(0,0,guide.width,guide.height);restartPreview();notifyChange();
+        }
+        guide.onpointerup=e=>{if(drag===e.pointerId){position(e);release();}};
+        guide.onlostpointercapture=release;
+        guide.onkeydown=e=>{
+            if(!ready||!e.key.startsWith('Arrow'))return;
+            e.preventDefault();
+            const step=e.shiftKey ? .05 : .01,point=aim?expressionTip(cfg):cfg;
+            cfg[aim?'tipX':'x']=unit(point.x+(e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0));
+            cfg[aim?'tipY':'y']=unit(point.y+(e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0));
+            restartPreview();notifyChange();
+        };
+        $('customChoose').onclick=()=>$('img2Input').click();
+        $('customLibrary').onclick=()=>window.openMediaLibrary('img','img2');
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        function loadEditConfig(input={}){
+            saved=input.imgSrc?.startsWith?.('img/')?input.imgSrc:'';
+            savedPicture=input.imgSrc2?.startsWith?.('img/')?input.imgSrc2:'';
+            selected=0;aim=false;
+            cfg=editRoute(input);
+            items=[cfg,...(Array.isArray(input.extra)?input.extra.slice(0,MAX_EXPRESSIONS-1).map(expressionSettings):[])];
+            manualDuration=0;restartPreview();
+        }
+        window.MakerAPI={
+            run:restartPreview,replay,onImageLoaded:restartPreview,loadEditConfig,optionalConfigKeys:['imgSrc2','extra'],
+            prepareExport(def){
+                for(const [i,s] of expressionPlan(def.config).entries()){
+                    const name='Expression '+(i+1);
+                    if(s.kind==='custom'&&(!def.config.imgSrc2||!other||missingPicture))throw Error(name+' needs a picture.');
+                    if(s.kind==='text'&&!s.symbol.trim())throw Error(name+' needs text.');
+                    if(s.finish<=s.begin)throw Error(name+' must start before it ends.');
+                }
+            },
             getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.imgName}`,
-                    symbol: String(cfg.symbol),
-                    color: cfg.color,
-                    opacity: cfg.opacity,
-                    size: cfg.size,
-                    count: cfg.count,
-                    speed: cfg.speed,
-                    spread: cfg.spread,
-                    startDelay: cfg.startDelay,
-                    duration: cfg.duration,
-                    shape: cfg.shape
-                };
-                return { engine: ENGINE, config: configObj };
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):saved;
+                const config={...(cfg.expressionVersion?settings():cfg),imgSrc};
+                if(config.kind==='custom'||config.extra?.some(s=>s.kind==='custom')){
+                    const file=window.name2||savedPicture;
+                    config.imgSrc2=file&&!file.startsWith('img/')?'img/'+file:file;
+                }
+                return {engine:ENGINE,...(cfg.expressionVersion?{name:'Symbols & Expressions',maker:'effects/route-maker.html'}:{}),config};
             }
         };
+        window.run=window.runPreview=restartPreview;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;revision++;observer.disconnect();clearTimeout(previewTimer);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            controller?.();
+        },{once:true});
+        restartPreview();
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>
-
 </html>

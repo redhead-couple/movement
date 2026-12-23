@@ -1,256 +1,785 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <title>Darken/Drift Generator v4 (Snap)</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Spotlight &amp; Shadows</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #endpoints button{padding:7px 2px}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:#0a1220}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:linear-gradient(160deg,#345172,#122036);pointer-events:none}
+        #reference:not([hidden])+#cvs{background:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #tip{position:absolute;pointer-events:none;border-radius:50%;border:1px solid #fff;box-shadow:0 0 0 1px #0b142d;transform:translate(-50%,-50%)}
+        #areaBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px}
+        #areaBar button,.bar .small{width:auto}
+        #areaBar button{padding:6px 9px}
+        #areaBar label{flex:1;min-width:112px;margin:0}
+        #areaBar #brush{min-width:50px}
+        #areaBar #done{margin-left:auto}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+        #presets button{display:flex;align-items:center;gap:6px;font-size:12px;padding:5px;line-height:1.25;text-align:left}
+        #presets canvas{width:39px;height:31px;flex:none;box-shadow:none;border-radius:4px;object-fit:cover;background:#071022}
+        #lightList{display:flex;align-items:center;gap:5px;margin-bottom:6px}
+        #lightList button{width:auto;padding:6px 9px}
+        #lightList select{flex:1;min-width:0}
+        #lights label:first-child{margin-top:0}
+        .group>label:first-child{margin-top:0}
+        #keepRow,#loopRow{margin-bottom:0}
+        #timingHint{margin-top:7px}
+        #shadeName{color:#9beade;font-size:13px;min-width:0}
+        #stage{background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #guide{cursor:crosshair}
+        #cvs{background:transparent;box-shadow:none}
+        #areaBar,#pathBar{margin:0}
+        #pathBar,#toolButtons{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+        #pathBar{padding:8px}
+        #pathBar .hint{flex:1}
+        #pathBar button{width:auto;padding:6px 10px}
+        #modeTitle{font-size:15px}
+        #objectBar,#stopsBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px}
+        #objectBar button,#stopsBar button{width:auto;padding:6px 9px}
+        #objectBar label,#stopsBar span{margin:0;flex:1;min-width:115px}
+        #guideTools{margin-top:9px}
+        #guideTools .row button{padding:6px}
+        #lightDetails details{margin-top:12px;border-top:1px solid #314560;padding-top:10px}
+        #color{height:30px;width:64px;padding:2px;border:1px solid #405778;background:#192d49;border-radius:5px}
+        #switchStyle{width:100%}
+        #lockHelp,#switchHint{font-size:12px}
+        #colorRow .bar label{margin:0;flex:1;justify-content:flex-start}
+        #colorRow{margin-top:10px}
+        #sunHint{margin-top:5px}
+        #help{min-height:1.4em}
+        #resetCenter,#downloadBtn{margin-top:8px}
+        #mode,#kind,#tint,#flicker{width:100%}
+        .pair{display:flex;gap:10px}.pair>*{flex:1;min-width:0}
+        .pair label{display:block}
+        @media(max-width:890px){body{grid-template-columns:286px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}#presets button{font-size:11px;gap:4px}#presets canvas{width:32px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:50vh;gap:5px}#help{display:none}}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Darken & Drift</h2>
-
-        <div class="group">
-            <h4>1. Target Image</h4>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+    <aside class="sidebar">
+        <h2>Spotlight &amp; Shadows</h2>
+        <section class="group" id="presets" aria-label="Lighting presets"></section>
+        <section class="group">
+            <div class="bar" id="lightList">
+                <select id="selected" aria-label="Selected light"></select>
+                <button id="addLight" class="small">+ Light</button>
+                <button id="removeLight" class="small" aria-label="Remove selected light">Remove</button>
             </div>
-            <div id="overrideContainer"></div>
-
-            <div style="font-size:0.75rem; color:#64748b; margin-top:6px;">
-                * Ensure file is in <b>img/</b> folder.
+            <div class="bar"><h3 id="editing">Start</h3><span id="shadeName">Drag on the picture</span></div>
+            <div id="lights">
+                <label for="radius">Size <output id="radiusValue"></output></label>
+                <input type="range" id="radius" min="2" max="150" step="1" value="21">
+                <label for="brightness" id="levelLabel"><span id="levelName">Brightness</span><output id="brightnessValue"></output></label>
+                <input type="range" id="brightness" min="0" max="100" step="1" value="100">
+            </div>
+            <div id="guideTools" hidden>
+                <button id="setStops" class="small">Set stops on picture</button>
+                <label for="pause">Pause at stops <output id="pauseValue"></output></label>
+                <input type="range" id="pause" min="0" max="85" value="52">
+            </div>
+            <label class="check" id="dustRow" hidden><input type="checkbox" id="dust">Floating dust</label>
+            <p class="hint" id="sunHint" hidden>Use Reverse for sunset.</p>
+            <label for="darkness">Darkness <output id="darknessValue"></output></label>
+            <input type="range" id="darkness" min="0" max="100" step="1" value="78">
+        </section>
+        <section class="group">
+            <div class="bar"><h3>Timing</h3><button id="fit" class="small">Fit to slide</button></div>
+            <label for="mode">Movement</label>
+            <select id="mode"><option value="once">Play once</option><option value="return">There and back</option><option value="continuous">Continuous</option></select>
+            <div id="periodRow" hidden>
+                <label for="period">Cycle length <output id="periodValue"></output></label>
+                <input type="range" id="period" min="1" max="60" step=".5" value="7">
+            </div>
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input type="number" id="startDelay" min="0" max="86400" step="any" value="0"></label>
+                <label>Duration (s)<input type="number" id="duration" min=".1" max="86400" step="any" value="5"></label>
+            </div>
+            <label id="loopRow" class="check" hidden><input id="keepUntilSlideEnd" type="checkbox" checked>Keep playing until slide ends</label>
+            <label id="keepRow" class="check"><input id="keepFinal" type="checkbox" checked>Keep final appearance</label>
+            <p class="hint" id="timingHint"></p><p role="status" id="status"></p>
+        </section>
+        <details class="group" id="advancedControls">
+            <summary>Advanced settings</summary>
+            <div id="lightDetails">
+                <label for="kind">Light shape</label>
+                <select id="kind"><option value="spot">Spotlight</option><option value="beam">Flashlight</option><option value="window">Window</option><option value="blinds">Blinds</option><option value="shadow">Shadow</option><option value="sun">Sunlight</option><option value="rays">Light rays</option><option value="shimmer">Shimmer</option></select>
+                <div id="colorRow">
+                    <div class="bar">
+                        <label for="color">Light color <input type="color" id="color" value="#fff1cb"></label>
+                        <button id="clearColor" class="small">Reset color</button>
+                    </div>
+                    <label for="colorStrength">Color strength <output id="colorStrengthValue"></output></label>
+                    <input type="range" id="colorStrength" min="0" max="100" value="0">
+                </div>
+                <label class="check"><input type="checkbox" id="lock">Lock light to picture</label>
+                <p class="hint" id="lockHelp" hidden>Follows zoom and drift. Any path moves with the picture.</p>
+                <button class="small" id="stay" hidden>Stay on this point</button>
+                <details>
+                    <summary>Switch this light on and off</summary>
+                    <div class="pair">
+                        <label>On at (s)<input type="number" min="0" max="86400" step="any" id="onAt" value="0"></label>
+                        <label>Off at (s)<input type="number" min="0" max="86400" step="any" id="offAt" value="0"></label>
+                    </div>
+                    <label for="switchStyle">Switch style</label>
+                    <select id="switchStyle"><option value="fade">Fade</option><option value="instant">Instant</option><option value="flicker">Flicker</option></select>
+                    <p class="hint" id="switchHint"></p>
+                </details>
+                <label for="aspect">Width <output id="aspectValue"></output></label>
+                <input type="range" id="aspect" min="10" max="1000" step="1" value="100">
+                <label for="angle">Angle <output id="angleValue"></output></label>
+                <input type="range" id="angle" min="-180" max="180" step="1" value="0">
+                <label for="softness">Softness <output id="softnessValue"></output></label>
+                <input type="range" id="softness" min="0" max="100" step="1" value="47">
+                <label for="flicker">Flicker</label>
+                <select id="flicker"><option value="off">Off</option><option value="candle">Candlelight</option><option value="bulb">Flickering bulb</option><option value="pulse">Mysterious pulse</option></select>
+                <div id="flickerRow" hidden>
+                    <label for="flickerStrength">Flicker strength <output id="flickerStrengthValue"></output></label>
+                    <input type="range" id="flickerStrength" min="0" max="100" step="1" value="45">
+                </div>
+                <button class="small" id="resetCenter">Center selected light</button>
+            </div>
+            <label for="tint">Scene lighting</label>
+            <select id="tint"><option value="neutral">Neutral</option><option value="warm">Warm white</option><option value="amber">Amber</option><option value="cool">Cool blue</option></select>
+            <label for="blur">Background blur <output id="blurValue"></output></label>
+            <input type="range" id="blur" min="0" max="20" step="1" value="0">
+            <label for="vignette">Vignette <output id="vignetteValue"></output></label>
+            <input type="range" id="vignette" min="0" max="100" step="1" value="0">
+            <div class="pair">
+                <label>Zoom at start<input type="number" id="zoomStart" min="1" max="3" step=".05" value="1"></label>
+                <label>Zoom at end<input type="number" id="zoomEnd" min="1" max="3" step=".05" value="1"></label>
+            </div>
+            <div class="pair">
+                <label>Drift X (px)<input type="number" id="driftX" min="-500" max="500" step="1" value="0"></label>
+                <label>Drift Y (px)<input type="number" id="driftY" min="-500" max="500" step="1" value="0"></label>
+            </div>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
+        </div>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="spotlight.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <span id="modeTitle"></span>
+            <div id="toolButtons">
+                <button class="small" id="fitObject">Fit object</button>
+                <button class="small" id="area">Keep lit</button>
+                <button class="small" id="path">Draw path</button>
             </div>
         </div>
-
-        <div class="group">
-            <h4>2. Controls</h4>
-            <button class="play" id="previewBtn">▶ Restart Animation</button>
+        <div id="objectBar" class="group" hidden>
+            <label class="check"><input type="checkbox" id="fitBoth" checked>Same at Start and End</label>
+            <button id="cancelObject">Cancel</button>
         </div>
-
-        <div class="group">
-            <h4>3. Lighting Animation</h4>
-
-            <div class="param-row">
-                <label>Start Darkness</label>
-                <input type="number" id="n-darknessStart" class="num-input" step="0.1" value="0.0">
-            </div>
-            <input type="range" id="darknessStart" min="0" max="1" step="0.05" value="0.0">
-
-            <div class="param-row">
-                <label>End Darkness</label>
-                <input type="number" id="n-darknessEnd" class="num-input" step="0.1" value="0.6">
-            </div>
-            <input type="range" id="darknessEnd" min="0" max="1" step="0.05" value="0.6">
-
-            <div class="param-row">
-                <label>Vignette (Static)</label>
-                <input type="number" id="n-vignette" class="num-input" step="0.1" value="0.5">
-            </div>
-            <input type="range" id="vignette" min="0" max="1" step="0.05" value="0.5">
+        <div id="stopsBar" class="group" hidden>
+            <span class="hint" id="stopCount"></span>
+            <button id="undoStop">Undo</button><button id="clearStops">Start over</button>
+            <button id="freePath">Freehand</button><button id="cancelStops">Cancel</button><button id="stopsDone" class="run">Done</button>
         </div>
-
-        <div class="group">
-            <h4>4. Motion (Zoom & Drift)</h4>
-
-            <div class="param-row">
-                <label>Start Zoom (1 = Fit)</label>
-                <input type="number" id="n-zoomStart" class="num-input" step="0.1" value="1.0">
-            </div>
-            <input type="range" id="zoomStart" min="1" max="3" step="0.1" value="1.0">
-
-            <div class="param-row">
-                <label>End Zoom</label>
-                <input type="number" id="n-zoomEnd" class="num-input" step="0.1" value="1.2">
-            </div>
-            <input type="range" id="zoomEnd" min="1" max="3" step="0.1" value="1.2">
-
-            <div class="param-row">
-                <label>Drift X (Pixels)</label>
-                <input type="number" id="n-driftX" class="num-input" step="10" value="0">
-            </div>
-            <input type="range" id="driftX" min="-500" max="500" step="10" value="0">
-
-            <div class="param-row">
-                <label>Drift Y (Pixels)</label>
-                <input type="number" id="n-driftY" class="num-input" step="10" value="0">
-            </div>
-            <input type="range" id="driftY" min="-500" max="500" step="10" value="0">
+        <div id="pathBar" class="group" hidden>
+            <span class="hint">Drag to draw a path</span>
+            <button id="clickStops">Click stops</button><button id="clearPath">Straight line</button><button id="pathDone" class="run">Done</button>
         </div>
-
-        <div class="group">
-            <h4>5. Timing</h4>
-
-            <div class="param-row">
-                <label style="color:#f472b6;">Yoyo (Back & Forth)</label>
-                <input type="checkbox" id="yoyo">
-            </div>
-
-            <div class="param-row" style="margin-top:8px;">
-                <label style="color:#60a5fa;">Snap to Start at End</label>
-                <input type="checkbox" id="resetAtEnd">
-            </div>
-
-            <div class="param-row" style="margin-top:10px;">
-                <label>Start Delay (ms)</label>
-                <input type="number" id="n-startTime" class="num-input" step="100" value="0">
-            </div>
-            <input type="range" id="startTime" min="0" max="5000" step="100" value="0">
-
-            <div class="param-row">
-                <label>Duration (ms)</label>
-                <input type="number" id="n-duration" class="num-input" step="500" value="5000">
-            </div>
-            <input type="range" id="duration" min="1000" max="20000" step="500" value="5000">
+        <div id="areaBar" class="group" hidden>
+            <button id="paint">Paint</button><button id="erase">Erase</button>
+            <label>Brush <input type="range" id="brush" min="1" max="60" value="14"></label>
+            <button id="undo">Undo</button><button id="redo">Redo</button>
+            <button id="clearArea">Reset</button><button class="run" id="done">Done</button>
         </div>
-
-        <div class="group">
-            <h4>6. Export</h4>
-            <label>Filename</label>
-            <input type="text" id="filename" value="snap-back.json">
-            <button id="downloadBtn">Download Effect File</button>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" tabindex="0" aria-label="Drag the light, draw its path or paint an area"></canvas><div id="tip" hidden></div>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+        <p id="help" class="hint"></p>
+        <div class="row" id="endpoints">
+            <button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
+        </div>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        const ENGINE_PATH = '/effects/darken-engine.js';
-        const ENGINE = 'darken';
-        import { runDarken } from '/effects/darken-engine.js';
+        import { mount, spotlightSettings, spotlightLight, lightBrush, editDarken, LIGHT_PRESETS, SPOTLIGHT_LIMIT } from './effects/darken-engine.js';
+        const ENGINE='darken';
+        const PREVIEW_DEBOUNCE_MS = 140;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const guide=$('guide'),ink=guide.getContext('2d');
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.slideSeconds)||slideSeconds;
+        let cfg=spotlightSettings({duration:Math.min(slideLength()||5,5)});
+        let controller=null,previewTimer=null,src='',savedImageRef='',ready=false,disposed=false,previewRequest=0;
+        let playing=false,time=0,tool='',draft=null,guideFrame=null,drag=null,selected=0,side='start',editing=false;
+        let durationBeforeLoop=0,editPending=false;
+        let stops=[],movingStop=-1;
+        const painting=()=>tool==='paint'||tool==='erase';
+        const history=[],future=[];
+        const endTime=()=>cfg.startDelay+cfg.duration;
+        const light=()=>cfg.lights[selected];
+        const endpoint=()=>((side==='end')!==cfg.reverse?'end':'start');
+        const phase=()=>endpoint()==='start'?0:1;
+        const keys=['mode','period','duration','startDelay','keepFinal','keepUntilSlideEnd','tint','blur','vignette',
+            'zoomStart','zoomEnd','driftX','driftY'];
+        const detailKeys=['kind','angle','softness','aspect','flicker','flickerStrength',
+            'color','colorStrength','lock','pause','dust','onAt','offAt','switchStyle'];
+        const sceneKeys=['darkness','radius','brightness'];
+        const buttons=new Map();
+        for(const [key,style] of Object.entries(LIGHT_PRESETS)){
+            const b=document.createElement('button'),thumb=document.createElement('canvas');
+            thumb.width=90;thumb.height=70;thumb.setAttribute('aria-hidden','true');
+            b.dataset.preset=key;b.append(thumb,style.name);buttons.set(key,b);$('presets').append(b);
+            b.onclick=()=>{
+                const {startDelay,duration,fitSlide,strokes,keepUntilSlideEnd,period,keepFinal}=cfg;
+                cfg=spotlightSettings({preset:key,startDelay,duration,fitSlide,strokes,keepUntilSlideEnd,period,keepFinal});
+                tool='';drag=draft=null;selected=0;side='start';$('tip').hidden=true;
+                restartPreview();
+            };
+        }
+        function thumbnails(){
+            const sample=document.createElement('canvas');
+            sample.width=90;sample.height=70;
+            const z=Math.max(90/canvas.width,70/canvas.height),w=90/z,h=70/z;
+            sample.getContext('2d').drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,0,0,90,70);
+            for(const [preset,b] of buttons){
+                const thumb=b.querySelector('canvas');
+                const stop=mount(thumb,thumb.getContext('2d'),{
+                    ...spotlightSettings({preset}),sample,spotlightPreview:true
+                });
+                stop.seek(preset==='out'?3.3:2.5);stop();
+            }
+            sample.width=sample.height=1;
+        }
+        function normalize(){
+            cfg=spotlightSettings(cfg);
+            const loop=cfg.mode==='continuous'&&cfg.keepUntilSlideEnd;
+            if(loop){
+                if(!durationBeforeLoop)durationBeforeLoop=cfg.duration;
+                cfg.duration=slideLength()>0?Math.max(.1,slideLength()-cfg.startDelay):Math.max(cfg.period,durationBeforeLoop);
+            }else{
+                if(durationBeforeLoop){cfg.duration=durationBeforeLoop;durationBeforeLoop=0;}
+                if(cfg.fitSlide&&cfg.mode!=='continuous'&&slideLength()>0)cfg.duration=Math.max(.1,slideLength()-cfg.startDelay);
+            }
+            cfg.duration=Number(cfg.duration.toFixed(6));
+        }
+        function control(id,value){
+            const el=$(id);
+            if(el.type==='checkbox')el.checked=value;else el.value=value;
+            const out=$(id+'Value');
+            if(out)out.textContent=Number(value.toFixed(2))+(id==='angle'?'°':id==='period'?' s':id==='blur'?' px':'%');
+        }
+        function placement(){
+            const current=light(),key=endpoint();
+            $('editing').textContent=(side==='start'?'Start':'End')+' settings';
+            $('shadeName').textContent=current?'Drag on the picture':'Whole picture';
+            control('darkness',key==='start'?cfg.darkStart:cfg.darkEnd);
+            if(current){
+                control('radius',current[key][2]);control('brightness',current[key][3]);
+                $('levelName').textContent=current.kind==='shadow'?'Shadow strength':'Brightness';
+            }
+            for(const id of ['start','end'])$(id).setAttribute('aria-pressed',editing&&side===id);
+        }
+        function fields(){
+            const current=light(),continuous=cfg.mode==='continuous';
+            for(const key of keys)control(key,cfg[key]);
+            if(cfg.reverse){control('zoomStart',cfg.zoomEnd);control('zoomEnd',cfg.zoomStart);}
+            for(const [id,b] of buttons)b.setAttribute('aria-pressed',cfg.preset===id);
+            $('modeTitle').textContent=cfg.preset==='sunrise'&&cfg.reverse?'Sunset':
+                LIGHT_PRESETS[cfg.preset].name+(cfg.reverse?' · Reversed':'');
+            $('sunHint').hidden=cfg.preset!=='sunrise'||cfg.reverse;
+            $('guideTools').hidden=!current?.guided||!!tool;
+            $('dustRow').hidden=current?.kind!=='rays';
+            $('lights').hidden=$('lightDetails').hidden=!current;
+            const picker=$('selected');
+            picker.replaceChildren();
+            if(!current)picker.add(new Option('Whole picture','0'));
+            cfg.lights.forEach((l,i)=>picker.add(new Option((l.kind==='shadow'?'Shadow ':'Light ')+(i+1),String(i))));
+            picker.value=selected;picker.disabled=cfg.lights.length<=1||!!tool;
+            $('addLight').disabled=cfg.lights.length>=SPOTLIGHT_LIMIT||!!tool;
+            $('resetCenter').disabled=!current||!!tool;
+            $('removeLight').disabled=!current||!!tool;
+            if(current){
+                $('aspect').max=Math.max(225,Math.ceil(current.aspect/25)*25);
+                for(const key of detailKeys)control(key,current[key]);
+                $('flickerRow').hidden=current.flicker==='off';
+                $('lockHelp').hidden=!current.lock;
+                $('stay').hidden=!current.lock||!!current.path.length||!!tool;
+                $('colorRow').hidden=current.kind==='shadow';
+                $('switchHint').textContent=current.onAt>=cfg.duration?'This light switches on after the preview ends.':
+                    'Seconds after Delay. Set Off to 0 to leave it on. Check timing with Replay.';
+            }
+            $('loopRow').hidden=$('periodRow').hidden=!continuous;
+            $('keepRow').hidden=cfg.mode!=='once';
+            $('fit').hidden=continuous||!slideLength();$('fit').setAttribute('aria-pressed',cfg.fitSlide);
+            $('duration').disabled=continuous&&cfg.keepUntilSlideEnd;
+            $('timeline').max=endTime();$('reverse').setAttribute('aria-pressed',cfg.reverse);
+            $('timingHint').textContent=continuous&&cfg.keepUntilSlideEnd?'Repeats until the slide ends.':
+                (cfg.mode==='return'||cfg.mode==='once'&&!cfg.keepFinal?'Returns to start at ':'Ends at ')+Number(endTime().toFixed(2))+' s.';
+            $('status').textContent=slideLength()&&cfg.startDelay>=slideLength()?'Shorten Delay so the effect can start.':
+                slideLength()&&endTime()>slideLength()+.001?'The slide ends at '+Number(slideLength().toFixed(2))+' s.'+(continuous?'':' Choose Fit to slide.'):'';
+            $('toolButtons').hidden=!!tool;
+            $('path').disabled=!current||!ready;$('area').disabled=!ready;
+            $('path').textContent=current?.guided?'Edit stops':current?.path.length?'Edit path':'Draw path';
+            $('fitObject').hidden=!current||current.kind!=='spot';
+            $('fitObject').disabled=!ready;
+            $('area').textContent=cfg.strokes.length?'Edit lit area':'Keep lit';
+            $('areaBar').hidden=!painting();$('pathBar').hidden=tool!=='path';
+            $('stopsBar').hidden=tool!=='stops';$('objectBar').hidden=tool!=='box';
+            $('clearPath').disabled=!current?.path.length;
+            $('help').textContent=!ready?'Choose a picture to begin.':tool==='path'?'Draw from start to end. The light follows your line.':
+                tool==='stops'?'Click stops in order. Drag a number to move it.':
+                tool==='box'?'Drag a box around the object. The oval will fit automatically.':
+                tool?'Paint the parts that should stay bright and sharp.':
+                current?.guided?'Choose Set stops to plan your own tour, or Edit stops to adjust this one.':
+                current?'Choose Start or End, then drag the light or adjust its size and brightness.':
+                'Adjust darkness at Start and End. Use Keep lit to protect part of the picture.';
+            for(const id of ['start','end','reverse','runBtn','restart','timeline'])$(id).disabled=!!tool||!ready;
+            placement();showGuide();
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;showGuide();
+            }
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+endTime().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
+        }
 
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanupFunc = null;
-
-        const config = {
-            startTime: 0, duration: 5000,
-            yoyo: false,
-            resetAtEnd: false, // Default off
-            zoomStart: 1.0, zoomEnd: 1.2,
-            driftX: 0, driftY: 0,
-            darknessStart: 0.0, darknessEnd: 0.6,
-            vignette: 0.5
+        function previewConfig(){
+            const request=previewRequest;
+            return {...cfg,imgSrc:src,spotlightPreview:true,onResize:layout,onSpotlightTime:display,
+                onError(){$('warning').textContent='Could not open this picture. Choose a different image.';},
+                onReady(){
+                    queueMicrotask(()=>{
+                        if(disposed||request!==previewRequest||!controller)return;
+                        ready=true;controller.inspect();thumbnails();fields();layout();
+                        if(!reduced.matches)controller.play(0);else controller.seek(endTime());
+                    });
+                }};
+        }
+        function editFrame(){
+            if(!ready)return;
+            editing=true;
+            controller.edit(cfg,phase());
+            display(side==='start'?0:cfg.mode==='once'?endTime():cfg.startDelay+(cfg.mode==='continuous'?cfg.period:cfg.duration)*.5,false);
+            placement();showGuide();
+        }
+        function restartPreview(edit=false){
+            clearTimeout(previewTimer);previewTimer=null;editPending=false;
+            if(disposed)return;
+            normalize();editing=edit;
+            const next=window.img1Data||window.imgData||'';
+            if(next!==src){
+                previewRequest++;controller?.();controller=null;src=next;ready=false;
+                $('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(!controller)controller=mount(canvas,ctx,previewConfig());
+            else if((edit||tool)&&ready){
+                if(tool){controller.inspect();showGuide();}else editFrame();
+            }else{
+                controller.restart(previewConfig());
+                if(reduced.matches)controller.seek(endTime());
+            }
+        }
+        function schedulePreview(edit){
+            clearTimeout(previewTimer);editPending=edit;
+            previewTimer=setTimeout(()=>restartPreview(edit),PREVIEW_DEBOUNCE_MS);
+        }
+        function flush(){if(previewTimer!==null)restartPreview(editPending);}
+        function update(id){
+            const el=$(id),value=el.type==='checkbox'?el.checked:el.tagName==='SELECT'||el.type==='color'?el.value:Number(el.value);
+            if(!keys.includes(id)&&!light()&&id!=='darkness')return;
+            if((id==='offAt'&&value>0&&value<=light().onAt)||
+                (id==='onAt'&&light().offAt>0&&value>=light().offAt)){
+                el.value=light()[id];
+                $('switchHint').textContent='Off must be later than On. Set Off to 0 to keep the light on.';
+                return;
+            }
+            if(detailKeys.includes(id))light()[id]=value;
+            else if(id==='darkness')cfg[phase()?'darkEnd':'darkStart']=value;
+            else if(id==='radius'||id==='brightness')light()[endpoint()][id==='radius'?2:3]=value;
+            else if((id==='zoomStart'||id==='zoomEnd')&&cfg.reverse)cfg[id==='zoomStart'?'zoomEnd':'zoomStart']=value;
+            else cfg[id]=value;
+            if(id==='duration')cfg.fitSlide=false;
+            if(id==='color'&&!light().colorStrength)light().colorStrength=45;
+            if(id==='kind'&&['rays','shimmer','sun'].includes(value)&&!light().colorStrength)light().colorStrength=45;
+            const edit=sceneKeys.includes(id)||detailKeys.includes(id)&&!['flicker','flickerStrength','onAt','offAt','switchStyle','dust','pause'].includes(id);
+            if(el.type==='range'){
+                control(id,value);schedulePreview(edit);
+            }else restartPreview(edit);
+        }
+        for(const id of [...keys,...sceneKeys,...detailKeys]){
+            const el=$(id);
+            if(el.type==='range')el.oninput=()=>update(id);
+            else el.onchange=()=>update(id);
+            if(el.type==='number')el.onkeydown=e=>{if(e.key==='Enter')el.blur();};
+        }
+        for(const id of ['start','end'])$(id).onclick=()=>{flush();side=id;editFrame();};
+        $('reverse').onclick=()=>{cfg.reverse=!cfg.reverse;side='start';restartPreview();};
+        function play(offset){
+            flush();editing=false;placement();showGuide();controller.restart(previewConfig());
+            if(offset>0)controller.play(offset);
+        }
+        $('timeline').oninput=e=>{
+            const t=Number(e.target.value);flush();editing=false;placement();showGuide();controller.seek(t);
         };
-
-        // --- 1. Image Handling ---
-        const imgInput = document.getElementById('imgInput');
-
-        // Auto-load image from query parameter
-
-
-
-
-
-
-
-
-        window.runPreview = runPreview;
-        function runPreview() {
-            if (cleanupFunc) cleanupFunc();
-            cleanupFunc = runDarken(canvas, ctx, {
-                ...config,
-                imgSrc: window.imgData
+        $('runBtn').onclick=()=>{
+            flush();if(playing){controller.pause();return;}
+            play(editing||time>=endTime()?0:time);
+        };
+        $('restart').onclick=()=>play(0);
+        $('fit').onclick=()=>{cfg.fitSlide=true;restartPreview();};
+        $('selected').onchange=e=>{selected=Number(e.target.value);restartPreview(true);};
+        $('addLight').onclick=()=>{
+            if(cfg.lights.length>=SPOTLIGHT_LIMIT)return;
+            selected=cfg.lights.length;
+            const x=.23+(selected* .19)%.6,y=.32+selected%3*.2;
+            cfg.lights.push(spotlightLight({start:[x,y,19,100],end:[x,y,19,100]}));
+            restartPreview(true);
+        };
+        $('removeLight').onclick=()=>{
+            cfg.lights.splice(selected,1);selected=Math.max(0,selected-1);restartPreview(true);
+        };
+        function move(x,y){
+            const l=light(),k=endpoint();
+            l[k][0]=x;l[k][1]=y;
+            if(l.path.length){
+                const i=k==='start'?0:l.path.length-2;l.path[i]=x;l.path[i+1]=y;
+            }
+        }
+        $('stay').onclick=()=>{
+            const l=light(),point=l[endpoint()];
+            l.start[0]=l.end[0]=point[0];l.start[1]=l.end[1]=point[1];restartPreview(true);
+        };
+        $('clearColor').onclick=()=>{light().colorStrength=0;light().color='#fff1cb';restartPreview(true);};
+        $('resetCenter').onclick=()=>{move(.5,.5);restartPreview(true);};
+        function visiblePath(){
+            const path=light()?.path||[];
+            if(!cfg.reverse)return path;
+            const reversed=[];
+            for(let i=path.length-2;i>=0;i-=2)reversed.push(path[i],path[i+1]);
+            return reversed;
+        }
+        // Drawing tools work on the original image. Endpoint handles use the
+        // same camera as playback, including the decoded image's native size.
+        function screenPoint(l){
+            const [x,y]=l[endpoint()];
+            if(!l.lock)return [x,y];
+            const cam=controller.camera(phase());
+            return [cam.x+x*cam.z,cam.y+y*cam.z];
+        }
+        function showGuide(){
+            const w=guide.width,h=guide.height;
+            ink.clearRect(0,0,w,h);
+            if(!ready||(!editing&&!tool))return;
+            if(tool==='box'){
+                if(!draft)return;
+                const [x,y,a,b]=draft.points;
+                ink.save();ink.strokeStyle='#86fff1';ink.lineWidth=2;
+                ink.fillStyle='#36ebdc27';ink.fillRect(x*w,y*h,(a-x)*w,(b-y)*h);
+                ink.strokeRect(x*w,y*h,(a-x)*w,(b-y)*h);
+                ink.beginPath();ink.ellipse((x+a)*w/2,(y+b)*h/2,Math.abs(a-x)*w*.59,Math.abs(b-y)*h*.59,0,0,2*Math.PI);
+                ink.stroke();ink.restore();return;
+            }
+            if(painting()){
+                lightBrush(ink,draft?[...cfg.strokes,draft]:cfg.strokes,w,h);
+                ink.save();ink.globalCompositeOperation='source-in';ink.fillStyle='#ffce5490';ink.fillRect(0,0,w,h);ink.restore();
+                $('paint').setAttribute('aria-pressed',tool==='paint');
+                $('erase').setAttribute('aria-pressed',tool==='erase');
+                $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+                $('clearArea').disabled=!cfg.strokes.length;return;
+            }
+            const scale=w/Math.max(1,guide.getBoundingClientRect().width);
+            ink.save();ink.scale(scale,scale);
+            const marker=(x,y,label,active)=>{
+                const a=x*w/scale,b=y*h/scale;
+                ink.beginPath();ink.arc(a,b,active?12:10,0,Math.PI*2);
+                ink.strokeStyle=active?'#a1fff1':'white';ink.lineWidth=2;
+                ink.fillStyle=active?'#087664':'#1c3049';ink.fill();ink.stroke();
+                ink.fillStyle='white';ink.font='bold 12px sans-serif';ink.textAlign='center';ink.textBaseline='middle';
+                ink.fillText(label,a,b);
+            };
+            if(tool==='path'||tool==='stops'){
+                const guided=tool==='stops',path=guided?stops:draft?.points||visiblePath();
+                if(guided){
+                    $('stopCount').textContent=stops.length===48?'24 stops · limit reached':stops.length<4?'Choose at least 2 stops':stops.length/2+' stops';
+                    $('stopsDone').disabled=stops.length<4;
+                    $('undoStop').disabled=!stopHistory.length;$('clearStops').disabled=!stops.length;
+                }
+                if(path.length){
+                    ink.lineJoin=ink.lineCap='round';ink.beginPath();ink.moveTo(path[0]*w/scale,path[1]*h/scale);
+                    for(let i=2;i<path.length;i+=2)ink.lineTo(path[i]*w/scale,path[i+1]*h/scale);
+                    ink.strokeStyle='#08101cab';ink.lineWidth=5;ink.stroke();
+                    ink.strokeStyle='#77ffe0';ink.lineWidth=2;ink.stroke();
+                    if(guided){
+                        for(let i=0;i<path.length;i+=2)marker(path[i],path[i+1],1+i/2,i===movingStop);
+                    }else{
+                        marker(path[0],path[1],'A',true);marker(path.at(-2),path.at(-1),'B',false);
+                    }
+                }
+            }else{
+                cfg.lights.forEach((l,i)=>{
+                    const p=screenPoint(l);marker(p[0],p[1],i+1,i===selected);
+                });
+            }
+            ink.restore();
+        }
+        function queueGuide(){
+            if(guideFrame!==null)return;
+            guideFrame=requestAnimationFrame(()=>{
+                guideFrame=null;
+                if(disposed)return;
+                if(drag!==null&&!tool)editFrame();else showGuide();
             });
         }
-
-        // --- 2. Bindings ---
-        function bind(id, key, isFloat = false) {
-            const range = document.getElementById(id);
-            const num = document.getElementById('n-' + id);
-
-            if (range) {
-                range.addEventListener('input', () => {
-                    let val = isFloat ? parseFloat(range.value) : parseInt(range.value);
-                    config[key] = val;
-                    if (num) num.value = val;
-                    runPreview();
-                });
-            }
-            if (num) {
-                num.addEventListener('input', () => {
-                    let val = isFloat ? parseFloat(num.value) : parseInt(num.value);
-                    if (isNaN(val)) return;
-                    config[key] = val;
-                    if (range) range.value = val;
-                    runPreview();
-                });
-            }
+        function openTool(name){
+            if(!ready)return;
+            flush();tool=name;draft=drag=null;editing=false;
+            controller.inspect();fields();layout();guide.focus();
         }
-
-        bind('darknessStart', 'darknessStart', true);
-        bind('darknessEnd', 'darknessEnd', true);
-        bind('vignette', 'vignette', true);
-        bind('zoomStart', 'zoomStart', true);
-        bind('zoomEnd', 'zoomEnd', true);
-        bind('driftX', 'driftX');
-        bind('driftY', 'driftY');
-        bind('startTime', 'startTime');
-        bind('duration', 'duration');
-
-        // Checkbox Bindings
-        const yoyoBox = document.getElementById('yoyo');
-        const resetBox = document.getElementById('resetAtEnd');
-
-        yoyoBox.addEventListener('change', (e) => {
-            config.yoyo = e.target.checked;
-            if (config.yoyo) {
-                config.resetAtEnd = false;
-                resetBox.checked = false;
+        function closeTool(){
+            tool='';draft=drag=null;$('tip').hidden=true;restartPreview();
+            guide.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        const stopHistory=[];
+        function editStops(existing){
+            stops=existing?visiblePath().slice():[];movingStop=-1;stopHistory.length=0;
+            openTool('stops');
+        }
+        function rememberStops(){
+            if(stopHistory.length>=48)stopHistory.shift();
+            stopHistory.push(stops.slice());
+        }
+        function usePath(points,guided){
+            const l=light();l.path=[];l.guided=guided;
+            if(cfg.reverse)for(let i=points.length-2;i>=0;i-=2)l.path.push(points[i],points[i+1]);
+            else l.path=points.slice();
+            l.start.splice(0,2,l.path[0],l.path[1]);l.end.splice(0,2,l.path.at(-2),l.path.at(-1));
+        }
+        function fitBox([x,y,a,b]){
+            const width=Math.abs(a-x)*guide.width,height=Math.abs(b-y)*guide.height;
+            if(width<3||height<3)return;
+            const l=light(),size=Math.round(59*height/Math.min(guide.width,guide.height));
+            l.angle=0;l.aspect=Math.round(100*width/height);
+            if($('fitBoth').checked){
+                l.path=[];l.guided=false;l.lock=true;
+                for(const key of ['start','end'])l[key].splice(0,3,(x+a)/2,(y+b)/2,size);
+            }else{
+                move((x+a)/2,(y+b)/2);l[endpoint()][2]=size;
             }
-            runPreview();
-        });
-
-        resetBox.addEventListener('change', (e) => {
-            config.resetAtEnd = e.target.checked;
-            if (config.resetAtEnd) {
-                config.yoyo = false;
-                yoyoBox.checked = false;
+            closeTool();
+        }
+        $('fitObject').onclick=()=>{$('fitBoth').checked=!light().path.length;openTool('box');};
+        $('cancelObject').onclick=$('cancelStops').onclick=closeTool;
+        $('freePath').onclick=()=>openTool('path');
+        $('setStops').onclick=$('clickStops').onclick=()=>editStops(false);
+        $('clearStops').onclick=()=>{rememberStops();stops=[];showGuide();};
+        $('undoStop').onclick=()=>{if(stopHistory.length)stops=stopHistory.pop();showGuide();};
+        $('stopsDone').onclick=()=>{if(stops.length>=4){usePath(stops,true);closeTool();}};
+        $('path').onclick=()=>light().guided?editStops(true):openTool('path');
+        $('area').onclick=()=>openTool('paint');
+        $('done').onclick=$('pathDone').onclick=closeTool;
+        $('clearPath').onclick=()=>{light().path=[];light().guided=false;fields();};
+        function editArea(next){
+            history.push(cfg.strokes);future.length=0;
+            if(history.length>48)history.shift();
+            cfg.strokes=next;showGuide();
+        }
+        function step(from,to){
+            if(!from.length)return;
+            to.push(cfg.strokes);cfg.strokes=from.pop();showGuide();
+        }
+        $('paint').onclick=()=>{tool='paint';showGuide();};
+        $('erase').onclick=()=>{tool='erase';showGuide();};
+        $('undo').onclick=()=>step(history,future);
+        $('redo').onclick=()=>step(future,history);
+        $('clearArea').onclick=()=>editArea([]);
+        const unit=n=>Math.round(Math.max(0,Math.min(1,n))*10000)/10000;
+        function position(e){
+            const r=guide.getBoundingClientRect();
+            return [unit((e.clientX-r.left)/r.width),unit((e.clientY-r.top)/r.height)];
+        }
+        guide.onkeydown=e=>{
+            if(tool&&e.key==='Enter'&&tool==='stops'){$('stopsDone').click();return;}
+            if(tool&&(e.key==='Escape'||e.key==='Enter')){closeTool();return;}
+            if(tool||!light()||!e.key.startsWith('Arrow'))return;
+            e.preventDefault();flush();
+            const [x,y]=light()[endpoint()],d=e.shiftKey ? .05 : .01;
+            move(unit(x+(e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0)),
+                unit(y+(e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0)));
+            editFrame();
+        };
+        function extend(e){
+            const [x,y]=position(e);
+            if(!tool){
+                if(light().lock){
+                    const cam=controller.camera(phase());
+                    move(unit((x-cam.x)/cam.z),unit((y-cam.y)/cam.z));
+                }else move(x,y);
+                queueGuide();return;
             }
-            runPreview();
-        });
-
-        document.getElementById('previewBtn').addEventListener('click', runPreview);
-        window.addEventListener('resize', runPreview);
-
-        // Rename the download button if running inside the Hub Iframe
-
-
-        // --- 4. Download ---
-
-
-
-        window.MakerAPI = {
-            onImageLoaded: () => { if(typeof runPreview === 'function') { runPreview(); } else if(typeof run === 'function') { run(); } },
-            run: () => { if(typeof runPreview === 'function') { runPreview(); } else if(typeof run === 'function') { run(); } },
+            if(tool==='stops'){
+                stops[movingStop]=x;stops[movingStop+1]=y;queueGuide();return;
+            }
+            if(tool==='box'){draft.points.splice(2,2,x,y);queueGuide();return;}
+            const a=draft.points;
+            if(a.length&&Math.hypot(a.at(-2)-x,a.at(-1)-y)<.004)return;
+            if(a.length>=(tool==='path'?256:500))draft.points=a.filter((_,i)=>i%4<2);
+            draft.points.push(x,y);queueGuide();
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||!e.isPrimary||e.button!==0||(!tool&&!light()))return;
+            flush();
+            if(!tool){
+                const [x,y]=position(e),r=guide.getBoundingClientRect();
+                const index=cfg.lights.findIndex(l=>{
+                    const [a,b]=screenPoint(l);return Math.hypot((a-x)*r.width,(b-y)*r.height)<15;
+                });
+                if(editing&&index>=0){selected=index;fields();}
+                controller.pause();
+            }else if(tool==='stops'){
+                const [x,y]=position(e),r=guide.getBoundingClientRect();
+                movingStop=-1;
+                for(let i=0;i<stops.length;i+=2){
+                    if(Math.hypot((stops[i]-x)*r.width,(stops[i+1]-y)*r.height)<14){movingStop=i;break;}
+                }
+                if(movingStop<0&&stops.length>=48)return;
+                rememberStops();
+                if(movingStop<0)movingStop=stops.length;
+            }else if(tool==='box'){
+                draft={points:position(e)};
+            }else{
+                if(tool!=='path'&&cfg.strokes.length>=48){$('help').textContent='Brush limit reached. Undo or reset the area.';return;}
+                draft={points:[],size:Number($('brush').value),erase:tool==='erase'};
+            }
+            drag=e.pointerId;guide.setPointerCapture(drag);extend(e);
+        };
+        guide.onpointermove=e=>{
+            if(tool==='paint'||tool==='erase'){
+                const rect=guide.getBoundingClientRect(),stage=$('stage').getBoundingClientRect(),tip=$('tip');
+                tip.hidden=false;
+                tip.style.width=tip.style.height=Math.min(rect.width,rect.height)*Number($('brush').value)/100+'px';
+                tip.style.left=e.clientX-stage.left+'px';tip.style.top=e.clientY-stage.top+'px';
+            }
+            if(drag===e.pointerId)extend(e);
+        };
+        guide.onpointerleave=()=>{$('tip').hidden=true;};
+        guide.onpointerup=e=>{
+            if(drag!==e.pointerId)return;
+            extend(e);drag=null;
+            if(!tool)editFrame();
+            else if(tool==='stops'){movingStop=-1;showGuide();return;}
+            else if(tool==='box'){const points=draft.points;draft=null;fitBox(points);showGuide();return;}
+            else if(tool==='path'){
+                const points=draft.points;draft=null;
+                if(points.length>=4)usePath(points,false);
+                fields();
+            }else{
+                const stroke=draft;draft=null;editArea([...cfg.strokes,stroke]);
+            }
+            guide.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        guide.onlostpointercapture=()=>{drag=draft=null;showGuide();};
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        function loadEditConfig(input={}){
+            savedImageRef=typeof input.imgSrc==='string'&&input.imgSrc.startsWith('img/')?input.imgSrc:'';
+            cfg=editDarken(input);selected=durationBeforeLoop=0;side='start';
+            drag=draft=null;tool='';history.length=future.length=0;
+            restartPreview();
+        }
+        window.MakerAPI={
+            run:()=>restartPreview(),onImageLoaded:()=>restartPreview(),loadEditConfig,
+            optionalConfigKeys:['startTime','darknessStart','darknessEnd','yoyo','resetAtEnd'],
             getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.imgName}`,
-                    startTime: config.startTime,
-                    duration: config.duration,
-                    yoyo: config.yoyo,
-                    resetAtEnd: config.resetAtEnd,
-                    zoomStart: config.zoomStart,
-                    zoomEnd: config.zoomEnd,
-                    driftX: config.driftX,
-                    driftY: config.driftY,
-                    darknessStart: config.darknessStart,
-                    darknessEnd: config.darknessEnd,
-                    vignette: config.vignette
-                };
-                return { engine: ENGINE, config: configObj };
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):savedImageRef;
+                return {engine:ENGINE,...(cfg.spotlightVersion?{name:'Spotlight & Shadows',maker:'effects/darken-maker.html'}:{}),config:{...cfg,imgSrc}};
             }
         };
+        window.run=window.runPreview=()=>restartPreview();
+        window.addEventListener('pagehide',()=>{
+            disposed=true;previewRequest++;observer.disconnect();clearTimeout(previewTimer);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            controller?.();
+        },{once:true});
+        restartPreview();
     </script>
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

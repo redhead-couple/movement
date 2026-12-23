@@ -15,6 +15,59 @@ const sandbox = {};
 vm.runInNewContext(fn('createSlidePlaybackClock'), sandbox);
 const clock = sandbox.createSlidePlaybackClock;
 
+test('audio sync follows slide audio, empty narration slots and looping global music', () => {
+    const c = clock(() => 0);
+    const clip = {duration: 9, currentTime: .5, volume: .4};
+    const music = {duration: 80, currentTime: 79.8, volume: 1};
+    sandbox.activeAudioElements = [undefined, clip];
+    sandbox.activeGlobalAudioElements = new Map([['1', music]]);
+    c.start(null, null, 12);
+    assert.equal(c.getAudioTime(0, 9), null);
+    assert.equal(c.getAudioTime(1, 9), .5);
+    assert.equal(c.getAudioTime(1, 7), null);
+    assert.equal(c.getAudioTime(-2, 80), 79.8);
+    music.currentTime = .1;
+    assert.equal(c.getAudioTime(-2, 80), .1);
+    clip.ended = true;
+    assert.equal(c.getAudioTime(1, 9), -1);
+    c.pause();
+    assert.equal(c.getAudioTime(-2, 80), -1);
+});
+
+test('weather can follow narration on both speech-timed and fixed-duration slides', () => {
+    const c = clock(() => 0);
+    const speech = {currentTime: 1, duration: 6, volume: .7, paused: false, ended: false};
+    c.start(speech, speech, null, 2);
+    assert.equal(c.getDuration(), 8);
+    assert.equal(c.isNarrating(), true);
+    speech.muted = true;
+    assert.equal(c.isNarrating(), false);
+    speech.muted = false;
+    c.start(null, speech, 14);
+    assert.equal(c.getDuration(), 14);
+    assert.equal(c.getTime(3000), 3);
+    assert.equal(c.isNarrating(), true);
+    speech.ended = true;
+    assert.equal(c.isNarrating(), false);
+    c.pause();
+    assert.equal(c.isNarrating(), false);
+});
+
+test('a slide-length celebration includes automatic padding without changing other effects', () => {
+    const c = clock(() => 0);
+    const speech = { currentTime: 4, duration: 4, ended: false };
+    c.start(speech, speech, null, 0, .8);
+    assert.equal(c.getDuration(), 4);
+    assert.equal(c.getDuration(true), 4.8);
+    speech.ended = true;
+    c.getTime(4000, true);
+    assert.equal(c.getTime(4500, true), 4.5);
+    assert.equal(c.getTime(4500), 4);
+    c.start(null, speech, 7);
+    assert.equal(c.getDuration(true), 7);
+    assert.equal(c.getTime(500, true), .5);
+});
+
 test('slide clock holds preparation, samples media once per frame, buffers and follows seeks', () => {
     let now = 2000;
     const c = clock(() => now), media = { currentTime: 7 };

@@ -24,7 +24,7 @@ async function evaluate(expression){const response=await send('Runtime.evaluate'
   for(const [name,width,height] of [['desktop',1400,1100],['mobile',390,1000]]){
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(250);
     const state=await evaluate("({version:document.querySelector('.release-meta').textContent,buttons:[...document.querySelectorAll('.download-button')].map(a=>({href:a.getAttribute('href'),width:a.getBoundingClientRect().width})),overflow:document.documentElement.scrollWidth>innerWidth+1})");
-    const version = '0.1.0-alpha.12';
+    const version = '0.1.0-alpha.13';
     const releases = 'https://github.com/redhead-couple/movement/releases';
     const prefix = releases + '/download/v' + version + '/Movement.Timeline.Studio-';
     const kit = prefix + 'Authoring-Kit-' + version + '-x64.zip';

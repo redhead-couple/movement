@@ -1,332 +1,759 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Pulses Maker</title>
+    <title>Pulse &amp; Rhythm</title>
+    <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
-        .control-value {
-            float: right;
-            color: #fda4af;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .control-help {
-            margin: 4px 0 8px;
-            color: #94a3b8;
-            font-size: 0.76rem;
-            line-height: 1.4;
-        }
-
-        .preview {
-            background:
-                radial-gradient(circle at 50% 50%, rgba(244, 63, 94, 0.22), transparent 38%),
-                linear-gradient(145deg, #1f0a13, #05070d 60%, #111827);
-        }
-
-        details.group summary {
-            cursor: pointer;
-            color: #e2e8f0;
-            font-weight: 700;
-        }
-
-        details.group[open] summary {
-            margin-bottom: 14px;
-        }
-
-        .preview-note {
-            position: absolute;
-            right: 18px;
-            bottom: 16px;
-            padding: 7px 10px;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 999px;
-            background: rgba(3, 7, 18, 0.72);
-            color: #cbd5e1;
-            font-size: 0.76rem;
-            pointer-events: none;
-        }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#ff86ad;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#ffb5ce;background:#45243d;border-color:#ff80ab}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#ffb5ce;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#ff86ad}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+        #presets button{font-size:12px;padding:4px 4px 6px;display:grid;gap:5px}
+        #presets svg{width:100%;height:51px;display:block;box-shadow:none;border-radius:4px}
+        #title,#tools{display:flex;align-items:center;gap:7px}
+        #tools{flex-wrap:wrap}
+        #title svg{width:27px;color:#ff86ad}
+        #duration{width:90px;margin:0;font-variant-numeric:tabular-nums}
+        #durationLabel{margin:0}
+        #result{font-size:13px;color:#ffb5ce;font-weight:600}
+        #guide{outline-offset:2px}
+        #guide.moving>*{visibility:hidden}
+        #guide svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 2px #172134)}
+        .point{position:absolute;display:grid;place-items:center;width:28px;height:28px;
+            border:2px solid white;border-radius:50%;color:white;background:#172942b8;
+            transform:translate(-50%,-50%);box-shadow:0 1px 7px #091828aa;font-size:13px;font-weight:700;cursor:move;user-select:none}
+        .point.active{background:#ff86ad;color:#36142a;width:34px;height:34px;z-index:1}
+        #empty{position:absolute;display:grid;justify-items:center;gap:12px}
+        #empty button{width:auto}
+        #tint{width:58px;height:29px;background:none;border:0;cursor:pointer}
+        #power{margin:6px 0}
+        #powerValue{font-size:15px}
+        #reset{margin-top:10px}
+        #legacy{margin-top:9px;color:#ffd59a}
+        @media(max-width:880px){body{grid-template-columns:275px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:8px}#presets button{font-size:11px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:51vh}#transport{padding:4px}#help,#result{display:none}}
+        #meter,#audioTrack{width:100%;margin-top:6px}
+        #meter{height:6px;accent-color:#74e8d3}
+        #audioStatus{font-size:12px;margin-top:5px}
+        #interval,#startDelay{width:82px;margin:0}
+        #presets svg{background:radial-gradient(ellipse at center,#253751,#0a1323)}
+        #brushCursor{position:absolute;pointer-events:none;border-radius:50%;border:1px solid white;
+            transform:translate(-50%,-50%);box-shadow:0 0 0 1px #071a34, inset 0 0 0 1px #071a34}
+        #guide:not(.painting) #brushCursor{display:none}
+        #brushBar{display:flex;align-items:center;gap:6px;padding:6px;flex-wrap:wrap}
+        #brushBar button{width:auto;padding:6px 9px}
+        #brushBar label{flex:1;min-width:90px;margin:0}
+        #brushSize{min-width:40px;width:100%;flex:1}
+        #guide.painting{cursor:none}
+        #guide.painting>:is(svg,.point,#otherCenters){display:none}
+        #area{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;opacity:.38;pointer-events:none}
+        #pulseTools{margin-top:8px}
+        #pulseTools button,#tap{font-size:12px;padding:7px 5px}
+        #pulseList{margin-top:7px;gap:6px}
+        #pulseSelect{flex:2}
+        #pulseList select,#stagger,#responseMode{min-width:0;max-width:100%}
+        #intervalRow{display:flex;align-items:center;gap:7px}
+        #intervalRow label{flex:1;margin:8px 0}
+        #tap{width:78px}
+        #tapStatus{color:#86e4cd}
+        #otherCenters .point{font-size:11px;cursor:pointer;background:#183646}
+        #responseMode{width:100%}
+        #guide.painting #area{visibility:visible}
+        #response .hint{font-size:12px}
+        #offsetRow{gap:5px}
+        #zeroOffset{max-width:55px;padding:5px}
     </style>
 </head>
-
 <body>
-    <div class="sidebar">
-        <h2 style="margin-top:0">Pulses Studio</h2>
-
-        <div class="group">
-            <h4>1. Image</h4>
-            <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width:150px;">
-                <button class="small" type="button" onclick="window.openMediaLibrary('img')" style="margin:0;">Browse Lib</button>
+    <aside class="sidebar">
+        <h2 id="title"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M1 16H7L11 6L16 24L21 11L24 16H29"/></svg>Pulse &amp; Rhythm</h2>
+        <section class="group">
+            <h3>Pulse style</h3>
+            <div id="pulseList" hidden>
+                <div class="row">
+                    <select id="pulseSelect" aria-label="Selected pulse"></select>
+                    <button id="removePulse">Remove</button>
+                </div>
+                <label for="stagger">Play<select id="stagger">
+                    <option value="together">Together</option>
+                    <option value="alternate">Alternately</option>
+                    <option value="sequence">One after another</option>
+                </select></label>
             </div>
-            <div id="overrideContainer"></div>
-        </div>
-
-        <div class="group">
-            <button id="runBtn" class="run" type="button">Play Pulses</button>
-        </div>
-
-        <div class="group">
-            <h4>2. Timing</h4>
-
-            <label for="startDelay">Start time <span id="val-startDelay" class="control-value"></span></label>
-            <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.4">
-
-            <label for="duration">Duration <span id="val-duration" class="control-value"></span></label>
-            <input type="range" id="duration" min="1" max="20" step="0.1" value="6">
-
-            <label for="pulseCount">Number of pulses <span id="val-pulseCount" class="control-value"></span></label>
-            <input type="range" id="pulseCount" min="1" max="12" step="1" value="4">
-        </div>
-
-        <div class="group">
-            <h4>3. Pulse Design</h4>
-
-            <label for="pulseSpeed">Pulse speed <span id="val-pulseSpeed" class="control-value"></span></label>
-            <div class="control-help">Higher values make each beat rise to its peak sooner.</div>
-            <input type="range" id="pulseSpeed" min="20" max="100" step="1" value="70">
-
-            <label for="spacing">Spacing between pulses <span id="val-spacing" class="control-value"></span></label>
-            <div class="control-help">Sets the quiet rest between one beat and the next.</div>
-            <input type="range" id="spacing" min="0" max="70" step="1" value="28">
-
-            <label for="intensity">Visual intensity <span id="val-intensity" class="control-value"></span></label>
-            <input type="range" id="intensity" min="0" max="25" step="1" value="8">
-        </div>
-
-        <details class="group" id="advancedControls">
-            <summary>Advanced energy</summary>
-
-            <label for="brightnessBoost">Brightness boost <span id="val-brightnessBoost" class="control-value"></span></label>
-            <input type="range" id="brightnessBoost" min="0" max="40" step="1" value="12">
-
-            <label for="opacityBoost">Opacity boost <span id="val-opacityBoost" class="control-value"></span></label>
-            <div class="control-help">Adds a light image echo at the top of each pulse. Set to 0% to disable it.</div>
-            <input type="range" id="opacityBoost" min="0" max="30" step="1" value="8">
+            <div id="presets" role="group" aria-label="Pulse presets"></div>
+            <p class="hint" id="legacy" hidden>Original Pulses settings preserved. Choose a style to switch to Pulse &amp; Rhythm.</p>
+            <div id="strength">
+                <div class="row" id="pulseTools">
+                    <button id="brushBtn" aria-controls="brushBar" aria-pressed="false">Pulse Brush</button>
+                    <button id="addPulse">＋ Add Pulse</button>
+                </div>
+            <label for="power"><span id="powerLabel">Intensity</span><output id="powerValue"></output></label>
+            <input type="range" min="0" max="100" id="power" value="58">
+            </div>
+        </section>
+        <section class="group" id="beat">
+            <label class="check" style="margin-top:0"><input type="checkbox" id="syncAudio">Sync to audio</label>
+            <select id="audioTrack" aria-label="Audio track" hidden></select>
+            <progress id="meter" value="0" max="1" aria-label="Audio level" hidden></progress>
+            <p class="hint" id="audioStatus" role="status"></p>
+            <div id="intervalRow">
+                <label for="interval"><span id="intervalLabel">Seconds per pulse</span><input type="number" id="interval" min=".35" max="12" step="any"></label>
+                <button id="tap" title="Tap a few times at the speed you want">Tap tempo</button>
+            </div>
+            <p id="tapStatus" class="hint" role="status"></p>
+        </section>
+        <section class="group" id="timing">
+            <label id="durationLabel" for="duration">Duration (seconds)<input id="duration" type="number" min=".5" max="86400" step="any" value="6"></label>
+            <label class="check"><input id="continuous" type="checkbox" checked>Keep playing until slide ends</label>
+            <p class="hint" id="durationHint"></p>
+        </section>
+        <details id="advanced" class="group">
+            <summary>Advanced</summary>
+            <label for="startDelay">Start delay (seconds)<input id="startDelay" type="number" min="0" max="86400" step="any" value="0"></label>
+            <div id="response">
+            <label for="responseMode">Respond to</label>
+            <select id="responseMode">
+                <option value="speech">Speech</option><option value="music" selected>Music</option>
+                <option value="strong">Strong beats only</option>
+            </select>
+            <label for="sensitivity">Audio sensitivity<output id="sensitivityValue"></output></label>
+            <input id="sensitivity" type="range" min="25" max="200" value="100">
+            <label for="audioOffset">Audio timing<output id="offsetValue"></output></label>
+            <div id="offsetRow" class="row">
+                <input type="range" id="audioOffset" min="-500" max="500" step="10" value="0">
+                <button id="zeroOffset">Reset</button>
+            </div>
+            <p class="hint">Slide left for earlier motion or right for later.</p>
+            <label class="check"><input type="checkbox" id="continueQuiet">Continue gently during silence</label>
+            </div>
+            <label for="size">Pulse size <output id="sizeValue"></output></label>
+            <input id="size" type="range" min="5" max="100" value="55">
+            <label id="color" for="tint">Wave color<input type="color" id="tint" value="#70e8ff"></label>
+            <input id="fade" type="range" min="0" max="100" value="38">
+            <label class="check"><input id="separate" type="checkbox">Set Start and End intensity separately</label>
+            <div class="row"><button id="center">Center pulse</button><button id="stationary">Keep in place</button></div>
+            <button id="reset">Reset this style</button>
         </details>
-
-        <div class="group">
-            <h4>4. Export</h4>
-            <input type="text" id="filename" value="pulses-effect.json">
-            <button id="downloadBtn" type="button">Download Effect</button>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-        <div class="preview-note">Centered pulse preview</div>
-    </div>
-
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="pulse-rhythm.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <div id="result" role="status">Choose a picture to start</div>
+            <div id="tools">
+                <button id="start">Start</button><button id="end">End</button><button id="reverse" aria-pressed="false">⇄ Reverse</button>
+            </div>
+        </div>
+        <div class="group" id="brushBar" hidden>
+            <button id="paint" aria-pressed="true">Paint</button><button id="erase" aria-pressed="false">Erase</button>
+            <label for="brushSize">Size <input type="range" id="brushSize" min="2" max="50" value="15"></label>
+            <button id="undoBrush">Undo</button><button id="resetBrush">Reset</button><button id="doneBrush" class="run">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <div id="guide" tabindex="0" role="group" aria-label="Position pulse. Drag either handle or use arrow keys for the selected point.">
+                <canvas id="area" width="1" height="1" hidden></canvas>
+                <span id="brushCursor" aria-hidden="true" hidden></span>
+                <span id="otherCenters"></span>
+                <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><line id="pathLine" stroke="#fff5db" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/></svg>
+                <span id="pinStart" data-edge="start" class="point" title="Start">1</span>
+                <span id="pinEnd" data-edge="end" class="point" title="End">2</span>
+            </div>
+            <div id="empty"><button class="run" id="open">Choose a picture</button></div>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        import {
-            DEFAULTS,
-            MAX_ANIMATED_PIXELS,
-            mount,
-            normalizeConfig
-        } from '/effects/pulses-engine.js';
-
-        const ENGINE = 'pulses';
-        const PREVIEW_DEBOUNCE_MS = 140;
-        const CONTROL_KEYS = [
-            'startDelay', 'duration', 'pulseCount', 'pulseSpeed',
-            'spacing', 'intensity', 'brightnessBoost', 'opacityBoost'
-        ];
-        const units = {
-            startDelay: 's',
-            duration: 's',
-            pulseCount: '',
-            pulseSpeed: '%',
-            spacing: '%',
-            intensity: '%',
-            brightnessBoost: '%',
-            opacityBoost: '%'
+        import { mount, RHYTHM_PRESETS, MAX_PULSE_CENTERS, rhythmPoint, rhythmSettings, rhythmPose, normalizeConfig } from './effects/pulses-engine.js';
+        import { readAudioRhythm, localRhythmSource } from './effects/effect-media.js';
+        const ENGINE='pulses',PREVIEW_DEBOUNCE_MS=70;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d'),guide=$('guide');
+        const params=new URLSearchParams(location.search);
+        const speech=Number(params.get('pulsesSpeech'));
+        const duration=speech>0?speech+2:Number(params.get('soundSeconds'))||6;
+        let cfg=rhythmSettings({duration}),legacy=null;
+        let points=[rhythmPoint(cfg)],current=0,painting=false,erasing=false,previous=null,historyRows=[];
+        let taps=[],tapTimer=null;
+        let src='',imageName='',saved='',controller=null,disposed=false,revision=0,ready=false;
+        let pending=Promise.resolve(),finishLoad=null,playing=false,time=0,endpoint='start';
+        let previewTimer=null,drag=null,dragFrame=null,positioning=true;
+        const notify=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+        const edgeTime=()=>cfg.startDelay+(endpoint==='end'?cfg.duration:0);
+        const edgeKey=key=>(endpoint==='end')!==cfg.reverse?'end'+key[0].toUpperCase()+key.slice(1):key;
+        const length=()=>cfg.startDelay+cfg.duration;
+        const layerPlacement=params.get('countLayer')==='foreground'?'foreground':'background';
+        const art={
+            heartbeat:'<path d="M13 27H43L51 21 58 35 66 6 75 42 82 23 89 27H117"/>',
+            breathing:'<circle cx="65" cy="25" r="21" opacity=".3"/><circle cx="65" cy="25" r="15" opacity=".6"/><circle cx="65" cy="25" r="9" fill="currentColor"/>',
+            bounce:'<path d="M18 40Q49 -24 80 40Q94 7 109 40" stroke-dasharray="2 5"/><circle cx="49" cy="10" r="7" fill="currentColor"/><path d="M11 42H119" opacity=".45"/>',
+            elastic:'<path d="M41 33Q60 26 49 9Q64 21 78 4Q74 24 91 27Q72 27 78 45Q65 31 51 43Q57 31 41 33Z" fill="currentColor" fill-opacity=".35"/><path d="M35 12L42 17M93 13L87 18M88 37L94 41"/>',
+            energy:'<g transform="translate(65 25)"><circle r="21" opacity=".45"/><circle r="14"/><circle r="6" fill="currentColor"/><path d="M29 0H42M-29 0H-42M23 12L30 16M23 -12L30 -16M-23 12L-30 16M-23 -12L-30 -16"/></g>',
+            waves:'<path d="M65 11V39M59 17V33M71 17V33M51 12Q42 25 51 38M79 12Q88 25 79 38M42 7Q29 25 42 43M88 7Q101 25 88 43"/>'
         };
-        const DEMO_IMAGE = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1600 900">'
-            + '<defs><radialGradient id="g"><stop stop-color="#fb7185"/><stop offset=".48" stop-color="#9f1239"/><stop offset="1" stop-color="#19060d"/></radialGradient>'
-            + '<linearGradient id="b" x2="1" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#020617"/></linearGradient></defs>'
-            + '<rect width="1600" height="900" fill="url(#b)"/><circle cx="800" cy="450" r="300" fill="url(#g)" opacity=".94"/>'
-            + '<circle cx="800" cy="450" r="220" fill="none" stroke="#fecdd3" stroke-width="8" opacity=".62"/>'
-            + '<circle cx="800" cy="450" r="96" fill="#fff1f2" opacity=".9"/></svg>'
-        );
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        const cfg = normalizeConfig(DEFAULTS);
-        let controller = null;
-        let previewTimer = null;
-        let previewRequest = 0;
-        let savedImageRef = '';
-
-        function projectImageRef(source) {
-            if (!source || typeof source !== 'string') return '';
-            if (source.startsWith('data:') || source.startsWith('blob:')) return savedImageRef;
-            if (source.startsWith('img/')) return source;
-            if (/^[a-z][a-z0-9+.-]*:/i.test(source) || source.startsWith('/')) return source;
-            return `img/${source.replace(/^\/+/, '')}`;
+        for(const [id,p] of Object.entries(RHYTHM_PRESETS)){
+            const b=document.createElement('button');b.dataset.preset=id;
+            b.innerHTML='<svg viewBox="0 0 130 50" aria-hidden="true" style="color:'+p.tint+'" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+art[id]+'</svg>';
+            b.append(p.label);b.onclick=()=>choose(id);
+            $('presets').append(b);
+        }
+        // The sidebar edits one point. The first point stays at the root of
+        // the exported config for compatibility with single-pulse slides.
+        function combined(){
+            points[current]=rhythmPoint(cfg);
+            return {...cfg,...points[0],extraPulses:points.slice(1)};
+        }
+        function activate(index){
+            current=index;historyRows=[];
+            cfg={...cfg,...points[index]};
+            apply();select('start');
+        }
+        function switchPoint(index){
+            stopPainting();flush();combined();activate(index);
+        }
+        $('pulseSelect').onchange=e=>switchPoint(Number(e.target.value));
+        $('addPulse').onclick=()=>{
+            if(points.length>=MAX_PULSE_CENTERS)return;
+            stopPainting();flush();combined();
+            const spots=[[.75,.5],[.25,.5],[.5,.25],[.5,.75],[.75,.25],[.25,.75]];
+            const [x,y]=spots.find(([u,v])=>points.every(p=>Math.hypot(u-p.x,v-p.y)>.14))||[.5,.5];
+            points.push(rhythmPoint({...cfg,x,y,endX:x,endY:y,mask:[],reverse:false}));
+            activate(points.length-1);notify();
+        };
+        $('removePulse').onclick=()=>{
+            if(points.length<2)return;
+            stopPainting();flush();combined();points.splice(current,1);
+            if(points.length===1)cfg.stagger='together';
+            activate(Math.min(current,points.length-1));notify();
+        };
+        function pointFields(){
+            combined();
+            $('pulseList').hidden=!!legacy||points.length===1;
+            $('addPulse').disabled=!ready||points.length>=MAX_PULSE_CENTERS;
+            $('brushBtn').disabled=!ready;
+            $('brushBtn').textContent=painting?'Finish painting':cfg.mask.length?'Pulse Brush ✓':'Pulse Brush';
+            $('brushBtn').setAttribute('aria-pressed',String(painting));
+            const names=points.map((p,i)=>(i+1)+' · '+RHYTHM_PRESETS[p.preset].label);
+            if($('pulseSelect').dataset.list!==names.join('|')){
+                $('pulseSelect').dataset.list=names.join('|');
+                $('pulseSelect').replaceChildren(...names.map((name,i)=>new Option(name,i)));
+            }
+            $('pulseSelect').value=current;
+            if(painting)showArea();
+        }
+        function choose(id,reset=false){
+            stopPainting();flush();pause();
+            const style=RHYTHM_PRESETS[id];
+            const keep=reset?rhythmPoint({preset:id}):rhythmPoint(cfg);
+            cfg={...cfg,...keep,...style,preset:id,endPower:style.power,separate:false,
+                interval:points.length===1?style.interval:cfg.interval};
+            if(reset)historyRows=[];
+            legacy=null;endpoint='start';positioning=true;
+            update();select('start');notify();
         }
 
-        function updateValueLabel(key) {
-            const label = document.getElementById('val-' + key);
-            if (!label) return;
-            const value = key === 'startDelay' || key === 'duration'
-                ? Number(cfg[key]).toFixed(1)
-                : String(Math.round(cfg[key]));
-            label.textContent = value + units[key];
+        function clearTaps(){
+            clearTimeout(tapTimer);taps=[];$('tapStatus').textContent='';
         }
+        $('tap').onclick=()=>{
+            const now=performance.now(),gap=now-taps.at(-1);
+            if(gap>3000)clearTaps();
+            if(gap<175)return;
+            taps.push(now);if(taps.length>7)taps.shift();
+            if(taps.length===1)$('tapStatus').textContent='Tap again to set the pace.';
+            else{
+                const gaps=taps.slice(1).map((t,i)=>t-taps[i]).sort((a,b)=>a-b);
+                const mid=Math.floor(gaps.length/2);
+                const ms=gaps.length%2?gaps[mid]:(gaps[mid-1]+gaps[mid])/2;
+                cfg.interval=Math.max(.35,Math.round(ms/10)/100);
+                apply();notify();
+                $('tapStatus').textContent=Math.round(60/cfg.interval)+' beats per minute';
+            }
+            clearTimeout(tapTimer);tapTimer=setTimeout(clearTaps,3000);
+        };
 
-        function previewConfig(overrides) {
-            return {
-                ...cfg,
-                ...(overrides || {}),
-                imgSrc: window.img1Data || window.imgData || savedImageRef || DEMO_IMAGE
-            };
+        let tracks=[],audio=null,reader=null,audioTask=Promise.resolve(),message='';
+        const selectedTrack=()=>tracks.find(t=>t.key===cfg.audioTrack);
+        function readTracks(){
+            try{
+                tracks=(window.PlannerPulseTracks||window.top?.getMakerAudioTracks?.()||[]).filter(t=>localRhythmSource(t.url));
+            }catch{tracks=[];}
+            if(!selectedTrack()&&!cfg.syncAudio)cfg.audioTrack=tracks[0]?.key??0;
+            $('audioTrack').replaceChildren(...tracks.map(t=>new Option(t.label,t.key)));
         }
-
-        function restartPreview() {
-            previewRequest += 1;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = null;
-            if (!controller) controller = mount(canvas, ctx, previewConfig());
-            else if (typeof controller.restart === 'function') controller.restart(previewConfig());
+        function stopAudio(){
+            if(!audio)return;
+            const old=audio;audio=null;old.pause();old.removeAttribute('src');old.load();
         }
-
-        function schedulePreview() {
-            const request = ++previewRequest;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = setTimeout(() => {
-                previewTimer = null;
-                if (request !== previewRequest) return;
-                restartPreview();
-            }, PREVIEW_DEBOUNCE_MS);
+        function cancelAnalysis(){
+            reader?.abort();reader=null;message='';audioTask=Promise.resolve();
         }
-
-        function setControlValue(key, value) {
-            const normalized = normalizeConfig({ ...cfg, [key]: value });
-            cfg[key] = normalized[key];
-            const input = document.getElementById(key);
-            if (input) input.value = String(cfg[key]);
-            updateValueLabel(key);
+        async function analyze(track,task){
+            try{
+                const map=await readAudioRhythm(track.url,task.signal);
+                if(task.signal.aborted)return;
+                if(map){cfg.rhythm=map;cfg.syncAudio=true;}
+                else message='Choose audible sound up to 30 minutes long. Using manual timing.';
+            }catch{
+                if(task.signal.aborted)return;
+                message='Could not read this track. Using manual timing.';
+            }
+            reader=null;apply();notify();
         }
-
-        CONTROL_KEYS.forEach(key => {
-            document.getElementById(key).addEventListener('input', event => {
-                setControlValue(key, event.target.value);
-                schedulePreview();
+        function sync(on,key){
+            clearTaps();pause();cancelAnalysis();cfg.syncAudio=false;delete cfg.rhythm;
+            cfg.audioTrack=tracks.some(t=>t.key===key)?key:tracks[0]?.key??0;
+            if(on&&selectedTrack()){
+                reader=new AbortController();
+                audioTask=analyze(selectedTrack(),reader);
+            }
+            apply();select(endpoint);
+        }
+        $('syncAudio').onchange=e=>sync(e.target.checked,cfg.audioTrack);
+        $('audioTrack').onchange=e=>sync(true,Number(e.target.value));
+        function previewAudio(start){
+            const track=selectedTrack();
+            if(!cfg.syncAudio||!track||(!track.loop&&start>=cfg.rhythm.duration))return;
+            const el=audio=new Audio(track.url);
+            el.loop=!!track.loop;el.volume=Math.min(1,Math.max(0,track.volume??1));
+            el.currentTime=start%cfg.rhythm.duration;
+            el.play().catch(()=>{
+                if(audio!==el)return;
+                stopAudio();message='Audio preview unavailable. Showing the saved rhythm.';fields();
             });
-        });
-        document.getElementById('runBtn').addEventListener('click', restartPreview);
-
-        function loadEditConfig(config) {
-            if (!config || typeof config !== 'object') return;
-            const normalized = normalizeConfig(config);
-            CONTROL_KEYS.forEach(key => setControlValue(key, normalized[key]));
-            savedImageRef = projectImageRef(config.imgSrc || '');
-            restartPreview();
         }
-
-        function getExportJSON() {
-            const selectedName = window.imgName
-                ? projectImageRef(String(window.imgName).split(/[\\/]/).pop())
-                : '';
-            return {
-                enabled: true,
-                name: 'Pulses',
-                engine: ENGINE,
-                maker: 'effects/pulses-maker.html',
-                config: {
-                    imgSrc: selectedName || savedImageRef,
-                    startDelay: cfg.startDelay,
-                    duration: cfg.duration,
-                    pulseCount: cfg.pulseCount,
-                    pulseSpeed: cfg.pulseSpeed,
-                    spacing: cfg.spacing,
-                    intensity: cfg.intensity,
-                    brightnessBoost: cfg.brightnessBoost,
-                    opacityBoost: cfg.opacityBoost
-                }
-            };
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            paintGuide();
         }
-
-        async function runStressCheck() {
-            const host = document.createElement('div');
-            host.style.cssText =
-                'position:fixed;left:0;top:0;width:4px;height:4px;overflow:hidden;opacity:0.01;pointer-events:none;';
-            const canvases = [document.createElement('canvas'), document.createElement('canvas')];
-            const controllers = [];
-            document.body.appendChild(host);
-
-            try {
-                canvases.forEach(stressCanvas => {
-                    stressCanvas.width = 3840;
-                    stressCanvas.height = 2160;
-                    stressCanvas.style.width = '1280px';
-                    stressCanvas.style.height = '720px';
-                    host.appendChild(stressCanvas);
-                    controllers.push(mount(stressCanvas, stressCanvas.getContext('2d'), previewConfig({
-                        startDelay: 0,
-                        duration: 1,
-                        pulseCount: 12,
-                        pulseSpeed: 100,
-                        spacing: 0,
-                        intensity: 25,
-                        brightnessBoost: 40,
-                        opacityBoost: 30
-                    })));
-                });
-
-                for (let index = 0; index < 30; index += 1) {
-                    controllers[index % controllers.length].restart(previewConfig({
-                        startDelay: 0,
-                        duration: 1,
-                        pulseCount: 12,
-                        pulseSpeed: 100,
-                        spacing: index % 2 ? 0 : 70,
-                        intensity: 25,
-                        brightnessBoost: 40,
-                        opacityBoost: 30
-                    }));
-                }
-
-                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                await new Promise(resolve => setTimeout(resolve, 450));
-                const snapshots = controllers.map(item => item.inspect());
-                const surfacePixels = snapshots.map(item => item.surfacePixels);
-                const safe = surfacePixels.every(pixels => pixels <= MAX_ANIMATED_PIXELS)
-                    && snapshots.every(item => item.active);
-                if (!safe) throw new Error('Pulses exceeded its surface or lifecycle budget.');
-                return { safe, instances: controllers.length, surfacePixels };
-            } finally {
-                controllers.forEach(stop => stop());
-                host.remove();
+        function paintGuide(){
+            guide.hidden=!ready||!!legacy;
+            guide.classList.toggle('moving',playing||!positioning);
+            if(guide.hidden||playing||!positioning)return;
+            const others=$('otherCenters');
+            others.replaceChildren();
+            points.forEach((p,i)=>{
+                if(i===current)return;
+                const end=(endpoint==='end')!==p.reverse;
+                const dot=document.createElement('span');dot.className='point';
+                dot.style.left=(end?p.endX:p.x)*100+'%';dot.style.top=(end?p.endY:p.y)*100+'%';
+                dot.textContent=i+1;dot.dataset.point=i;
+                dot.title='Edit pulse '+(i+1);others.append(dot);
+            });
+            for(const [id,name,index] of [['pinStart','start','1'],['pinEnd','end','2']]){
+                const pose=rhythmPose(cfg,name==='start'?cfg.startDelay:length(),null,{},true),el=$(id);
+                el.classList.toggle('active',endpoint===name);
+                el.textContent=points.length>1?String(current+1):index;
+                el.style.left=pose.x*100+'%';el.style.top=pose.y*100+'%';
+                $('pathLine').setAttribute('x'+index,pose.x*1000);
+                $('pathLine').setAttribute('y'+index,pose.y*1000);
             }
         }
-
-        window.MakerAPI = {
-            onImageLoaded: restartPreview,
-            run: restartPreview,
-            getExportJSON,
-            loadEditConfig,
-            runStressCheck
-        };
-        window.run = restartPreview;
-
-        function disposePreview() {
-            previewRequest += 1;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = null;
-            if (controller) controller();
-            controller = null;
+        function display(t,running,level=0){
+            const changed=playing!==running;
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+Number(length().toFixed(2))+' s';
+            $('meter').value=cfg.syncAudio&&!positioning?level:0;
+            if(changed){
+                $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+                if(!playing)stopAudio();
+                fields();
+            }
         }
-
-        window.addEventListener('pagehide', disposePreview, { once: true });
-        CONTROL_KEYS.forEach(updateValueLabel);
-        restartPreview();
+        function fields(){
+            pointFields();
+            for(const b of $('presets').children)b.setAttribute('aria-pressed',String(!legacy&&cfg.preset===b.dataset.preset));
+            for(const id of ['duration','startDelay','interval','size','tint','sensitivity','audioTrack','stagger','responseMode','audioOffset'])$(id).value=cfg[id];
+            for(const id of ['separate','continuous','continueQuiet'])$(id).checked=cfg[id];
+            for(const id of ['size','sensitivity'])$(id+'Value').textContent=cfg[id]+'%';
+            $('power').value=cfg[edgeKey('power')];$('powerValue').textContent=$('power').value+'%';
+            $('powerLabel').textContent=cfg.separate?(endpoint==='start'?'Start intensity':'End intensity'):'Intensity';
+            $('color').hidden=!['energy','waves'].includes(cfg.preset);
+            const sync=cfg.syncAudio||!!reader;
+            $('syncAudio').checked=sync;
+            $('syncAudio').disabled=!tracks.length&&!sync;
+            $('meter').hidden=$('response').hidden=!cfg.syncAudio;
+            $('audioTrack').hidden=!tracks.length||(!sync&&!message)||(tracks.length===1&&!!selectedTrack());
+            $('intervalRow').hidden=sync&&!cfg.continueQuiet&&cfg.stagger==='together';
+            $('intervalLabel').textContent=sync?'Cycle (seconds)':'Seconds per pulse';
+            $('offsetValue').textContent=cfg.audioOffset?Math.abs(cfg.audioOffset)+' ms '+(cfg.audioOffset<0?'earlier':'later'):'On time';
+            $('audioStatus').textContent=message||(reader?'Reading local audio…':
+                cfg.syncAudio?selectedTrack()?'Following '+selectedTrack().label+'. Play to listen.':'Track missing. Choose audio or switch to manual timing.':
+                !tracks.length?'Add speech or music to this slide to enable sync.':'');
+            $('legacy').hidden=!legacy;
+            for(const id of ['strength','beat','timing','advanced','tools','timeline','clock','restart'])$(id).hidden=!!legacy;
+            $('timeline').max=length();
+            $('durationHint').textContent=cfg.continuous?'Duration sets one pass from Start to End. The motion repeats.':'After the duration the picture stays still.';
+            $('result').textContent=!src?'Choose a picture to start':!ready?'Opening picture…':legacy?'Original Pulses':RHYTHM_PRESETS[cfg.preset].label;
+            $('help').textContent=legacy?'Play to replay the original pulses.':
+                painting?'Paint where this pulse should move. Erase to protect an area, then choose Done.':
+                points.length>1?'Editing pulse '+(current+1)+'. Select another numbered center to change its style or position.':
+                positioning?'Drag the center to place the pulse. Choose End to move it across the picture.':'Choose Start or End to move the pulse. Drag the timeline to preview.';
+            for(const id of ['start','end'])$(id).setAttribute('aria-pressed',String(positioning&&id===endpoint));
+            $('reverse').setAttribute('aria-pressed',String(cfg.reverse));
+            $('empty').hidden=!!src;
+            for(const id of ['start','end','reverse','timeline'])$(id).disabled=!ready||(painting&&id!=='timeline');
+            $('runBtn').disabled=$('restart').disabled=!ready||!!reader;
+            paintGuide();
+        }
+        let original=false;
+        function update(){
+            const next=window.img1Data||window.imgData||'';
+            if(disposed)return;
+            const name=window.name1||window.imgName||'';
+            if(next!==src||original!==!!legacy){
+                // The maker resolves the same image from its project URL to
+                // a data URL during opening. Keep its painted regions.
+                if(next!==src&&src&&imageName&&name&&imageName!==name){
+                    stopPainting();historyRows=[];
+                    for(const p of points)p.mask=[];
+                    cfg.mask=[];
+                }
+                stopAudio();revision++;finishLoad?.();finishLoad=null;controller?.();controller=null;
+                ready=false;imageName=name;src=next;original=!!legacy;playing=false;drag=null;time=0;endpoint='start';positioning=!legacy;
+                $('runBtn').textContent='▶ Play';$('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(controller){if(legacy)controller.restart({...legacy,imgSrc:src});else controller.update(combined());return;}
+            const request=revision;
+            pending=new Promise(resolve=>{finishLoad=resolve;});
+            function complete(ok){
+                if(disposed||request!==revision)return;
+                ready=ok;finishLoad?.();finishLoad=null;
+                if(!ok)$('warning').textContent='Cannot open this picture. Choose another image.';
+                fields();layout();
+            }
+            controller=mount(canvas,ctx,{...(legacy||combined()),imgSrc:src,layerPlacement,rhythmPreview:true,isPainting:()=>painting,
+                onResize:legacy?()=>complete(true):layout,onRhythmTime:display,
+                previewTime:()=>audio&&!audio.loop&&!audio.ended?audio.currentTime:NaN,
+                previewLoop:()=>!!selectedTrack()?.loop,previewPosition:()=>audio?.currentTime,
+                preloadedImages:window.PlannerEffectImages,onReady:()=>complete(true),onError:()=>complete(false)});
+        }
+        function cancelPreview(){
+            clearTimeout(previewTimer);previewTimer=null;
+            if(dragFrame!==null)cancelAnimationFrame(dragFrame);
+            dragFrame=null;
+        }
+        function apply(){
+            cancelPreview();
+            cfg=rhythmSettings({...cfg,extraPulses:[]});
+            controller?.update?.(combined());
+            fields();
+        }
+        function flush(){if(previewTimer!==null||dragFrame!==null)apply();}
+        function pause(){stopAudio();controller?.pause?.();}
+        function loadEditConfig(input={}){
+            stopPainting();clearTaps();cancelPreview();cancelAnalysis();pause();
+            saved=input.imgSrc?.startsWith?.('img/')?input.imgSrc:'';
+            legacy=null;
+            if(input.pulseVersion!==1&&['pulseCount','pulseSpeed','spacing','intensity','brightnessBoost','opacityBoost'].some(k=>k in input)){
+                const {preloadedImages,onResize,...old}=normalizeConfig(input);
+                legacy=old;
+            }
+            cfg=rhythmSettings({...input,duration:input.duration||duration});
+            points=[rhythmPoint(cfg),...cfg.extraPulses];current=0;historyRows=[];
+            readTracks();endpoint='start';positioning=!legacy;time=0;
+            update();controller?.seek?.(edgeTime(),true);
+            if(!legacy&&input.syncAudio){
+                if(tracks.some(t=>t.key===input.audioTrack))sync(true,input.audioTrack);
+                else{
+                    cfg.syncAudio=false;delete cfg.rhythm;cfg.audioTrack=tracks[0]?.key??0;
+                    message='Saved audio is unavailable. Using manual timing.';apply();
+                }
+            }
+        }
+        function select(which){
+            flush();pause();
+            endpoint=which;positioning=!legacy;
+            controller?.seek?.(edgeTime(),positioning);fields();
+        }
+        function play(start){
+            if(!ready||reader)return;
+            if(legacy){controller.restart({imgSrc:src});return;}
+            stopPainting();flush();pause();positioning=false;fields();previewAudio(start);controller.play(start);
+        }
+        function replay(){play(0);}
+        function beginEdit(){if(!positioning||playing)select(endpoint);}
+        $('start').onclick=()=>select('start');
+        $('end').onclick=()=>select('end');
+        $('reverse').onclick=()=>{
+            beginEdit();cfg.reverse=!cfg.reverse;apply();select('start');notify();
+        };
+        $('runBtn').onclick=()=>{
+            if(playing){pause();return;}
+            play(positioning||time>=length()?0:time);
+        };
+        $('restart').onclick=replay;
+        $('timeline').oninput=e=>{
+            const t=Number(e.target.value);stopPainting();flush();positioning=false;
+            controller?.seek(t);endpoint=t>cfg.startDelay+cfg.duration*.5?'end':'start';fields();
+        };
+        for(const id of ['duration','startDelay','interval'])$(id).onchange=e=>{
+            const v=Number(e.target.value);beginEdit();
+            cfg[id]=v||({duration,startDelay:0,interval:RHYTHM_PRESETS[cfg.preset].interval})[id];
+            apply();select(endpoint);
+        };
+        for(const id of ['stagger','responseMode'])$(id).onchange=e=>{
+            const value=e.target.value;
+            beginEdit();cfg[id]=value;apply();select(endpoint);
+        };
+        $('zeroOffset').onclick=()=>{cfg.audioOffset=0;apply();notify();};
+        for(const id of ['continuous','separate','continueQuiet'])$(id).onchange=e=>{
+            const checked=e.target.checked;beginEdit();cfg[id]=checked;
+            if(id==='separate'&&!checked)cfg.power=cfg.endPower=cfg[edgeKey('power')];
+            apply();select(endpoint);
+        };
+        $('reset').onclick=()=>choose(cfg.preset,true);
+        $('center').onclick=()=>{beginEdit();writePoint(.5,.5);apply();notify();};
+        $('stationary').onclick=()=>{
+            beginEdit();cfg.x=cfg.endX=cfg[edgeKey('x')];cfg.y=cfg.endY=cfg[edgeKey('y')];apply();notify();
+        };
+        for(const id of ['power','size','sensitivity','tint','audioOffset']){
+            $(id).oninput=e=>{
+                const v=id==='tint'?e.target.value:Number(e.target.value);
+                beginEdit();
+                if(id==='power'){
+                    cfg[edgeKey('power')]=v;
+                    if(!cfg.separate)cfg.power=cfg.endPower=v;
+                }else cfg[id]=v;
+                fields();clearTimeout(previewTimer);previewTimer=setTimeout(apply,PREVIEW_DEBOUNCE_MS);
+            };
+            $(id).onchange=()=>{flush();notify();};
+        }
+        function writePoint(x,y){
+            const pinned=endpoint==='start'&&cfg.x===cfg.endX&&cfg.y===cfg.endY;
+            cfg[edgeKey('x')]=Math.min(1,Math.max(0,x));cfg[edgeKey('y')]=Math.min(1,Math.max(0,y));
+            if(pinned){cfg.x=cfg.endX=cfg[edgeKey('x')];cfg.y=cfg.endY=cfg[edgeKey('y')];}
+        }
+        function stopPainting(){if(painting)brushMode(false);}
+        function brushMode(active){
+            if(active){beginEdit();flush();}
+            painting=active;
+            $('brushCursor').hidden=true;
+            guide.classList.toggle('painting',active);
+            $('area').hidden=$('brushBar').hidden=!active;
+            if(active)brushTool(false);
+            apply();
+        }
+        function brushTool(erase){
+            erasing=erase;
+            $('paint').setAttribute('aria-pressed',String(!erase));
+            $('erase').setAttribute('aria-pressed',String(erase));
+        }
+        function rememberArea(){
+            historyRows.push({mask:cfg.mask,x:cfg.x,y:cfg.y,endX:cfg.endX,endY:cfg.endY});
+            if(historyRows.length>12)historyRows.shift();
+        }
+        function showArea(){
+            $('undoBrush').disabled=!historyRows.length;
+            $('resetBrush').disabled=!cfg.mask.length;
+            const c=$('area'),rows=cfg.mask;
+            if(!rows.length){c.width=c.height=1;return;}
+            const w=rows[0].length,h=rows.length;
+            if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+            const g=c.getContext('2d'),pixels=g.createImageData(w,h);
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+                if(rows[y][x]==='0')continue;
+                const i=(y*w+x)*4;
+                pixels.data[i]=37;pixels.data[i+1]=255;pixels.data[i+2]=215;pixels.data[i+3]=255;
+            }
+            g.putImageData(pixels,0,0);
+        }
+        // Store strokes as a compact image-relative grid. Empty means unrestricted.
+        // The first paint stroke starts blank, the first eraser stroke starts full.
+        function stroke(u,v){
+            if(!cfg.mask.length&&!erasing&&cfg.x===cfg.endX&&cfg.y===cfg.endY){
+                cfg.x=cfg.endX=Math.min(1,Math.max(0,u));
+                cfg.y=cfg.endY=Math.min(1,Math.max(0,v));
+            }
+            const scale=160/Math.max(canvas.width,canvas.height);
+            const w=cfg.mask[0]?.length||Math.max(1,Math.round(canvas.width*scale));
+            const h=cfg.mask.length||Math.max(1,Math.round(canvas.height*scale));
+            const rows=cfg.mask.length?cfg.mask.slice():Array(h).fill((erasing?'1':'0').repeat(w));
+            const x=Math.min(w,Math.max(0,u*w)),y=Math.min(h,Math.max(0,v*h));
+            const px=previous?.x??x,py=previous?.y??y,dx=x-px,dy=y-py;
+            const r=Math.max(1,Number($('brushSize').value)*Math.min(w,h)/200);
+            const x0=Math.max(0,Math.floor(Math.min(x,px)-r)),x1=Math.min(w,Math.ceil(Math.max(x,px)+r));
+            const y0=Math.max(0,Math.floor(Math.min(y,py)-r)),y1=Math.min(h,Math.ceil(Math.max(y,py)+r));
+            for(let j=y0;j<y1;j++){
+                const row=rows[j].split('');
+                for(let i=x0;i<x1;i++){
+                    const a=i+.5-px,b=j+.5-py;
+                    const t=Math.max(0,Math.min(1,(a*dx+b*dy)/(dx*dx+dy*dy||1)));
+                    if((a-t*dx)**2+(b-t*dy)**2<=r*r)row[i]=erasing?'0':'1';
+                }
+                rows[j]=row.join('');
+            }
+            cfg.mask=rows;previous={x,y};
+        }
+        $('brushBtn').onclick=()=>brushMode(!painting);
+        $('doneBrush').onclick=()=>brushMode(false);
+        $('paint').onclick=()=>brushTool(false);
+        $('erase').onclick=()=>brushTool(true);
+        $('undoBrush').onclick=()=>{if(historyRows.length){Object.assign(cfg,historyRows.pop());apply();notify();}};
+        $('resetBrush').onclick=()=>{rememberArea();cfg.mask=[];apply();notify();};
+        function locate(e){
+            const b=guide.getBoundingClientRect();
+            const coord=n=>Math.round(n*1000)/1000;
+            const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+            if(painting)stroke(x,y);
+            else writePoint(coord(x),coord(y));
+            if(dragFrame===null)dragFrame=requestAnimationFrame(()=>{dragFrame=null;apply();});
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||drag!==null||e.button!==0)return;
+            if(e.target?.dataset?.point!==undefined){switchPoint(Number(e.target.dataset.point));return;}
+            if(painting){previous=null;rememberArea();}
+            else select(e.target?.dataset?.edge||endpoint);
+            guide.setPointerCapture(e.pointerId);
+            drag=e.pointerId;locate(e);
+        };
+        guide.onpointermove=e=>{
+            if(painting){
+                const c=$('brushCursor'),b=guide.getBoundingClientRect();
+                c.hidden=false;
+                c.style.left=(e.clientX-b.left)+'px';c.style.top=(e.clientY-b.top)+'px';
+                c.style.width=c.style.height=Math.min(b.width,b.height)*Number($('brushSize').value)/100+'px';
+            }
+            if(e.pointerId===drag)locate(e);
+        };
+        guide.onpointerleave=()=>{$('brushCursor').hidden=true;};
+        guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=e=>{
+            if(e.pointerId!==drag)return;
+            drag=null;flush();notify();
+        };
+        guide.onkeydown=e=>{
+            if(painting||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+            e.preventDefault();beginEdit();
+            const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
+            const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
+            const step=e.shiftKey ? .05 : .005;
+            writePoint(cfg[edgeKey('x')]+dx*step,cfg[edgeKey('y')]+dy*step);
+            apply();notify();
+        };
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        $('open').onclick=$('choose').onclick;
+        function runStressCheck(){
+            const layers=[];
+            try{
+                for(const layerPlacement of ['foreground','background']){
+                    const target=document.createElement('canvas');
+                    layers.push(mount(target,target.getContext('2d'),{
+                        ...combined(),imgSrc:src,preloadedImages:new Map([[src,canvas]]),layerPlacement,rhythmPreview:true
+                    }));
+                }
+                for(let i=0;i<30;i++)for(const layer of layers){
+                    layer.update({...combined(),size:30+i});layer.play();layer.seek(i*.12);
+                }
+                const reports=layers.map(layer=>layer.inspect());
+                const safe=reports.every(r=>r.surfacePixels>0&&r.surfacePixels<=2073600&&!r.frameScheduled&&!r.timerScheduled);
+                return {safe,reports};
+            }finally{for(const layer of layers)layer();}
+        }
+        window.MakerAPI={
+            run:update,replay,onImageLoaded:update,loadEditConfig,runStressCheck,
+            get analyzingAudio(){return !!reader;},
+            optionalConfigKeys:['rhythm','pulseCount','pulseSpeed','spacing','intensity','brightnessBoost','opacityBoost'],
+            async whenMatched(){
+                flush();
+                let imageTask,soundTask;
+                do{
+                    imageTask=pending;soundTask=audioTask;
+                    await Promise.all([imageTask,soundTask]);
+                }while(imageTask!==pending||soundTask!==audioTask);
+            },
+            prepareExport(){pause();if(!ready)throw Error('Choose a picture and wait for it to open.');},
+            getExportJSON: () => {
+                flush();
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):saved;
+                if(legacy)return {engine:ENGINE,config:{...legacy,imgSrc}};
+                return {engine:ENGINE,name:'Pulse & Rhythm',maker:'effects/pulses-maker.html',config:{...rhythmSettings(combined()),imgSrc}};
+            }
+        };
+        window.run=window.runPreview=update;
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+        window.addEventListener('pagehide',()=>{
+            disposed=true;clearTaps();revision++;finishLoad?.();observer.disconnect();cancelPreview();cancelAnalysis();stopAudio();controller?.();
+        },{once:true});
+        readTracks();update();
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>
-
 </html>

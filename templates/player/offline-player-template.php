@@ -58,6 +58,12 @@ function buildOfflineEngineBootstrap(array $engineSources, string $registryVar):
     foreach ($engineSources as $engineName => $source) {
         $usesEffectMedia = $effectMediaSource !== '' && str_contains($source, './effect-media.js');
         $inlineSource = $usesEffectMedia ? $effectMediaSource . "\n\n" . $source : $source;
+        foreach (['wipe-mask.js', 'slide-motion.js', 'movement-sound.js'] as $helper) {
+            if (!str_contains($source, '/' . $helper)) continue;
+            $helperSource = file_get_contents(dirname(__DIR__, 2) . '/effects/' . $helper);
+            if ($helperSource === false) throw new RuntimeException('Could not read effects/' . $helper);
+            $inlineSource = $helperSource . "\n\n" . $inlineSource;
+        }
         $chunks[] = $registryVar . '[' . json_encode($engineName, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "] = (function () {\n"
             . transformEngineModuleToInlineScript($inlineSource) . "\n"
             . "    return {\n"
@@ -73,6 +79,7 @@ function transformEngineModuleToInlineScript(string $source): string
 {
     $source = preg_replace('/^\xEF\xBB\xBF/', '', $source) ?? $source;
     $source = preg_replace('/^\s*import\s+\{[^}]+\}\s+from\s+["\']\.\/effect-media\.js["\'];?\s*$/m', '', $source) ?? $source;
+    $source = preg_replace('/^\s*import\s+\{[^}]+\}\s+from\s+["\'](?:\.\/|\.\.\/effects\/)(?:wipe-mask|slide-motion|movement-sound)\.js["\'];?\s*$/m', '', $source) ?? $source;
     $source = preg_replace('/^\s*export\s+function\s+/m', 'function ', $source) ?? $source;
     $source = preg_replace('/^\s*export\s+const\s+/m', 'const ', $source) ?? $source;
     $source = preg_replace('/^\s*export\s+\{[^}]+\};?\s*$/m', '', $source) ?? $source;

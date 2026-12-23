@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const os = require('node:os');
 const test = require('node:test');
 const vm = require('node:vm');
 const { buildPortablePlayerHtml } = require('../desktop/services/portable-project-service.cjs');
@@ -20,7 +21,7 @@ function createContextRecorder() {
     fillStyle: '',
     save() {},
     restore() {},
-    setTransform() {},
+    scale() {}, translate() {}, fillRect() {}, setTransform() {},
     clearRect() { this.clearCount += 1; },
     drawImage() { this.drawCount += 1; },
     beginPath() {},
@@ -65,7 +66,7 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
     + '\n;globalThis.__focusFormation = {'
     + 'MAX_TOTAL_SURFACE_PIXELS, SPRITE_CELL_SIZE, SPRITE_VARIANT_COUNT, '
     + 'SPRITE_ATLAS_PIXELS, MAX_ANIMATED_PIXELS, TARGET_FPS, MAX_ORB_COUNT, '
-    + 'DEFAULTS, schema, normalizeConfig, calculateCappedSize, buildOrbPlan, mount};';
+    + 'DEFAULTS, schema, normalizeConfig, calculateCappedSize, buildOrbPlan, energySettings, energySources, formationAmount, energySeeds, energyCenter, energyLength, mount};';
 
   const sandbox = {
     Math,
@@ -113,13 +114,13 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
   };
 }
 
-test('Focus Formation is registered exactly once under Focus & Emphasis', () => {
+test('Focus Formation is registered exactly once under Particles & Dispersion', () => {
   const registry = JSON.parse(fs.readFileSync(path.join(applicationRoot, 'effects', 'registry.json'), 'utf8'));
   const registrations = registry.flatMap(group => String(group.engines || '').split(',')
     .map(engine => ({ category: group.Category, engine: engine.trim() })))
     .filter(entry => entry.engine === 'focus-formation');
 
-  assert.deepEqual(registrations, [{ category: 'Focus & Emphasis', engine: 'focus-formation' }]);
+  assert.deepEqual(registrations, [{ category: 'Particles & Dispersion', engine: 'focus-formation' }]);
 });
 
 test('normalization, orb count, and all canvas surfaces remain inside deterministic limits', () => {
@@ -239,42 +240,101 @@ test('reduced motion, hidden state, restart, and simultaneous instances stay bou
   assert.equal(harness.animationFrames.size, 0);
 });
 
-test('maker exposes requested controls, restores nested destination, and debounces one preview instance', () => {
-  const maker = fs.readFileSync(makerPath, 'utf8');
-  const { api } = loadEngineHarness();
-  const expectedControls = {
-    startDelay: { min: '0', max: '5', step: '0.1', value: String(api.DEFAULTS.startDelay) },
-    duration: { min: '1', max: '8', step: '0.1', value: String(api.DEFAULTS.duration) },
-    randomness: { min: '0', max: '100', step: '5', value: String(api.DEFAULTS.randomness) },
-    size: { min: '12', max: '72', step: '1', value: String(api.DEFAULTS.size) },
-    count: { min: '8', max: '96', step: '1', value: String(api.DEFAULTS.count) }
-  };
+test('Particles & Energy has one editor for all styles and classic controls',()=>{
+  const maker=fs.readFileSync(makerPath,'utf8');
+  for(const id of ['presets','classicFields','kind','shape','power','start','end','reverse','continuous','repeats',
+      'startDelay','duration','syncAudio','audioTrack','sensitivity','size','brushBtn','undoBrush','img2Input','palette','glow'])
+    assert.ok(maker.includes('id="'+id+'"'),id);
+  assert.match(maker,/normalizeConfig\(input\)/);
+  assert.match(maker,/runStressCheck/);
+  assert.doesNotMatch(maker,/https?:\/\//);
+});
 
-  for (const [key, attributes] of Object.entries(expectedControls)) {
-    const input = maker.match(new RegExp(`<input[^>]+id=["']${key}["'][^>]*>`));
-    assert.ok(input, `missing maker control: ${key}`);
-    for (const [attribute, value] of Object.entries(attributes)) {
-      assert.match(input[0], new RegExp(`${attribute}=["']${value.replace('.', '\\.')}["']`));
+test('six presets and five shapes use bounded deterministic paths and reversible centers',()=>{
+  const {api}=loadEngineHarness();
+  const shapes=new Set();
+  for(const preset of ['gather','scatter','orbit','vortex','floating','shape']){
+    for(const shape of ['heart','circle','infinity','butterfly','star']){
+      const s=api.energySettings({preset,shape,count:100000,mask:['01','1'],reverse:true,x:.2,endX:.8,
+        startDelay:2,duration:3,continuous:false,repeats:4});
+      assert.equal(s.preset,preset);
+      assert.equal(s.mask.length,0);assert.equal(s.count,96);
+      assert.equal(api.energyLength(s),14);
+      assert.ok(Math.abs(api.energyCenter(s,0).x-.8)<.001);
+      assert.ok(Math.abs(api.energyCenter(s,1).x-.2)<.001);
+      const seeds=api.energySeeds(s);assert.deepEqual(seeds,api.energySeeds(s));
+      assert.ok(seeds.every(p=>Number.isFinite(p.tx+p.ty)&&p.cell>=0&&p.cell<8));
+      if(preset==='shape')shapes.add(JSON.stringify(seeds.map(p=>p.tx)));
     }
-    assert.match(maker, new RegExp(`setControlValue\\(key, normalized\\[key\\]\\)`));
   }
+  assert.equal(shapes.size,5);
+  assert.equal(api.energySettings({preset:'__proto__',kind:'bad'}).preset,'gather');
+});
 
-  assert.match(maker, /id="destinationMarker"/);
-  assert.match(maker, /Click the preview or drag the marker/);
-  assert.match(maker, /destination: \{[\s\S]*?x: Number\(cfg\.destination\.x\.toFixed\(3\)\)/);
-  assert.match(maker, /cfg\.destination = \{ \.\.\.normalized\.destination \}/);
-  assert.match(maker, /const PREVIEW_DEBOUNCE_MS = 140/);
-  assert.match(maker, /if \(!controller\) controller = mount/);
-  assert.match(maker, /controller\.restart\(previewConfig\(\)\)/);
-  assert.match(maker, /if \(request !== previewRequest\) return/);
-  assert.match(maker, /async function runStressCheck\(\)/);
-  assert.match(maker, /const canvases = \[document\.createElement\('canvas'\), document\.createElement\('canvas'\)\]/);
-  assert.match(maker, /stressCanvas\.width = 3840/);
-  assert.match(maker, /stressCanvas\.height = 2160/);
-  assert.match(maker, /for \(let index = 0; index < 30; index \+= 1\)/);
-  assert.match(maker, /pixels \+ SPRITE_ATLAS_PIXELS <= MAX_TOTAL_SURFACE_PIXELS/);
-  assert.match(maker, /controllers\.forEach\(stop => stop\(\)\)/);
-  assert.match(maker, /engine: ENGINE/);
+test('up to five independent fields share one bounded particle budget and audio response',()=>{
+  const {api}=loadEngineHarness();
+  const many=api.energySettings({count:96,bursts:true,responseMode:'speech',duration:2,gravity:-200,
+    extraSources:Array.from({length:9},(_,i)=>({count:i?96:8,wind:999,trail:101,twinkle:-3,
+      holdSeconds:30,extraSources:[{}],duration:800,acceleration:-101,turbulence:200}))});
+  const group=api.energySources(many);
+  assert.equal(group.length,5);
+  assert.equal(group.reduce((n,s)=>n+s.count,0),96);
+  assert.ok(group.every(s=>s.count>=8&&s.duration===2&&s.responseMode==='speech'));
+  assert.ok(group.reduce((n,s)=>n+s.burstCount,0)<=24);
+  assert.equal(group[0].gravity,-100);
+  assert.equal(group[1].wind,100);
+  assert.equal(group[1].trail,100);
+  assert.equal(group[1].twinkle,0);
+  assert.equal(group[1].acceleration,-100);
+  assert.equal(group[1].turbulence,100);
+  assert.equal(group[1].holdSeconds,1.8);
+  assert.ok(!Object.hasOwn(group[1],'extraSources'));
+  assert.deepEqual(api.energySeeds(group[2]),api.energySeeds(group[2]));
+  assert.notEqual(api.energySeeds(group[2])[0].spin,api.energySeeds(group[3])[0].spin);
+});
+
+test('drawn and traced shapes use only supplied points, reject malformed outlines and hold for the requested time',()=>{
+  const {api}=loadEngineHarness();
+  for(const shape of ['image','draw']){
+    const s=api.energySettings({shape,preset:'shape',outline:[[-1,0],[1,0]],duration:4,holdSeconds:2});
+    const seeds=api.energySeeds(s);
+    assert.ok(seeds.every(p=>Math.abs(p.tx)===1&&p.ty===0));
+    assert.equal(api.formationAmount(s,.25,0),1);
+    assert.equal(api.formationAmount(s,.75,1),1);
+    assert.equal(api.formationAmount(s,.875,1),.5);
+    assert.equal(api.formationAmount(s,1,0),0);
+    assert.equal(api.formationAmount({...s,holdToEnd:true},1,1),1);
+    for(const outline of [null,[[0,0]],[[0,0],[1,NaN]],[[0,0],[2,0]],Array(241).fill([0,0])])
+      assert.equal(api.energySettings({...s,outline}).outline.length,0);
+  }
+});
+
+test('a held shape survives the other sources and stops scheduling at slide end',()=>{
+  const h=loadEngineHarness(),ctx=createContextRecorder();
+  const s=h.api.energySettings({preset:'gather',duration:2,continuous:false,count:8,
+    extraSources:[{kind:'orb',preset:'shape',holdToEnd:true,count:10}]});
+  const layer=h.api.mount({width:960,height:540},ctx,{...s,playbackClock:{getDuration:()=>8,getTime:t=>t/1000}});
+  const before=ctx.drawCount;
+  h.fireFrame(5000);
+  assert.equal(ctx.drawCount-before,11);
+  assert.ok(layer.inspect().playing);
+  h.fireFrame(8000);
+  assert.equal(h.animationFrames.size,0);
+  assert.equal(layer.inspect().playing,false);
+  layer();
+});
+
+test('cached energy atlas, frame scheduling and disposal stay bounded',()=>{
+  const h=loadEngineHarness(),g=createContextRecorder(),canvas={width:1920,height:1080};
+  const s=h.api.energySettings({count:96,preset:'gather'});
+  const layer=h.api.mount(canvas,g,{...s,energyPreview:true});
+  for(let i=0;i<30;i++){layer.update({...s,size:i+10});layer.play();layer.seek(.1*i);}
+  assert.ok(layer.inspect().surfacePixels<=2073600);
+  assert.equal(layer.inspect().count,96);
+  assert.equal(h.cachedSurfaces.length,2);
+  layer.play();layer.play();assert.equal(h.animationFrames.size,1);
+  layer();layer();assert.equal(h.animationFrames.size+h.listeners.size+h.timers.size,0);
+  assert.equal(layer.inspect().surfacePixels,0);
 });
 
 test('the hot loop draws cached sprites and portable output includes both layer placements', () => {
@@ -320,4 +380,16 @@ test('the online PHP exporter inlines Focus Formation without module syntax', ()
     `PHP portable-player test failed.\nSTDOUT:\n${result.stdout}\nSTDERR:\n${result.stderr}`
   );
   assert.match(result.stdout, /FOCUS_FORMATION_PHP_PORTABLE_OK/);
+});
+
+test('Particles & Energy in the Electron maker, editor, full player, portable player and stress checks', {
+    skip: process.env.MOVEMENT_TEST_ENERGY_BROWSER !== '1'
+}, () => {
+    const fixture = path.join(os.tmpdir(), 'movement-energy-' + Date.now());
+    const env = { ...process.env, MOVEMENT_ENERGY_FIXTURE: fixture }; delete env.ELECTRON_RUN_AS_NODE;
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'fixtures/energy-browser.cjs')],
+        { env, encoding: 'utf8', windowsHide: true, timeout: 140000 });
+    console.log('Browser evidence: ' + fixture);
+    assert.equal(result.status, 0, result.stdout + '\n' + result.stderr);
+    assert.match(result.stdout, /ENERGY_BROWSER_OK/); console.log(result.stdout.trim());
 });

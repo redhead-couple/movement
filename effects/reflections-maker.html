@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <base href="../">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reflections &amp; Mirrors</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #presets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:10px}
+        #presets button{grid-column:span 2;padding:4px 4px 7px;font-size:12px;display:grid;place-items:center;gap:5px}
+        #presets button:nth-child(-n+2){grid-column:span 3}
+        #presets svg{width:100%;height:50px;display:block;border-radius:4px}
+        #presets button:nth-child(-n+2) svg{height:62px}
+        #title{display:flex;gap:9px;align-items:center}
+        #title svg{width:27px;color:#68e1ce}
+        #tools{display:flex;flex-wrap:wrap;gap:6px}
+        #duration{width:90px;margin:0;font-variant-numeric:tabular-nums}
+        #durationLabel{margin:0}
+        #result{font-size:13px;color:#92e3d7;font-weight:600}
+        #guide{overflow:hidden;outline-offset:2px}
+        #crease,#area{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:none;box-shadow:none}
+        #crease{filter:drop-shadow(0 1px 2px #06293b)}
+        .tip{position:absolute;width:20px;height:20px;background:#76f2df;border:3px solid #10344b;box-shadow:0 0 0 1px white;border-radius:50%;transform:translate(-50%,-50%)}
+        #guide.painting{cursor:crosshair}
+        #guide.painting .tip,#guide.painting #handle,#guide[data-axis=xy] .tip{display:none}
+        #area{opacity:.32}
+        #brushCursor{position:absolute;pointer-events:none;border-radius:50%;border:1px solid white;
+            transform:translate(-50%,-50%);box-shadow:0 0 0 1px #071a34, inset 0 0 0 1px #071a34}
+        #guide:not(.painting) #brushCursor{display:none}
+        #brushBar{display:flex;align-items:center;gap:6px;padding:6px;flex-wrap:wrap}
+        #brushBar button{width:auto;padding:6px 9px}
+        #brushBar label{flex:1;min-width:90px;margin:0}
+        #brushSize{min-width:40px;width:100%;flex:1}
+        #brushBtn{margin-top:12px}
+        #color{width:42px;height:30px;flex:none;background:transparent;border:0}
+        #floorStatus{color:#8af0df;font-size:12px}
+        #handle{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+            border-radius:50%;background:#0b273f;border:2px solid white;color:#8effee;box-shadow:0 1px 8px #09223899;width:34px;height:34px}
+        #handle svg{width:23px;pointer-events:none}
+        #guide.moving>*{visibility:hidden}
+        #guide[data-axis=y]{cursor:ns-resize}
+        #guide[data-axis=x]{cursor:ew-resize}
+
+        #guide[data-axis=x] #handle svg{transform:rotate(90deg)}
+        #guide[data-axis=xy]{cursor:move}
+        #guide[data-axis=xy] #crease{display:none}
+        #guide:not([data-axis=xy]) .cross{display:none}
+        #guide[data-axis=xy] .arrows{display:none}
+        #empty{position:absolute;display:grid;justify-items:center;gap:12px}
+        #empty button{width:auto}
+        #hint{margin-top:8px}
+        #center{margin-top:12px}
+        #advanced select{width:100%}
+        #power{font-size:15px}
+        #strength{margin:7px 0 10px}
+        @media(max-width:880px){body{grid-template-columns:280px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:8px}#presets button{font-size:11px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:53vh}#transport{padding:4px}#help,#result{display:none}}
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 id="title"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M2 11 9 3l6 7 4-5 7 6ZM2 15h24m-22 4h17M8 23h10m-7 3h4"/></svg>Reflections &amp; Mirrors</h2>
+        <section class="group">
+            <h3>Reflection style</h3>
+            <div id="presets" role="group" aria-label="Reflection presets"></div>
+            <label for="strength">Reflection strength <output id="power"></output></label>
+            <input id="strength" type="range" min="0" max="100" value="98">
+            <button id="brushBtn" aria-pressed="false" aria-controls="brushBar">Reflection brush</button>
+            <label class="check"><input id="animate" type="checkbox"><span id="animateLabel">Animate line and strength</span></label>
+            <p id="hint" class="hint" hidden></p>
+        </section>
+        <section class="group">
+            <label id="durationLabel" for="duration">Duration (seconds)<input id="duration" type="number" min=".25" max="86400" step="any" value="6"></label>
+            <label class="check"><input id="continuous" type="checkbox" checked>Keep playing until slide ends</label>
+            <p class="hint" id="durationHint"></p>
+        </section>
+        <details id="advanced" class="group">
+            <summary>Advanced</summary>
+            <label for="tone">Reflection tint</label>
+            <div class="row">
+                <select id="tone"><option value="natural">Natural</option><option value="cool">Cool blue</option><option value="sunset">Warm sunset</option><option value="silver">Silver</option><option value="custom">Custom</option></select>
+                <input type="color" id="color" aria-label="Custom reflection color" hidden>
+            </div>
+            <label for="softness">Soft edges <output id="softnessValue"></output></label>
+            <input id="softness" type="range" min="0" max="100" value="0">
+            <div id="surfaceControls">
+                <div id="floorControls" hidden>
+                    <label class="check"><input id="autoFloor" type="checkbox" checked>Find floor automatically</label>
+                    <p id="floorStatus" role="status"></p>
+                </div>
+                <div id="lightControls">
+                    <label for="sparkles">Water sparkles <output id="sparklesValue"></output></label>
+                    <input id="sparkles" type="range" min="0" max="100" value="0">
+                </div>
+                <label for="blur">Blur with distance <output id="blurValue"></output></label>
+                <input id="blur" type="range" min="0" max="100" value="0">
+                <label for="side">Reflect toward</label>
+                <select id="side"><option value="below">Bottom</option><option value="above">Top</option><option value="right">Right</option><option value="left">Left</option></select>
+                <label for="position">Line position <output id="positionValue"></output></label>
+                <input id="position" type="range" min="2" max="98" step=".1" value="50">
+                <label for="tilt">Line tilt <output id="tiltValue"></output></label>
+                <input id="tilt" type="range" min="-96" max="96" step=".1" value="0">
+                <label class="check"><input id="fitPicture" type="checkbox">Fit whole picture</label>
+                <label for="fade">Fade with distance <output id="fadeValue"></output></label>
+                <input id="fade" type="range" min="0" max="100" value="43">
+                <label for="perspective">Perspective <output id="perspectiveValue"></output></label>
+                <input id="perspective" type="range" min="0" max="100" value="18">
+                <label for="waves">Wave intensity <output id="wavesValue"></output></label>
+                <input id="waves" type="range" min="0" max="100" value="43">
+            </div>
+            <div id="radialControls" hidden>
+                <label for="segments">Mirror segments</label>
+                <select id="segments"><option>6</option><option>8</option><option selected>10</option><option>12</option><option>16</option></select>
+            </div>
+            <label for="speed"><span id="speedLabel">Wave speed</span><output id="speedValue"></output></label>
+            <input id="speed" type="range" min="0" max="3" step=".05" value="1">
+            <label class="check"><input id="seamless" type="checkbox" checked>Seamless loop</label>
+            <button id="center">Center line</button>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
+        </div>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="reflections.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <div id="result" role="status">Choose a picture to start</div>
+            <div id="tools">
+                <button id="start">Start</button><button id="end">End</button><button id="reverse" aria-pressed="false">⇄ Reverse</button>
+            </div>
+        </div>
+        <div class="group" id="brushBar" hidden>
+            <button id="paint" aria-pressed="true">Paint</button><button id="erase" aria-pressed="false">Erase</button>
+            <label for="brushSize">Size <input type="range" id="brushSize" min="2" max="50" value="15"></label>
+            <button id="undoBrush">Undo</button><button id="resetBrush">Reset</button><button id="doneBrush" class="run">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <div id="guide" tabindex="0" role="group" aria-label="Drag or use arrow keys to position the reflection">
+                <canvas id="area" width="1" height="1" hidden></canvas>
+                <span id="brushCursor" aria-hidden="true" hidden></span>
+                <svg id="crease" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><line id="axisLine" vector-effect="non-scaling-stroke" stroke="#9ffff1" stroke-width="2" stroke-dasharray="7 4"/></svg>
+                <span class="tip" data-tip="-1" title="Drag to tilt"></span><span class="tip" data-tip="1" title="Drag to tilt"></span>
+                <div id="handle"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="arrows" d="M7 8l5-5 5 5M7 16l5 5 5-5M5 12h14"/><path class="cross" d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></div>
+            </div>
+            <div id="empty"><button class="run" id="open">Choose a picture</button></div>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
+    <script type="module">
+        import { mount, REFLECTION_PRESETS, reflectionSettings, reflectionMoving, reflectionPose } from './effects/reflections-engine.js';
+        const ENGINE='reflections',PREVIEW_DEBOUNCE_MS=70;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d'),guide=$('guide');
+        const params=new URLSearchParams(location.search);
+        const speech=Number(params.get('reflectionsSpeech'));
+        const duration=speech>0?speech+2:Number(params.get('soundSeconds'))||6;
+        let cfg=reflectionSettings({duration,fitPicture:params.get('countLayer')==='foreground'});
+        let src='',saved='',controller=null,disposed=false,revision=0,ready=false;
+        let pending=Promise.resolve(),finishLoad=null,playing=false,time=0,endpoint='start';
+        let previewTimer=null,drag=null,dragFrame=null,tip=0;
+        let painting=false,erasing=false,previous=null,historyRows=[],sourceName='';
+        const wet=()=>cfg.preset==='water'||cfg.preset==='wet';
+        const floor=()=>cfg.preset==='floor'&&cfg.side==='below';
+        const notify=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+        const radial=()=>cfg.preset==='kaleidoscope';
+        const vertical=()=>cfg.side==='left'||cfg.side==='right';
+        const previewLength=()=>cfg.duration*(cfg.continuous&&cfg.animate?2:1);
+        const edgeTime=()=>endpoint==='end'?cfg.duration:0;
+        const edgeKey=key=>cfg.animate&&((endpoint==='end')!==cfg.reverse)?
+            'end'+key[0].toUpperCase()+key.slice(1):key;
+        const icons={
+            water:'<rect width="100" height="60" fill="#81c5ea"/><circle cx="70" cy="16" r="10" fill="#ffe4a1"/><path fill="#506b96" d="M0 31 21 8 44 28 55 18 79 31Z"/><path fill="#254766" d="M0 17 30 27 53 30 91 13 100 17V35H0Z"/><path fill="#367aa4" d="M0 31h100v29H0Z"/><path d="M0 32 22 46 34 34 53 33 95 48 100 33" fill="#215377"/><path stroke="#98e5f1" d="M0 31h100M5 38h23m4 4h13m24 3h21M8 50h39m22 4h26M2 57h25"/><path stroke="#ffd28b" stroke-width="2" d="M56 34h21m-16 4h18m-15 4h8m-14 5h18m-10 5h9"/>',
+            floor:'<rect width="100" height="60" fill="#466a93"/><path fill="#264867" d="M0 32h100v28H0Z"/><path stroke="#7ba3bb" stroke-width=".8" d="M0 32h100M0 41h100M0 55h100M28 32 5 60m67-28 23 28M50 32v28"/><circle cx="49" cy="19" r="13" fill="#ffac78"/><circle cx="45" cy="15" r="4" fill="#ffdeaf"/><circle cx="49" cy="45" r="13" fill="#ec946e" opacity=".48"/><ellipse cx="49" cy="32" rx="15" ry="2" fill="#152943" opacity=".7"/>',
+            mirror:'<rect width="100" height="60" fill="#456397"/><path fill="#80e5cf" d="M45 9 17 46H45ZM55 9 83 46H55Z"/><path fill="#ffcc82" d="M19 16h12v12H19ZM69 16h12v12H69Z"/><path d="M50 2v56" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>',
+            wet:'<rect width="100" height="60" fill="#443e77"/><path fill="#192747" d="M0 16H25V7H40V24H55V12H80V5H90V22H100V32H0Z"/><path stroke="#f7bc68" stroke-width="3" d="M29 12h6m-6 6h6m-6 5h6m24 4h17M12 21h6"/><path stroke="#60def0" stroke-width="4" d="M80 24h12M42 27h9M8 28h18"/><path stroke="#ffc777" stroke-width="2" d="M28 35h7m-9 4h12m-11 4h8m-13 6h13m-8 5h5m25-19h19m-15 3h11m-9 5h16m-17 4h12m-10 5h9"/><path stroke="#59c9ff" stroke-width="2" d="M9 35h15m-17 4h12m22 0h12m-11 6h7m32-10h11m-8 5h10m-7 5h6"/>',
+            kaleidoscope:'<rect width="100" height="60" fill="#273362"/>'+Array.from({length:10},(_,i)=>'<g transform="rotate('+(36*i)+' 50 30)"><path fill="'+(i%2?'#62dfca':'#eea5c3')+'" d="M50 30 43 13 50 1 57 13Z"/><path fill="#55509c" d="M50 27 46 14 50 8 54 14Z"/></g>').join('')+'<circle fill="#ffdd92" cx="50" cy="30" r="6"/>'
+        };
+        for(const [id,p] of Object.entries(REFLECTION_PRESETS)){
+            const b=document.createElement('button');b.dataset.preset=id;
+            b.innerHTML='<svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+icons[id]+'</svg>'+p.label;
+            b.onclick=()=>{
+                if(painting)brushMode(false);
+                cfg=reflectionSettings({preset:id,duration:cfg.duration,continuous:cfg.continuous,fitPicture:cfg.fitPicture,
+                    mask:cfg.mask,seamless:cfg.seamless});
+                findFloor();
+                endpoint='start';apply();notify();replay();
+            };
+            $('presets').append(b);
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            paintGuide();
+        }
+        function paintGuide(){
+            guide.hidden=!ready;
+            const axis=radial()?'xy':vertical()?'x':'y';
+            guide.dataset.axis=axis;
+            guide.classList.toggle('moving',playing);
+            if(guide.hidden||playing)return;
+            const pose=reflectionPose(cfg,time);
+            const x=axis==='y'?50:pose.x*100,y=axis==='x'?50:pose.y*100;
+            $('handle').style.left=x+'%';$('handle').style.top=y+'%';
+            if(axis==='xy')return;
+            for(const el of guide.querySelectorAll('.tip')){
+                const first=el.dataset.tip==='-1',k=first?'1':'2';
+                const pos=(axis==='x'?x:y)+Number(el.dataset.tip)*pose.tilt*50;
+                const edge=first?0:100,along=first?'12px':'calc(100% - 12px)';
+                $('axisLine').setAttribute('x'+k,(axis==='x'?pos:edge)*10);
+                $('axisLine').setAttribute('y'+k,(axis==='y'?pos:edge)*10);
+                el.style.left=axis==='x'?pos+'%':along;
+                el.style.top=axis==='y'?pos+'%':along;
+            }
+        }
+        function display(t,running){
+            const changed=playing!==running;
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+Number(previewLength().toFixed(2))+' s';
+            if(changed){
+                $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+                if(!playing)selectNearest();
+            }
+            if(changed||!playing)paintGuide();
+        }
+        function selectNearest(){
+            endpoint=time>cfg.duration*.5&&time<cfg.duration*1.5?'end':'start';
+            fields();
+        }
+        function fields(){
+            const kaleido=radial(),style=REFLECTION_PRESETS[cfg.preset];
+            for(const b of $('presets').children)b.setAttribute('aria-pressed',String(cfg.preset===b.dataset.preset));
+            for(const id of ['side','duration','fade','waves','speed','perspective','segments','tone','color','softness','sparkles','blur'])$(id).value=cfg[id];
+            for(const id of ['fitPicture','animate','continuous','autoFloor','seamless'])$(id).checked=cfg[id];
+            for(const id of ['fade','waves','perspective','softness','sparkles','blur'])$(id+'Value').textContent=cfg[id]+'%';
+            $('strength').value=cfg[edgeKey('strength')];$('power').textContent=$('strength').value+'%';
+            $('position').value=cfg[edgeKey(vertical()?'x':'y')]*100;
+            $('positionValue').textContent=$('position').value+'%';
+            $('tilt').value=cfg[edgeKey('tilt')]*100;
+            $('tiltValue').textContent=$('tilt').value+'%';
+            $('color').hidden=cfg.tone!=='custom';
+            $('floorControls').hidden=!floor();
+            $('floorStatus').textContent=!cfg.autoFloor||!ready?'':cfg.floorY?'Aligned to the bottom of the subject.':'No clear bottom found. Drag the line to place it.';
+            $('lightControls').hidden=!wet();
+            $('brushBtn').disabled=!ready;
+            $('brushBtn').textContent=painting?'Finish painting':'Reflection brush';
+            $('brushBtn').setAttribute('aria-pressed',String(painting));
+            $('softness').disabled=kaleido&&!cfg.mask.length;
+            if(painting)showArea();
+            $('speedValue').textContent=cfg.speed?cfg.speed+'×':'Still';
+            $('speedLabel').textContent=kaleido?'Rotation speed':wet()?'Surface speed':'Wave speed';
+            $('speed').disabled=!kaleido&&!cfg.waves&&!(wet()&&cfg.sparkles);
+            $('seamless').disabled=$('speed').disabled;
+            $('surfaceControls').hidden=kaleido;$('radialControls').hidden=!kaleido;
+            $('center').textContent=kaleido?'Center pattern':'Center line';
+            $('animateLabel').textContent=kaleido?'Animate center and strength':'Animate line and strength';
+            $('hint').hidden=!cfg.animate;
+            $('hint').textContent='Choose Start or End, then drag on the picture or adjust strength.';
+            $('durationHint').textContent=!reflectionMoving(cfg)?'Still reflection. Select End and drag to add motion.':
+                cfg.continuous?(cfg.animate?'Time for one direction. The position returns smoothly.':'Time for one pass. Longer durations slow the motion.'):'Hold the last frame after this duration.';
+            $('result').textContent=!src?'Choose a picture to start':!ready?'Opening picture…':style.label;
+            $('start').setAttribute('aria-pressed',String(endpoint==='start'));
+            $('end').setAttribute('aria-pressed',String(endpoint==='end'));
+            $('reverse').setAttribute('aria-pressed',String(cfg.reverse));
+            $('help').textContent=kaleido?'Drag the center to move the pattern. Change the number of segments in Advanced.':
+                'Drag the middle to move the line or either end to tilt it. Choose End to animate.';
+            if(painting)$('help').textContent='Paint where the reflection should appear. The green guide disappears when you choose Done.';
+            $('timeline').max=previewLength();
+            $('empty').hidden=!!src;
+            for(const id of ['start','end','reverse','runBtn','restart','timeline'])$(id).disabled=!ready;
+            paintGuide();
+        }
+        function update(){
+            if(disposed)return;
+            const next=window.img1Data||window.imgData||'';
+            if(next!==src){
+                if(painting)brushMode(false);
+                const name=window.name1||window.imgName||'';
+                if(src&&name!==sourceName){cfg.mask=[];cfg.floorY=0;historyRows=[];}
+                sourceName=name;
+                revision++;finishLoad?.();finishLoad=null;controller?.();controller=null;
+                ready=false;src=next;playing=false;drag=null;time=0;endpoint='start';
+                $('runBtn').textContent='▶ Play';$('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(controller){controller.update(cfg);return;}
+            const request=revision;
+            pending=new Promise(resolve=>{finishLoad=resolve;});
+            function complete(ok){
+                if(disposed||request!==revision)return;
+                ready=ok;
+                if(ok&&floor()&&cfg.autoFloor&&!cfg.floorY){findFloor();controller.update(cfg);}
+                finishLoad?.();finishLoad=null;
+                if(!ok)$('warning').textContent='Cannot open this picture. Choose another image.';
+                fields();layout();
+            }
+            controller=mount(canvas,ctx,{...cfg,imgSrc:src,reflectionPreview:true,onResize:layout,onReflectionTime:display,
+                onReady:()=>queueMicrotask(()=>complete(true)),onError:()=>complete(false)});
+        }
+        function cancelPreview(){
+            clearTimeout(previewTimer);previewTimer=null;
+            if(dragFrame!==null)cancelAnimationFrame(dragFrame);
+            dragFrame=null;
+        }
+        function apply(){
+            cancelPreview();
+            cfg=reflectionSettings(cfg);
+            controller?.update(cfg);
+            fields();
+        }
+        function flush(){if(previewTimer!==null||dragFrame!==null)apply();}
+        function loadEditConfig(input={}){
+            cancelPreview();controller?.pause();
+            saved=input.imgSrc?.startsWith?.('img/')?input.imgSrc:'';
+            if(painting)brushMode(false);
+            historyRows=[];
+            sourceName=window.name1||window.imgName||'';
+            cfg=reflectionSettings({...input,autoFloor:input.autoFloor===true});endpoint='start';time=0;
+            if(ready&&src===(window.img1Data||window.imgData||'')&&!cfg.floorY)findFloor();
+            update();controller?.seek(0);
+        }
+        function seek(t){
+            if(painting)brushMode(false);
+            flush();controller?.seek(t);selectNearest();
+        }
+        function replay(){if(painting)brushMode(false);flush();controller?.play(0);}
+        function beginEdit(){
+            if(playing){
+                controller.pause();
+                if(!cfg.animate)endpoint='start';
+            }
+            if(time!==edgeTime())controller?.seek(edgeTime());
+        }
+        function linkEnd(){
+            if(endpoint==='end'&&!cfg.animate){
+                cfg.animate=true;cfg.endStrength=cfg.strength;cfg.endTilt=cfg.tilt;cfg.endX=cfg.x;cfg.endY=cfg.y;
+            }
+        }
+        function findFloor(){
+            if(!ready||!floor()||!cfg.autoFloor||!controller)return;
+            cfg.floorY=controller.detectFloor();
+            if(!cfg.floorY)return;
+            cfg.tilt=cfg.endTilt=0;
+            if(cfg.floorY>.94)cfg.fitPicture=true;
+            if(!cfg.fitPicture)cfg.y=cfg.endY=cfg.floorY;
+        }
+        function manualLine(tilting=false){
+            if(floor()&&(tilting||!cfg.fitPicture))cfg.autoFloor=false;
+        }
+        function brushMode(active){
+            if(active)controller?.pause();
+            painting=active;
+            guide.classList.toggle('painting',active);
+            $('area').hidden=$('brushBar').hidden=!active;
+            $('brushCursor').hidden=true;
+            if(active)brushTool(false);
+            fields();
+        }
+        function brushTool(erase){
+            erasing=erase;
+            $('paint').setAttribute('aria-pressed',String(!erase));
+            $('erase').setAttribute('aria-pressed',String(erase));
+        }
+        function rememberArea(){
+            historyRows.push(cfg.mask);
+            if(historyRows.length>12)historyRows.shift();
+        }
+        function showArea(){
+            $('undoBrush').disabled=!historyRows.length;
+            $('resetBrush').disabled=!cfg.mask.length;
+            const c=$('area'),rows=cfg.mask;
+            if(!rows.length){c.width=c.height=1;return;}
+            const w=rows[0].length,h=rows.length;
+            if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+            const g=c.getContext('2d'),pixels=g.createImageData(w,h);
+            for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+                if(rows[y][x]==='0')continue;
+                const i=(y*w+x)*4;
+                pixels.data[i]=37;pixels.data[i+1]=255;pixels.data[i+2]=215;pixels.data[i+3]=255;
+            }
+            g.putImageData(pixels,0,0);
+        }
+        // Store strokes as a compact image-relative grid. Empty means unrestricted.
+        // The first paint stroke starts blank, the first eraser stroke starts full.
+        function stroke(u,v){
+            const scale=192/Math.max(canvas.width,canvas.height);
+            const w=cfg.mask[0]?.length||Math.max(1,Math.round(canvas.width*scale));
+            const h=cfg.mask.length||Math.max(1,Math.round(canvas.height*scale));
+            const rows=cfg.mask.length?cfg.mask.slice():Array(h).fill((erasing?'1':'0').repeat(w));
+            const x=Math.min(w,Math.max(0,u*w)),y=Math.min(h,Math.max(0,v*h));
+            const px=previous?.x??x,py=previous?.y??y,dx=x-px,dy=y-py;
+            const r=Math.max(1,Number($('brushSize').value)*Math.min(w,h)/200);
+            const x0=Math.max(0,Math.floor(Math.min(x,px)-r)),x1=Math.min(w,Math.ceil(Math.max(x,px)+r));
+            const y0=Math.max(0,Math.floor(Math.min(y,py)-r)),y1=Math.min(h,Math.ceil(Math.max(y,py)+r));
+            for(let j=y0;j<y1;j++){
+                const row=rows[j].split('');
+                for(let i=x0;i<x1;i++){
+                    const a=i+.5-px,b=j+.5-py;
+                    const t=Math.max(0,Math.min(1,(a*dx+b*dy)/(dx*dx+dy*dy||1)));
+                    if((a-t*dx)**2+(b-t*dy)**2<=r*r)row[i]=erasing?'0':'1';
+                }
+                rows[j]=row.join('');
+            }
+            cfg.mask=rows;previous={x,y};
+        }
+        $('brushBtn').onclick=()=>brushMode(!painting);
+        $('doneBrush').onclick=()=>brushMode(false);
+        $('paint').onclick=()=>brushTool(false);
+        $('erase').onclick=()=>brushTool(true);
+        $('undoBrush').onclick=()=>{if(historyRows.length){cfg.mask=historyRows.pop();apply();notify();}};
+        $('resetBrush').onclick=()=>{rememberArea();cfg.mask=[];apply();notify();};
+        function writePoint(x,y){
+            if(!radial())manualLine();
+            linkEnd();
+            if(radial()||vertical())cfg[edgeKey('x')]=x;
+            if(radial()||!vertical())cfg[edgeKey('y')]=y;
+            if(!cfg.animate){cfg.endTilt=cfg.tilt;cfg.endX=cfg.x;cfg.endY=cfg.y;}
+        }
+        $('start').onclick=()=>seek(0);
+        $('end').onclick=()=>seek(cfg.duration);
+        $('reverse').onclick=()=>{
+            flush();const run=playing;
+            controller?.pause();cfg.reverse=!cfg.reverse;endpoint='start';apply();seek(0);
+            if(run)replay();notify();
+        };
+        $('runBtn').onclick=()=>{
+            if(playing){controller.pause();return;}
+            if(painting)brushMode(false);
+            flush();controller?.play(time>=previewLength()?0:time);
+        };
+        $('restart').onclick=replay;
+        $('timeline').oninput=e=>seek(Number(e.target.value));
+        $('duration').onchange=e=>{
+            const value=Number(e.target.value);
+            beginEdit();cfg.duration=value>0?value:duration;apply();seek(edgeTime());
+        };
+        $('continuous').onchange=e=>{cfg.continuous=e.target.checked;apply();seek(0);};
+        $('animate').onchange=e=>{
+            const checked=e.target.checked;
+            beginEdit();
+            if(checked){
+                cfg.animate=true;
+                endpoint='end';
+                const move=n=>n>.62?n-.1:n+.1;
+                writePoint(move(cfg.x),move(cfg.y));
+            }else{
+                const pose=reflectionPose(cfg,edgeTime());
+                cfg.animate=false;cfg.tilt=pose.tilt;cfg.x=pose.x;cfg.y=pose.y;cfg.strength=Math.round(pose.alpha*100);
+                endpoint='start';
+            }
+            apply();seek(edgeTime());
+        };
+        $('fitPicture').onchange=e=>{cfg.fitPicture=e.target.checked;if(!cfg.fitPicture&&cfg.floorY>.94)cfg.autoFloor=false;findFloor();apply();};
+        $('side').onchange=e=>{cfg.side=e.target.value;findFloor();apply();};
+        $('segments').onchange=e=>{cfg.segments=Number(e.target.value);apply();};
+        $('autoFloor').onchange=e=>{cfg.autoFloor=e.target.checked;findFloor();apply();};
+        $('seamless').onchange=e=>{cfg.seamless=e.target.checked;apply();};
+        $('tone').onchange=e=>{cfg.tone=e.target.value;apply();};
+        $('color').oninput=e=>{cfg.color=e.target.value;apply();};
+        $('center').onclick=()=>{beginEdit();writePoint(.5,.5);cfg[edgeKey('tilt')]=0;apply();notify();};
+        for(const id of ['position','strength','waves','fade','perspective','speed','blur','softness','sparkles','tilt']){
+            $(id).oninput=e=>{
+                const v=Number(e.target.value);
+                if(id==='position'||id==='strength'||id==='tilt'){
+                    beginEdit();linkEnd();
+                    if(id==='position')writePoint(v/100,v/100);
+                    else if(id==='tilt'){manualLine(true);cfg[edgeKey('tilt')]=v/100;}
+                    else{
+                        cfg[edgeKey('strength')]=v;
+                        if(!cfg.animate)cfg.endStrength=v;
+                    }
+                }else cfg[id]=v;
+                cfg=reflectionSettings(cfg);fields();clearTimeout(previewTimer);previewTimer=setTimeout(apply,PREVIEW_DEBOUNCE_MS);
+            };
+            $(id).onchange=()=>{flush();notify();};
+        }
+        function locate(e){
+            const b=guide.getBoundingClientRect();
+            const coord=n=>Math.max(.02,Math.min(.98,Math.round(n*1000)/1000));
+            const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+            if(painting)stroke(x,y);
+            else if(radial())writePoint(coord(x),coord(y));
+            else{
+                linkEnd();
+                const key=edgeKey(vertical()?'x':'y'),slope=edgeKey('tilt');
+                const pos=coord(vertical()?x:y);
+                if(tip){
+                    manualLine(true);
+                    const fixed=cfg[key]-tip*cfg[slope]/2;
+                    cfg[key]=(pos+fixed)/2;
+                    cfg[slope]=tip*(pos-fixed);
+                }else{
+                    manualLine();
+                    const pad=.02+Math.abs(cfg[slope])/2;
+                    cfg[key]=Math.min(1-pad,Math.max(pad,pos-((vertical()?y:x)-.5)*cfg[slope]));
+                }
+            }
+            if(dragFrame===null)dragFrame=requestAnimationFrame(()=>{dragFrame=null;apply();});
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||drag!==null||e.button!==0)return;
+            flush();
+            if(painting){previous=null;rememberArea();}
+            else{beginEdit();tip=Number(e.target?.dataset?.tip)||0;}
+            guide.setPointerCapture(e.pointerId);
+            drag=e.pointerId;locate(e);
+        };
+        guide.onpointermove=e=>{
+            if(painting){
+                const c=$('brushCursor'),b=guide.getBoundingClientRect();
+                c.hidden=false;
+                c.style.left=(e.clientX-b.left)+'px';c.style.top=(e.clientY-b.top)+'px';
+                c.style.width=c.style.height=Math.min(b.width,b.height)*Number($('brushSize').value)/100+'px';
+            }
+            if(e.pointerId===drag)locate(e);
+        };
+        guide.onpointerleave=()=>{$('brushCursor').hidden=true;};
+        guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=e=>{
+            if(e.pointerId!==drag)return;
+            drag=null;flush();notify();
+        };
+        guide.onkeydown=e=>{
+            if(painting||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+            e.preventDefault();beginEdit();
+            const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft');
+            const dy=Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp');
+            const step=e.shiftKey ? .05 : .005;
+            writePoint(cfg[edgeKey('x')]+dx*step,cfg[edgeKey('y')]+dy*step);
+            apply();notify();
+        };
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        $('open').onclick=$('choose').onclick;
+        window.MakerAPI={
+            run:update,replay,onImageLoaded:update,loadEditConfig,
+            async whenMatched(){flush();let current;do{current=pending;await current;}while(current!==pending);},
+            prepareExport(){if(!ready)throw Error('Choose a picture and wait for it to open.');},
+            getExportJSON: () => {
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):saved;
+                const config={...reflectionSettings(cfg),imgSrc};
+                return {engine:ENGINE,name:'Reflections & Mirrors',maker:'effects/reflections-maker.html',config};
+            }
+        };
+        window.run=window.runPreview=update;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;revision++;finishLoad?.();observer.disconnect();cancelPreview();controller?.();
+        },{once:true});
+        update();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

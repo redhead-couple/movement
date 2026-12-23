@@ -453,19 +453,29 @@ function openPlaybackModal(params = {}) {
             alert(err && err.message ? err.message : 'Could not prepare offline playback media.');
             return;
         }
-        pendingLocalPlayerPayload = payload;
-        const sendPayload = () => {
-            if (pendingLocalPlayerPayload !== payload) return;
-            if (pbIframe.contentWindow) {
-                pbIframe.contentWindow.postMessage(payload, '*');
-            }
-        };
-
-        pbIframe.onload = sendPayload;
-        pbIframe.src = buildPlayerPreviewUrl(params);
-        pbModal.style.display = 'block';
-
-        setTimeout(sendPayload, 200);
+        const refresh = window.refreshEffectRhythms?.(payload.flowData);
+        if (refresh) {
+            pendingLocalPlayerPayload = null;
+            pbModal.rhythmRequest = refresh;
+            return refresh.then(() => {
+                if (pbModal.rhythmRequest === refresh) showPreview();
+            });
+        }
+        showPreview();
+        function showPreview() {
+            pbModal.rhythmRequest = null;
+            pendingLocalPlayerPayload = payload;
+            const sendPayload = () => {
+                if (pendingLocalPlayerPayload !== payload) return;
+                if (pbIframe.contentWindow) {
+                    pbIframe.contentWindow.postMessage(payload, '*');
+                }
+            };
+            pbIframe.onload = sendPayload;
+            pbIframe.src = buildPlayerPreviewUrl(params);
+            pbModal.style.display = 'block';
+            setTimeout(sendPayload, 200);
+        }
         return;
     }
 
@@ -773,9 +783,9 @@ function getForegroundLayer(slide, index) {
 // Unknown/custom engines must establish their own image contract first.
 const LAYER_IMAGE_EFFECT_ENGINES = new Set([
     'transform', 'zoom', 'blur', 'darken', 'sequencer', 'flash', 'color-spread',
-    'frame-animation', 'wipe', 'slide', 'morph', 'rain', 'affection', 'ghost',
-    'highlight', 'pulses', 'focus-formation', 'scattered-idea', 'diverge', 'route',
-    'cursor-move-and-click', 'ripple', 'wave', 'soft-glow', 'appear', 'adding-items-into-area'
+    'frame-animation', 'wipe', 'reveal', 'slide', 'morph', 'rain', 'affection', 'ghost',
+    'highlight', 'pulses', 'puppet','magnify', 'focus-formation', 'scattered-idea', 'diverge', 'route', 'travel',
+    'cursor-move-and-click', 'ripple', 'wave', 'reflections', 'soft-glow', 'appear', 'depth', 'adding-items-into-area'
 ]);
 
 function syncEffectLayerImage(effect, previousSource, nextSource) {
@@ -799,6 +809,34 @@ function syncEffectLayerImage(effect, previousSource, nextSource) {
 
     const imgSrc = isDirectAssetUrl(nextRef) || /^img\//i.test(config.imgSrc)
         ? nextRef : nextRef.replace(/^img\//i, '');
+    if (definition.engine === 'focus-formation' && config.energyVersion === 1 && previousRef !== nextRef) {
+        const sources = Array.isArray(config.extraSources)
+            ? { extraSources: config.extraSources.map(source => ({ ...source, mask: [] })) } : {};
+        return { ...effect, json: { ...definition, config: { ...config, ...sources, imgSrc, mask: [] } } };
+    }
+    if (definition.engine === 'depth' && previousRef !== nextRef
+        && ('depthMap' in config || 'edits' in config || 'protection' in config || 'estimate' in config)) {
+        // A depth map and its corrections belong to one specific picture.
+        return { ...effect, json: { ...definition, config: {
+            ...config, imgSrc, depthMap: [], edits: [], protection: [], estimate: 'simple'
+        } } };
+    }
+    if (previousRef !== nextRef && ((definition.engine === 'flash' && config.lightVersion === 1)
+        || (definition.engine === 'pulses' && config.pulseVersion === 1))) {
+        // Reuse paths and timing while removing areas tied to the previous image.
+        const clearArea = point => Array.isArray(point?.mask) ? { ...point, mask: [] } : point;
+        const next = { ...clearArea(config), imgSrc };
+        const extra = definition.engine === 'flash' ? 'extraLights' : 'extraPulses';
+        if (Array.isArray(config[extra])) next[extra] = config[extra].map(clearArea);
+        return { ...effect, json: { ...definition, config: next } };
+    }
+    if (definition.engine === 'reflections' && previousRef !== nextRef
+        && ('mask' in config || 'floorY' in config)) {
+        // The painted region and measured floor belong to the previous picture.
+        return { ...effect, json: { ...definition, config: {
+            ...config, imgSrc, mask: [], floorY: 0
+        } } };
+    }
     return { ...effect, json: { ...definition, config: { ...config, imgSrc } } };
 }
 
@@ -2158,6 +2196,19 @@ function handleDrop(e) {
 }
 
 // --- Transitions Hub Integration ---
+// Provide session-only sources to the transition maker, including an inherited
+// background. Only the transition settings belong in the saved project.
+window.getTransitionPreviewPictures = function () {
+    function pictures(index) {
+        let background = null;
+        for (let i = index; i >= 0 && !background; i--) background = state.slides[i]?.bgImage;
+        const layers = state.slides[index]?.foregroundLayers || [];
+        const images = layers.filter(layer => layer?.kind !== 'text' && layer?.src).map(layer => layer.src);
+        return [background || state.openingImage, ...images].filter(Boolean).map(buildEffectsHubImageUrl).filter(Boolean);
+    }
+    return [pictures(activeSlideIndex - 1), pictures(activeSlideIndex)];
+};
+
 function buildTransitionsHubUrl(mode = 'create') {
     const url = buildLocalAwareUrl('/studio/hubs/transitions-hub.html');
     url.searchParams.set('mode', mode);
@@ -2221,6 +2272,15 @@ function handleTransitionMessage(event) {
 }
 
 // --- Effects Hub Integration ---
+// Preview the same plain pictures that the player moves with a depth camera.
+window.getDepthPreviewForegrounds = function () {
+    const slide = state.slides[activeSlideIndex];
+    if (!slide || activeEffectTarget !== 'bg') return [];
+    return (slide.foregroundLayers || []).filter(layer =>
+        layer?.src && layer.kind !== 'text' && !layer.link && !layer.effect
+    ).map(layer => buildEffectsHubImageUrl(layer.src)).filter(Boolean);
+};
+
 window.getMakerPreviewBackground = function () {
     const slide = state.slides[activeSlideIndex];
     if (!slide || !activeEffectTarget || activeEffectTarget === 'bg') return null;
@@ -2228,6 +2288,64 @@ window.getMakerPreviewBackground = function () {
         src: buildEffectsHubImageUrl(slide.bgImage),
         effect: normalizeRuntimeEffect(slide.bgEffect?.json || null)
     };
+};
+
+// Maker previews listen to the current narration without copying it into the effect.
+window.getMakerNarration = function () {
+    const slide = state.slides[activeSlideIndex];
+    const src = slide?.audioLayers?.[0]?.src || slide?.audio;
+    return src instanceof File ? getObjectUrl(src) : resolveAudioPreviewUrl(src, 0);
+};
+
+// Match the serialized track order, including the empty speech slot. URLs
+// belong to this editor session. Effects persist only the track and analysis.
+window.getMakerAudioTracks = () => slideRhythmTracks(activeSlideIndex);
+function slideRhythmTracks(slideIndex) {
+    const slide = state.slides[slideIndex];
+    if (!slide) return [];
+    const tracks = [];
+    function add(layer, key, index, label, loop) {
+        if (!layer.src || Number(layer.volume ?? 1) <= 0) return;
+        const url = layer.src instanceof File ? getObjectUrl(layer.src) : resolveAudioPreviewUrl(layer.src, index);
+        if (url) tracks.push({ key, url, label: layer.name || label, loop, volume: Number(layer.volume ?? 1) });
+    }
+    normalizeAudioLayersForSlide(slide).filter((layer, index) => index === 0 || layer.src)
+        .forEach((layer, index) => add(layer, index, index, index ? 'Audio ' + (index + 1) : 'Speech', false));
+    normalizeGlobalAudioLayers().filter(layer => layer.src).forEach((layer, index) => {
+        const slideNumber = slideIndex + 1;
+        if (layer.allSlides === false && (slideNumber < (layer.startSlide || 1)
+            || (layer.endSlide && slideNumber > layer.endSlide))) return;
+        add(layer, -index - 1, 1, 'Background music ' + (index + 1), layer.loop !== false);
+    });
+    return tracks;
+}
+
+// Work on the outgoing snapshot only. Read the current files, even when a
+// recording was overwritten with another of identical name and duration.
+// Share each decode across layers and slides and bound peak memory to one track.
+window.refreshEffectRhythms = function (flow) {
+    const jobs = new Map();
+    flow.slides.forEach((slide, index) => {
+        let tracks;
+        for (const layer of [slide.background, ...(slide.foregroundLayers || [])]) {
+            const effect = layer?.effect, input = effect?.config;
+            if (input?.syncAudio !== true || !Number.isInteger(input.audioTrack)) continue;
+            tracks ??= slideRhythmTracks(index);
+            const track = tracks.find(item => item.key === input.audioTrack);
+            const config = effect.config = { ...input };
+            delete config.rhythm;
+            if (!track) continue;
+            if (!jobs.has(track.url)) jobs.set(track.url, []);
+            jobs.get(track.url).push(config);
+        }
+    });
+    if (!jobs.size) return null;
+    return import(buildLocalAwareUrl('/effects/effect-media.js').href).then(async ({ readAudioRhythm }) => {
+        for (const [url, configs] of jobs) {
+            const rhythm = await readAudioRhythm(url).catch(() => null);
+            if (rhythm) for (const config of configs) config.rhythm = rhythm;
+        }
+    }).catch(() => console.warn('Audio analysis unavailable. Using manual timing.'));
 };
 
 function getSlideSoundDuration() {
@@ -2239,12 +2357,39 @@ function getSlideSoundDuration() {
     return key ? getClipDuration(src, key) : null;
 }
 
+// Only the top-level desktop editor has the trusted project bridge. Makers
+// send PCM data, never destination filenames.
+if (DESKTOP_MODE && DESKTOP_BRIDGE?.storeVoiceClip) {
+    window.storeEffectVoiceClip = bytes => DESKTOP_BRIDGE.storeVoiceClip(
+        PROJECT_CONTEXT.workspaceId, PROJECT_CONTEXT.project, bytes
+    );
+}
+window.effectVoiceURL = src => getRuntimeMediaRef(src, 'speech');
+
+function getCountLessonDuration() {
+    const slide = state.slides[activeSlideIndex];
+    const duration = Number(slide?.duration);
+    return duration > 0 ? duration : getFrameSpeechDuration();
+}
+
+function getCountNarrationDuration() {
+    const slide = state.slides[activeSlideIndex];
+    return slide?.audioLayers?.[0]?.src || slide?.audio ? getFrameSpeechDuration() : 0;
+}
+
 function getFrameSpeechDuration() {
     const slide = state.slides[activeSlideIndex];
     const src = slide?.audioLayers?.[0]?.src || slide?.audio;
     if (!src) return getBlurSlideDuration();
     const key = src instanceof File ? src : resolveAudioPreviewUrl(src, 0);
     return key ? getClipDuration(src, key) : null;
+}
+
+async function getFullSlideDuration() {
+    const slide = state.slides[activeSlideIndex];
+    if (!slide) return null;
+    const speech = slide.audio && slide.duration == null ? await getSlideSoundDuration() : 0;
+    return slideTotalSeconds(slide, speech);
 }
 
 function getBlurSlideDuration() {
@@ -2291,6 +2436,7 @@ window.openEffectsHub = function (target) {
 
     // Append it to the query string
     const url = buildLocalAwareUrl('/studio/hubs/effects-hub.html');
+    url.searchParams.set('countLayer', target === 'bg' ? 'background' : 'foreground');
     if (new URLSearchParams(window.location.search).get('smokeEffects') === '1') {
         url.searchParams.set('smokeEffect', 'all');
     }
@@ -2346,6 +2492,7 @@ window.openEffectInHub = async function (target) {
 
     // Set up Hub URL
     const url = buildLocalAwareUrl('/studio/hubs/effects-hub.html');
+    url.searchParams.set('countLayer', target === 'bg' ? 'background' : 'foreground');
 
     if (imgName) {
         url.searchParams.set('img', imgName);
@@ -2450,6 +2597,7 @@ window.closeEffectsHub = function (forceClose = false) {
 };
 
 window.closePlaybackModal = function () {
+    document.getElementById('playback-modal').rhythmRequest = null;
     const pbModal = document.getElementById('playback-modal');
     const pbIframe = document.getElementById('playback-iframe');
 
@@ -2514,12 +2662,54 @@ async function uploadMediaImmediately(file) {
     }
 }
 
+function insertPracticeSlides(exercises) {
+    const original = state.slides[activeSlideIndex];
+    if (!original || !activeEffectTarget || !Array.isArray(exercises)
+        || !exercises.length || exercises.length > 30) return;
+    if (!exercises.every(({ effect, duration }) =>
+        effect?.engine === 'adding-items-into-area' && effect.config?.lesson
+        && Number.isFinite(duration) && duration > 0 && duration <= 86400)) return;
+    // Build the whole set before touching the timeline so it is one undo step.
+    const stamp = Date.now();
+    const copies = exercises.map(({ effect, duration }, index) => {
+        const slide = cloneSlide(original);
+        if (slide.id) slide.id = newSlideLinkId();
+        slide.text = '';
+        slide.textLinks = [];
+        slide.audio = null;
+        slide.audioLayers = [];
+        slide.duration = Math.ceil(duration * 100) / 100;
+        slide.afterSpeechSeconds = null;
+        const entry = { name: `practice-${stamp}-${index + 1}`, json: effect };
+        if (activeEffectTarget === 'bg') slide.bgEffect = entry;
+        else {
+            const target = parseForegroundTarget(activeEffectTarget);
+            getForegroundLayer(slide, target).effect = entry;
+            if (target === 0) slide.fgEffect = entry;
+        }
+        return slide;
+    });
+    state.slides.splice(activeSlideIndex + 1, 0, ...copies);
+    activeSlideIndex++;
+    closeEffectsHub(true);
+    markUnsaved();
+    renderAll();
+}
+
 async function handleEffectMessage(e) {
     // Only accept JSON messages that look like our effects
     if (!e.data || !e.data.engine) return;
 
     // The effect JSON sent by postMessage
     const effectData = e.data;
+    if (effectData.exercises) {
+        if (effectData.engine === 'adding-items-into-area' && e.source === els.iframe.contentWindow) {
+            insertPracticeSlides(effectData.exercises);
+        }
+        return;
+    }
+    const voiceLength = Number(effectData.voiceSlideSeconds);
+    delete effectData.voiceSlideSeconds;
 
     // Extract potential raw image data sent from manual uploads inside the Effect Maker Hub (like Morph Maker)
     const raw1 = effectData.rawData1;
@@ -2528,6 +2718,19 @@ async function handleEffectMessage(e) {
     delete effectData.rawData2;
 
     if (activeEffectTarget && state.slides[activeSlideIndex]) {
+        if (effectData.engine === 'adding-items-into-area' && effectData.config?.lesson?.voice
+            && Number.isFinite(voiceLength) && voiceLength > 0 && voiceLength <= 86400) {
+            const slide = state.slides[activeSlideIndex];
+            if (slide.duration != null) slide.duration = Math.max(slide.duration, voiceLength);
+            else {
+                // Keep automatic narration timing and add only the missing tail.
+                const speech = slide.audio ? Number(speechSeconds) || 0 : 0;
+                const extra = slide.afterSpeechSeconds ?? (slide.audio ? 0.8 : 5);
+                if (voiceLength > speech + extra) {
+                    slide.afterSpeechSeconds = Math.ceil((voiceLength - speech) * 100) / 100;
+                }
+            }
+        }
         // Derive a name using the engine and current time to ensure uniqueness
         const effectName = `${effectData.engine === 'highlight' ? 'draw-and-annotate' : effectData.engine}-effect-${Date.now()}`;
 
@@ -3139,6 +3342,8 @@ async function saveProject() {
                 );
             }
             const finalJSON = generateFinalJSON();
+            const refresh = window.refreshEffectRhythms?.(finalJSON);
+            if (refresh) await refresh;
             finalJSON.isPublished = !!activePublicationState.isPublished;
             if (activePublicationState.publishedAt) {
                 finalJSON.publishedAt = activePublicationState.publishedAt;
@@ -3162,6 +3367,8 @@ async function saveProject() {
     }
 
     const finalJSON = generateFinalJSON();
+    const refresh = window.refreshEffectRhythms?.(finalJSON);
+    if (refresh) await refresh;
 
     // Gather all files and effects
     const formData = new FormData();
@@ -3235,6 +3442,8 @@ async function saveProject() {
 async function downloadJSONOnly() {
     if (!state.title.trim()) return alert("Please provide a Project Title.");
     const exportObj = DESKTOP_MODE ? await generatePortableJSON() : generateFinalJSON();
+    const refresh = window.refreshEffectRhythms(exportObj);
+    if (refresh) await refresh;
     const v = JSON.stringify(exportObj, null, 2);
     const blob = new Blob([v], { type: 'application/json' });
     const url = URL.createObjectURL(blob);

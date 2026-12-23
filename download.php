@@ -6,7 +6,7 @@ enforceProductionHttps();
 setWebPageDiscovery(true);
 
 // Use the published GitHub release and its exact asset names.
-$version = '0.1.0-alpha.12';
+$version = '0.1.0-alpha.13';
 $repositoryUrl = 'https://github.com/redhead-couple/movement';
 $downloadBase = "{$repositoryUrl}/releases/download/v{$version}";
 $releaseUrl = "{$downloadBase}/Movement.Timeline.Studio-Authoring-Kit-{$version}-x64.zip";

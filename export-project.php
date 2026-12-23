@@ -7,6 +7,85 @@ require_once __DIR__ . '/server/core/player-module-policy.php';
 require_once __DIR__ . '/server/core/storage-quota.php';
 require_once __DIR__ . '/templates/player/offline-player-template.php';
 
+function portableMediaPaths(array $flow): array
+{
+    $paths = [];
+    $add = static function ($source, string $folder = '') use (&$paths): void {
+        if (!is_string($source)) return;
+        $local = preg_split('/[?#]/', trim($source), 2)[0];
+        $local = preg_replace('~^(?:\./)+~', '', str_replace('\\', '/', $local));
+        if ($local === '' || preg_match('~^(?:/|[a-z][a-z0-9+.-]*:)~i', $local)) return;
+        $name = rawurldecode($local);
+        if (array_intersect(explode('/', $name), ['', '.', '..'])) return;
+        $audio = preg_match('~\.(?:mp3|wav|ogg|m4a|aac|flac)$~iD', $name);
+        $image = preg_match('~\.(?:avif|bmp|gif|jpe?g|png|pspimage|webp|svg)$~iD', $name);
+        $explicit = preg_match('~^(img|speech|audio)/~', $name, $match);
+        if (!$explicit && str_contains($name, '/')) return;
+        $type = $explicit ? $match[1] : ($folder ?: ($audio ? 'speech' : 'img'));
+        if ($type === 'img' ? !$image : !$audio) return;
+        $relative = $explicit ? $name : $type . '/' . $name;
+        $paths[PHP_OS_FAMILY === 'Windows' ? strtolower($relative) : $relative] = true;
+    };
+    $visitConfig = static function ($config) use ($add): void {
+        if (is_string($config)) $add($config);
+        if (is_array($config)) array_walk_recursive($config, static function ($value) use ($add) { $add($value); });
+    };
+    $visitEffect = static function ($effect) use ($visitConfig): void {
+        if (is_string($effect) && str_starts_with(ltrim($effect), '{')) $effect = json_decode($effect, true);
+        $visitConfig($effect['config'] ?? null);
+    };
+    $add($flow['openingImage'] ?? null, 'img');
+    foreach (is_array($flow['globalAudioLayers'] ?? null) ? $flow['globalAudioLayers'] : [] as $layer) {
+        $add($layer['src'] ?? null, 'audio');
+    }
+    foreach (is_array($flow['slides'] ?? null) ? $flow['slides'] : [] as $slide) {
+        $background = $slide['background'] ?? null;
+        $add(is_string($background) ? $background : ($background['src'] ?? $slide['bgImage'] ?? null), 'img');
+        $visitEffect($background['effect'] ?? $slide['bgEffect'] ?? null);
+        $foregrounds = is_array($slide['foregroundLayers'] ?? null) ? $slide['foregroundLayers'] :
+            [['src' => $slide['foreground'] ?? $slide['fgImage'] ?? null, 'effect' => $slide['fgEffect'] ?? $slide['frEffect'] ?? null]];
+        foreach ($foregrounds as $layer) {
+            if (($layer['kind'] ?? '') === 'text') continue;
+            $add($layer['src'] ?? null, 'img');
+            $visitEffect($layer['effect'] ?? null);
+        }
+        if (!empty($slide['transitionDraft']['enabled'])) $visitConfig($slide['transitionDraft']['config'] ?? null);
+        $layers = is_array($slide['audioLayers'] ?? null) ? $slide['audioLayers'] : [];
+        if (!$layers) {
+            $add($slide['speech'] ?? null, 'speech');
+            $add($slide['audio'] ?? null, 'speech');
+        }
+        foreach ($layers as $index => $layer) $add($layer['src'] ?? null, $index === 0 ? 'speech' : 'audio');
+    }
+    return $paths;
+}
+
+function portablePlaybackFlow(array $flow, string $root): array
+{
+    $qualify = static function (&$layer, string $folder) use ($root): void {
+        if (!is_string($layer['src'] ?? null)) return;
+        $src = trim($layer['src']);
+        $name = preg_split('/[?#]/', $src, 2)[0];
+        if (!preg_match('~^[^/:?#\\\\]+\.(?:mp3|wav|ogg|m4a|aac|flac)$~iD', $name)) return;
+        $name = rawurldecode($name);
+        if (strpbrk($name, "/\\:\0") !== false) return;
+        if ($folder === 'audio' && !is_file($root . '/audio/' . $name) && is_file($root . '/speech/' . $name)) {
+            $folder = 'speech';
+        }
+        $layer['src'] = $folder . '/' . $src;
+    };
+    if (is_array($flow['globalAudioLayers'] ?? null)) {
+        foreach ($flow['globalAudioLayers'] as &$global) $qualify($global, 'audio');
+    }
+    if (is_array($flow['slides'] ?? null)) {
+        foreach ($flow['slides'] as &$slide) {
+            if (!is_array($slide['audioLayers'] ?? null)) continue;
+            foreach ($slide['audioLayers'] as $i => &$layer) $qualify($layer, $i === 0 ? 'speech' : 'audio');
+        }
+    }
+    return $flow;
+}
+
 function normalizeEngineName(string $raw): string
 {
     return safePlayerModuleSlug($raw) ?? '';
@@ -245,7 +324,9 @@ $cleanupExport = static function () use (&$zip, &$zipOpen, &$downloadHandle, $zi
 register_shutdown_function($cleanupExport);
 
 try {
-    $offlinePlayerHtml = buildOfflinePlayerHtml($flowJson, $appCss, $engineSources, $transitionSources);
+    $playbackFlow = portablePlaybackFlow($flowData, $realProjectDir);
+    $playbackJson = $playbackFlow === $flowData ? $flowJson : json_encode($playbackFlow, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    $offlinePlayerHtml = buildOfflinePlayerHtml($playbackJson, $appCss, $engineSources, $transitionSources);
     $zip = new ZipArchive();
     if (@$zip->open($zipTempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
         throw new RuntimeException('Could not open export archive.');
@@ -258,6 +339,7 @@ try {
         throw new RuntimeException('Could not add project data to export.');
     }
 
+    $usedMedia = portableMediaPaths($playbackFlow);
     foreach (['img', 'speech', 'audio'] as $dirName) {
         $sourceDir = $realProjectDir . DIRECTORY_SEPARATOR . $dirName;
         if (!is_dir($sourceDir)) continue;
@@ -281,9 +363,13 @@ try {
                     throw new RuntimeException('Could not add media directory to export.');
                 }
             } elseif ($item->isFile()) {
+                $mediaPath = str_replace(DIRECTORY_SEPARATOR, '/', $relativePath);
+                $key = PHP_OS_FAMILY === 'Windows' ? strtolower($mediaPath) : $mediaPath;
+                if (!isset($usedMedia[$key])) continue;
                 if (!@$zip->addFile($fullPath, $archivePath)) {
                     throw new RuntimeException('Could not add media file to export.');
                 }
+                unset($usedMedia[$key]);
             }
         }
     }

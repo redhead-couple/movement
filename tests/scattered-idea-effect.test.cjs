@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const os = require('node:os');
+const {spawnSync}=require('node:child_process');
 const { buildPortablePlayerHtml } = require('../desktop/services/portable-project-service.cjs');
 const { loadEffectEngineSource } = require('./helpers/effect-engine-source.cjs');
 
@@ -72,7 +74,7 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
   const source = loadEffectEngineSource(enginePath)
     + '\n;globalThis.__scatteredIdea = {'
     + 'MAX_ANIMATED_PIXELS, TARGET_FPS, MAX_FRAGMENT_COUNT, DEFAULTS, schema,'
-    + 'normalizeConfig, calculateCappedSize, buildFragmentPlan, mount};';
+    + 'normalizeConfig, calculateCappedSize, buildFragmentPlan, assemblyCells, assemblySettings, assemblyRank, assemblyPhase, assemblyPose, assemblySamples, fitAssembly, assemblyTail, mount};';
 
   const sandbox = {
     Image: FakeImage,
@@ -297,11 +299,11 @@ test('maker defaults, safe ranges, edit restoration, and debounced single-instan
   const maker = fs.readFileSync(makerPath, 'utf8');
   const { api } = loadEngineHarness();
   const expectedControls = {
-    count: { min: '12', max: '120', step: '1', value: String(api.DEFAULTS.count) },
+    count: { min: '4', max: '120', step: '1', value: '24' },
     spread: { min: '40', max: '180', step: '5', value: String(api.DEFAULTS.spread) },
-    duration: { min: '1', max: '8', step: '0.1', value: String(api.DEFAULTS.duration) },
+    duration: { min: '.1', max: '86400', step: 'any', value: String(api.DEFAULTS.duration) },
     randomness: { min: '0', max: '100', step: '5', value: String(api.DEFAULTS.randomness) },
-    startDelay: { min: '0', max: '5', step: '0.1', value: String(api.DEFAULTS.startDelay) }
+    startDelay: { min: '0', max: '86400', step: 'any', value: '0' }
   };
 
   for (const [key, attributes] of Object.entries(expectedControls)) {
@@ -345,4 +347,133 @@ test('portable player inlines Scattered Idea once for background and foreground 
   assert.match(html, /background[^]*scattered-idea/);
   assert.match(html, /foregroundLayers[^]*scattered-idea/);
   assert.doesNotMatch(html, /import\(['"]effects\/scattered-idea-engine\.js/);
+});
+
+
+test('Piece layouts cover the image, stay bounded and share puzzle sockets',()=>{
+  const {assemblyCells,assemblySettings}=loadEngineHarness().api;
+  for(const shape of ['puzzle','squares','triangles','hexagons','shards']){
+    for(const [w,h] of [[1920,817],[800,1200],[4096,10],[200,200]]){
+      for(const count of [4,24,47,120]){
+        const cells=assemblyCells(w,h,{shape,count});
+        assert.ok(cells.length>=1&&cells.length<=120,shape);
+        let area=0;
+        for(const {vertices:v} of cells){
+          assert.ok(v.length>=3);
+          for(let i=0;i<v.length;i++){
+            const [x,y]=v[i],[u,z]=v[(i+1)%v.length];
+            area+=(x*z-y*u)*.5;
+          }
+        }
+        assert.ok(Math.abs(area-w*h)<.001,shape+' '+area);
+      }
+    }
+  }
+  const puzzle=assemblyCells(400,400,{shape:'puzzle',count:16});
+  assert.equal(puzzle[0].edges[1],-puzzle[1].edges[3]);
+  assert.equal(puzzle[0].edges[2],-puzzle[4].edges[0]);
+  const c=assemblySettings({count:900,duration:-2,strokes:Array(100).fill({size:432,points:[-1,4]})});
+  assert.deepEqual([c.count,c.duration,c.strokes.length,c.strokes[0].size],[120,.1,48,60]);
+});
+test('Reverse retraces each path and one-at-a-time movement has one active piece',()=>{
+  const {assemblySettings,assemblyPose}=loadEngineHarness().api;
+  const p={x:120,y:180,dx:-50,dy:-320,spin:.4};
+  for(const motion of ['smooth','gravity','magnetic','float','flip','spin','explosion']){
+    const c=assemblySettings({progressive:true,motion});
+    let active=0;
+    for(let i=0;i<8;i++){
+      const a={},b={};
+      const t=assemblyPose(c,p,i,8,.4375,600,a);
+      assemblyPose({...c,mode:'scatter'},p,i,8,.5625,600,b);
+      assert.deepEqual(a,b);if(t>0&&t<1)active++;
+    }
+    assert.equal(active,1);
+  }
+});
+test('Fit to slide reserves time for the optional fade, including on short slides',()=>{
+  const {assemblySettings,fitAssembly,assemblyTail}=loadEngineHarness().api;
+  for(const mode of ['assemble','scatter']){
+    for(const keepCompleted of [true,false]){
+      const c=assemblySettings({mode,fitSlide:true,startDelay:.7,keepCompleted});
+      for(const slide of [1,2.73,8,99]){
+        c.duration=fitAssembly(c,slide);
+        const tail=assemblyTail(c);
+        assert.ok(Math.abs(c.startDelay+c.duration+tail-slide)<.000001);
+        assert.equal(tail>0,mode==='assemble'&&!keepCompleted);
+        assert.ok(tail<=1);
+      }
+    }
+  }
+});
+test('Assembly order is spatial, deterministic and independent of the movement direction',()=>{
+  const {assemblyRank,assemblySettings}=loadEngineHarness().api;
+  const rank=(order,x,y)=>assemblyRank(order,x,y,100,100,25,.37);
+  assert.equal(rank('random',50,50),.37);
+  assert.ok(rank('left',15,75)<rank('left',95,25));
+  assert.ok(rank('top',75,15)<rank('top',25,95));
+  for(const order of ['center','spiral'])assert.ok(rank(order,50,50)<rank(order,85,85));
+  assert.ok(rank('outside',50,50)>rank('outside',95,95));
+  const c=assemblySettings({lastStrokes:[{points:[-3,9],size:300}],finish:'unknown',order:'unknown',finalDelay:12});
+  assert.deepEqual([c.finalDelay,c.finish,c.order,c.lastStrokes[0].size],[5,'none','random',60]);
+  assert.deepEqual([...c.lastStrokes[0].points],[0,1]);
+  const old=assemblySettings({assemblyVersion:1});
+  assert.deepEqual([old.board,old.depth,old.lastStrokes.length,old.finalDelay,old.finish],[false,false,0,0,'none']);
+});
+test('Pause separates the last group, mirrors on reverse and fits with the finishing accent',()=>{
+  const {assemblySettings,assemblyPhase}=loadEngineHarness().api;
+  for(const progressive of [true,false]){
+    const c=assemblySettings({duration:6,finalDelay:2,progressive});
+    const a=assemblyPhase(c,.55,12,4),b=assemblyPhase(c,.69,12,4);
+    assert.deepEqual(a,b);
+    assert.deepEqual([a.split,a.early,a.last,a.pause,a.settled],[8,1,0,2,8]);
+    assert.equal(assemblyPhase(c,.75,12,0).split,11);
+    for(const finish of ['sparkle','glow','click','none']){
+      c.finish=finish;
+      for(const t of [0,.125,.5,.625,.875,1]){
+        const p=assemblyPhase(c,t,12,4);
+        const reverse=assemblyPhase({...c,mode:'scatter'},1-t,12,4);
+        assert.ok(Math.abs(p.pauseStart+reverse.pauseStart+p.pause-c.duration)<1e-8);
+        assert.deepEqual({...p},{...reverse,pauseStart:p.pauseStart});
+      }
+      assert.equal(assemblyPhase(c,1,12,4).done,true);
+      if(finish!=='none')assert.equal(assemblyPhase(c,.999,12,4).done,true);
+      assert.ok(assemblyPhase({...c,duration:.25},.5,3,0).pause<.2);
+    }
+  }
+});
+test('Four new motions have distinct intermediate poses and settle on the same face',()=>{
+  const {assemblyPose,assemblySettings}=loadEngineHarness().api;
+  const tile={x:15,y:10,dx:50,dy:70,spin:-.32};
+  const poses=new Set();
+  for(const motion of ['smooth','spin','float','flip','explosion']){
+    const c=assemblySettings({motion}),out={};
+    assemblyPose(c,tile,0,1,.25,200,out);
+    poses.add(JSON.stringify(out));
+    if(motion==='flip')assert.ok(out.back&&out.sx<1);
+    assemblyPose(c,tile,0,1,1,200,out);
+    assert.ok(Math.abs(out.x-15)<1e-8&&Math.abs(out.y-10)<1e-8&&Math.abs(out.angle)<1e-8);
+    assert.ok(!out.back&&out.sx===1&&out.sy===1);
+  }
+  assert.equal(poses.size,5);
+});
+test('Four offline sounds are distinct and bounded',()=>{
+  const {assemblySamples}=loadEngineHarness().api;
+  const lengths=new Set();
+  for(const name of ['click','fall','glass','magic']){
+    const samples=assemblySamples(name);
+    assert.ok(samples.some(x=>x>.05)&&samples.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));
+    lengths.add(samples.length);
+  }
+  assert.equal(lengths.size,4);
+});
+test('Assemble & Scatter in the Electron maker, editor, full player, portable player and stress checks', {
+    skip: process.env.MOVEMENT_TEST_ASSEMBLY_BROWSER !== '1'
+}, () => {
+    const fixture = path.join(os.tmpdir(), 'movement-assembly-' + Date.now());
+    const env = { ...process.env, MOVEMENT_ASSEMBLY_FIXTURE: fixture }; delete env.ELECTRON_RUN_AS_NODE;
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'fixtures/assembly-browser.cjs')],
+        { env, encoding: 'utf8', windowsHide: true, timeout: 140000 });
+    console.log('Browser evidence: ' + fixture);
+    assert.equal(result.status, 0, result.stdout + '\n' + result.stderr);
+    assert.match(result.stdout, /ASSEMBLY_BROWSER_OK/); console.log(result.stdout.trim());
 });

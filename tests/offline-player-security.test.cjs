@@ -71,21 +71,28 @@ test('website export produces a complete playable ZIP with safely embedded proje
     'server/core/config-loader.php', 'server/core/player-module-policy.php',
     'templates/player/offline-player-template.php', 'templates/player/player-page-template.php',
     'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css', 'effects/registry.json',
-    'effects/effect-media.js', 'effects/ripple-engine.js',
+    'effects/effect-media.js', 'effects/ripple-engine.js', 'effects/frame-animation-engine.js', 'effects/slideshow-engine.js',
+    'effects/wipe-mask.js', 'effects/slide-motion.js', 'effects/movement-sound.js',
     'transitions/registry.json', 'transitions/soft-wipe-engine.js']) {
     write(file, fs.readFileSync(path.join(root, file)));
   }
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development';");
   write('server/core/db.php', databaseSource({ 1: 'owner' }));
-  const flow = { schemaVersion: 2, title: attacks[0], openingImage: 'img/pixel.png',
-    notes: attacks.slice(1), slides: [
-      { text: '<b>שלום עולם</b> &amp; export', seconds: 60,
+  const flow = { schemaVersion: 2, title: attacks[0], openingImage: 'cover.png',
+    notes: [...attacks.slice(1), 'img/spare.png'], slides: [
+      // Let speech completion drive the fixture's automatic advance.
+      { text: '<b>שלום עולם</b> &amp; export',
         background: { src: 'img/pixel.png', effect: { enabled: true, name: attacks[0],
-          engine: 'ripple', config: { imgSrc: 'img/pixel.png', count: 1 } } },
+          engine: 'ripple', config: { imgSrc: 'img/ripple.png', count: 1 } } },
+        transitionDraft: { enabled: false, config: { maskSrc: 'img/spare.png' } },
         foregroundLayers: [], audioLayers: [{ src: 'speech/voice.wav', volume: 0.2 }] },
       { text: '<i>שקופית שנייה</i>', seconds: 60, background: { src: 'img/pixel.png' },
-        transitionDraft: { enabled: true, engine: 'soft-wipe', duration: 0.1, config: {} },
-        foregroundLayers: [], audioLayers: [{ src: 'audio/music.wav', volume: 0.2 }] },
+        transitionDraft: { enabled: true, engine: 'soft-wipe', duration: 0.1,
+          config: { resources: [{ mask: 'img/mask.png', sound: 'audio/transition.wav' }] } },
+        foregroundLayers: [
+          { src: 'subject.png', effect: JSON.stringify({ engine: 'frame-animation', config: { frames: ['img/frame%201.png', 'img/frame2.png'] } }) },
+          { effect: { engine: 'slideshow', config: { images: ['sequence.png', 'img/frame2.png'] } } }
+        ], audioLayers: [{ src: 'audio/music.wav', volume: 0.2 }] },
     ] };
   const project = 'private-data/slidedeck/owner/export-test/';
   const flowJson = JSON.stringify(flow);
@@ -96,9 +103,19 @@ test('website export produces a complete playable ZIP with safely embedded proje
   wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28);
   wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36);
   wav.writeUInt32LE(wav.length - 44, 40);
-  const files = { 'flow.json': Buffer.from(flowJson), 'img/pixel.png': png,
+  const files = { 'flow.json': Buffer.from(flowJson), 'img/pixel.png': png, 'img/cover.png': png,
+    'img/ripple.png': png, 'img/subject.png': png, 'img/frame 1.png': png, 'img/frame2.png': png,
+    'img/sequence.png': png, 'img/mask.png': png, 'audio/transition.wav': wav,
     'speech/voice.wav': wav, 'audio/music.wav': wav };
   for (const [name, bytes] of Object.entries(files)) write(project + name, bytes);
+  write(project + 'img/spare.png', png);
+  write(project + 'audio/unused.wav', wav);
+  const desktop = require('../desktop/services/portable-project-service.cjs');
+  const desktopZip = path.join(fixture, 'desktop.zip');
+  desktop.createPortableProjectZip({ applicationRoot: root, projectRoot: path.join(documentRoot, project),
+    projectId: 'export-test', flow, serializedFlow: flowJson, destinationPath: desktopZip });
+  const expected = [...Object.keys(files), 'player.html'].sort();
+  assert.deepEqual(desktop.normalizePortableArchive(desktopZip).entries.map(e => e.relativeName).sort(), expected);
   fs.mkdirSync(path.join(fixture, 'sessions'));
   const zip = php(`$_SERVER['DOCUMENT_ROOT'] = $argv[1];
     ini_set('session.save_path', $argv[2]); session_start();
@@ -113,6 +130,7 @@ test('website export produces a complete playable ZIP with safely embedded proje
   php(`$zip = new ZipArchive(); if ($zip->open($argv[1]) !== true) exit(1);
     if (!$zip->extractTo($argv[2])) exit(2); $zip->close();`, [zipPath, extracted]);
   const player = path.join(extracted, 'export-test', 'player.html');
+  assert.deepEqual(desktop.normalizePortableArchive(zipPath).entries.map(e => e.relativeName).sort(), expected);
   for (const [name, bytes] of Object.entries(files)) {
     assert.deepEqual(fs.readFileSync(path.join(path.dirname(player), name)), bytes, name);
   }

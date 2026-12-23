@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Wipe &amp; Compare Transition</title>
+<link rel="stylesheet" href="../studio/maker/maker-theme.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323;color:#f0f7ff}
+.sidebar{padding:14px;gap:12px;background:#122036;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+main{display:flex;flex-direction:column;gap:12px;padding:15px;min-width:0;min-height:0}
+h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+summary{cursor:pointer}summary::marker{color:#64e7db}
+.group{border:1px solid #314560;background:#0d192c;border-radius:11px;padding:12px}
+.row,.bar{display:flex;gap:7px;align-items:center}
+.row>*{flex:1;min-width:0}
+.bar{justify-content:space-between;flex-wrap:wrap}
+label,p{font-size:13px;color:#c8d5e7;line-height:1.4}
+label{align-items:center;margin:10px 0 4px;gap:6px}
+button,select,input{accent-color:#64e7db;font-family:inherit}
+button,select,input[type=number]{background:#192d49;border:1px solid #405778;border-radius:7px;padding:8px;color:#f4f8ff;font-size:13px;margin:0}
+button:hover:not(:disabled){background:#254875}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+button.run{background:#2260df;border-color:#508cff}
+:focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+select{width:auto;max-width:66%}
+input[type=number]{width:84px}
+input[type=range]{margin:0}
+input[type=color]{width:54px;height:30px;background:none;border:0;cursor:pointer}
+output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
+.check{justify-content:flex-start;cursor:pointer}
+#stage{position:relative;aspect-ratio:16/9;width:min(100%,120vh);overflow:hidden;border-radius:10px;background:#091327}
+#zone{display:flex;flex:1;align-items:center;justify-content:center;overflow:hidden}
+.slide,#pen{position:absolute;inset:0;width:100%;height:100%}
+.slide canvas{width:100%;height:100%;max-width:none;max-height:none;box-shadow:none}
+#stage.origin{cursor:crosshair;touch-action:none}
+#origin{position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:white;text-shadow:0 1px 5px black;z-index:4;font-size:32px}
+#pen{z-index:4;cursor:crosshair;touch-action:none}
+#runBtn,#again,#cancel{margin-top:9px}
+#hint,#note{font-size:13px;margin-top:8px}
+#hint{text-align:center}
+@media(max-width:800px){body{grid-template-columns:255px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:9px}}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+    <h2>Wipe &amp; Compare</h2>
+    <section class="group">
+        <h3>Transition</h3>
+        <label for="style">Style<select id="style"></select></label>
+        <label for="direction">Direction<select id="direction"><option value="left">Left to right</option><option value="right">Right to left</option>
+                <option value="down">Top to bottom</option><option value="up">Bottom to top</option>
+                <option value="diagonal">Diagonal</option><option value="circle">Circle outward</option>
+                <option value="radial">Clock sweep</option><option value="draw">Draw a path</option></select></label>
+        <button id="resetOrigin" hidden>Center origin</button>
+        <button id="again" hidden>Draw again</button><button id="cancel" hidden>Cancel drawing</button>
+        <label for="duration">Duration (seconds)<input id="duration" type="number" min=".1" max="10" step="any" value="1.5"></label>
+        <label class="check"><input type="checkbox" id="reverse">Reverse direction</label>
+        <label class="check"><input type="checkbox" id="pauseHalf">Pause halfway</label>
+        <div id="position" hidden><label for="stopAt">Pause position<output id="stopValue"></output></label>
+        <input type="range" min="1" max="99" value="50" id="stopAt"></div>
+        <label id="holdRow" for="hold">Hold (seconds)<input type="number" id="hold" min="0" max="8" step="any"></label>
+        <button class="run" id="runBtn">▶ Replay</button>
+        <p id="note">The incoming slide appears automatically. The pause is included in the duration.</p>
+    </section>
+    <details class="group">
+        <summary>Advanced</summary>
+        <label for="ease">Motion<select id="ease"><option value="linear">Constant</option><option value="smooth">Smooth</option><option value="in">Accelerate</option><option value="out">Slow down</option></select></label>
+        <div id="soft"><label for="softness">Softness<output id="softValue"></output></label>
+        <input id="softness" type="range" min="0" max="100"></div>
+        <label id="color" for="lineColor">Edge color<input type="color" id="lineColor"></label>
+        <label for="transitionName">Name</label>
+        <input id="transitionName" type="text" value="Wipe &amp; Compare">
+    </details>
+    <button id="downloadBtn">Use transition</button>
+</aside>
+<main>
+    <div class="bar"><span>Outgoing slide</span><span>Incoming slide</span></div>
+    <div id="zone">
+        <div id="stage">
+            <div id="before" class="slide"><canvas width="800" height="450"></canvas></div>
+            <div id="after" class="slide"><canvas width="800" height="450"></canvas></div>
+            <span id="origin" aria-hidden="true" hidden>⊕</span>
+            <svg id="pen" viewBox="0 0 1000 1000" preserveAspectRatio="none" hidden><path id="line" fill="none" stroke="#fff" stroke-width="5" vector-effect="non-scaling-stroke"></path></svg>
+        </div>
+    </div>
+    <p id="hint"></p>
+</main>
+<script type="module">
+import { runTransition } from './wipe-compare-engine.js';
+import { WIPE_STYLES, wipeSettings, wipeStroke } from '../effects/wipe-mask.js';
+const ENGINE='wipe-compare',MAKER='transitions/wipe-compare-maker.html';
+const $=id=>document.getElementById(id),stage=$('stage'),before=$('before'),after=$('after');
+let cfg=wipeSettings({style:'ink',direction:'circle'},true),stop=null,delay=null,drawing=false,pointer=null,stroke=[];
+for(const [key,title] of Object.entries(WIPE_STYLES))$('style').add(new Option(title,key));
+function landscape(pane,warm){
+    const g=pane.firstElementChild.getContext('2d');
+    const sky=g.createLinearGradient(0,0,0,365);
+    sky.addColorStop(0,warm?'#a54778':'#183a70');sky.addColorStop(1,warm?'#ffce84':'#8bded9');
+    g.fillStyle=sky;g.fillRect(0,0,800,450);
+    g.fillStyle=warm?'#ffe8a6':'#d2f5ff';g.beginPath();g.arc(warm?555:238,135,61,0,2*Math.PI);g.fill();
+    for(let i=0;i<3;i++){
+        g.fillStyle=(warm?['#bc5560','#84385a','#4b2448']:['#337c99','#155674','#0a3251'])[i];
+        g.beginPath();g.moveTo(0,450);
+        for(let x=0;x<=800;x+=8)g.lineTo(x,246+64*i+46*Math.sin(x/103+3*i)+24*Math.sin(x/55+i));
+        g.lineTo(800,450);g.fill();
+    }
+}
+landscape(before,false);landscape(after,true);
+let realSlides=false,closed=false;
+async function loadPictures(){
+    try{
+        const pair=window.top?.getTransitionPreviewPictures?.();
+        if(!pair?.[0]?.length||!pair[1]?.length)return;
+        const scenes=await Promise.all(pair.map(async sources=>{
+            const canvas=document.createElement('canvas');canvas.width=800;canvas.height=450;
+            const ctx=canvas.getContext('2d');
+            ctx.fillStyle='#000';ctx.fillRect(0,0,800,450);
+            for(const src of sources){
+                const url=new URL(src,location.href);
+                if(!['data:','blob:','movement-project:'].includes(url.protocol)&&
+                    (location.origin==='null'||url.origin!==location.origin))return null;
+                const img=new Image();img.src=url.href;await img.decode();
+                if(closed)return null;
+                const scale=Math.min(800/img.naturalWidth,450/img.naturalHeight);
+                const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+                ctx.drawImage(img,(800-w)/2,(450-h)/2,w,h);
+            }
+            return canvas;
+        }));
+        if(closed||!scenes.every(Boolean))return;
+        for(const [i,slide] of [before,after].entries())slide.firstElementChild.replaceWith(scenes[i]);
+        realSlides=true;fields();if(!drawing)play();
+    }catch{/* Keep the sample scenes when a project image is missing. */}
+}
+function moveOrigin(e){
+    const b=stage.getBoundingClientRect(),unit=v=>Math.max(0,Math.min(1,v));
+    cfg.centerX=unit((e.clientX-b.left)/b.width);cfg.centerY=unit((e.clientY-b.top)/b.height);
+    fields();
+}
+stage.onpointerdown=e=>{
+    if(drawing||!['circle','radial'].includes(cfg.direction)||e.button!==0)return;
+    stage.setPointerCapture(e.pointerId);moveOrigin(e);
+};
+stage.onpointermove=e=>{if(stage.hasPointerCapture(e.pointerId))moveOrigin(e);};
+stage.onlostpointercapture=e=>{if(e.target===stage)play();};
+$('resetOrigin').onclick=()=>{delete cfg.centerX;delete cfg.centerY;fields();play();};
+
+function cancel(){clearTimeout(delay);stop?.();stop=null;}
+function fields(){
+    for(const id of ['style','duration','hold','lineColor','softness'])$(id).value=cfg[id];
+    $('direction').value=drawing?'draw':cfg.direction;
+    $('pauseHalf').checked=cfg.pauseHalf;$('holdRow').hidden=!cfg.pauseHalf;$('hold').max=cfg.duration*.8;
+    $('reverse').checked=cfg.reverse;
+    $('ease').value=cfg.ease||'linear';
+    $('position').hidden=!cfg.pauseHalf;$('stopAt').value=Math.round((cfg.stopAt??.5)*100);
+    $('stopValue').textContent=$('stopAt').value+'%';
+    $('pauseHalf').parentElement.lastChild.textContent=cfg.stopAt===undefined||cfg.stopAt===.5?'Pause halfway':'Pause at '+$('stopAt').value+'%';
+    const radial=!drawing&&['circle','radial'].includes(cfg.direction);
+    $('origin').hidden=$('resetOrigin').hidden=!radial;
+    $('origin').style.left=(cfg.centerX??.5)*100+'%';$('origin').style.top=(cfg.centerY??.5)*100+'%';
+    stage.classList.toggle('origin',radial);
+    $('color').hidden=!['light','watercolor','compare'].includes(cfg.style);
+    $('soft').hidden=['classic','compare'].includes(cfg.style);$('softValue').textContent=cfg.softness+'%';
+    $('pen').toggleAttribute('hidden',!drawing);$('cancel').hidden=!drawing;
+    $('again').hidden=cfg.direction!=='draw'||drawing;
+    $('runBtn').disabled=$('downloadBtn').disabled=drawing;
+    $('hint').textContent=drawing?'Draw a continuous path and release.':
+        (realSlides?'Your slide pictures · Still preview':'Sample preview')+(radial?' · Drag to move the origin.':'');
+}
+function play(){
+    cancel();if(drawing)return;
+    before.style.opacity='1';after.style.opacity='1';
+    stop=runTransition({root:stage,outgoing:before,incoming:after,config:cfg,onComplete:()=>{before.style.opacity='0';}});
+}
+function sketch(){
+    cancel();drawing=true;before.style.opacity='1';after.style.opacity='0';
+    $('line').setAttribute('d','');fields();
+}
+$('again').onclick=sketch;
+$('cancel').onclick=()=>{drawing=false;fields();play();};
+function trace(e){
+    if(e.pointerId!==pointer||stroke.length>=2048)return;
+    const rect=$('pen').getBoundingClientRect(),u=v=>Math.min(1,Math.max(0,v));
+    const point=[u((e.clientX-rect.left)/rect.width),u((e.clientY-rect.top)/rect.height)];
+    stroke.push(point);
+    $('line').setAttribute('d',stroke.map(([x,y],i)=>(i?'L':'M')+x*1000+' '+y*1000).join(''));
+}
+$('pen').onpointerdown=e=>{
+    if(pointer!==null||e.button!==0)return;
+    pointer=e.pointerId;$('pen').setPointerCapture(pointer);stroke=[];trace(e);
+};
+$('pen').onpointermove=trace;
+$('pen').onpointerup=$('pen').onpointercancel=$('pen').onlostpointercapture=e=>{
+    if(e.pointerId!==pointer)return;
+    pointer=null;const path=wipeStroke(stroke);
+    if(!path.length){$('hint').textContent='Draw a longer path or click Cancel drawing.';return;}
+    cfg=wipeSettings({...cfg,direction:'draw',path},true);drawing=false;fields();play();
+};
+for(const id of ['style','duration','direction','pauseHalf','hold','reverse','softness','lineColor','stopAt','ease']){
+    const el=$(id);
+    function change(){
+        if(id==='direction'&&el.value==='draw'){sketch();return;}
+        if(id==='direction')drawing=false;
+        const value=id==='stopAt'?Number(el.value)/100:el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?Number(el.value):el.value;
+        cfg=wipeSettings({...cfg,[id]:value},true);fields();
+        clearTimeout(delay);if(!drawing)delay=setTimeout(play,100);
+    }
+    if(el.type==='range'||el.type==='color')el.oninput=change;else el.onchange=change;
+}
+function loadEditConfig(config){cfg=wipeSettings(config,true);drawing=false;fields();play();}
+function getExportJSON(){
+    const {style,direction,duration,path,reverse,pauseHalf,hold,softness,lineColor}=cfg;
+    return {version:1,enabled:true,engine:ENGINE,maker:MAKER,name:$('transitionName').value.trim()||'Wipe & Compare',
+        config:{style,direction,duration,path,reverse,pauseHalf,hold,softness,lineColor,
+            ...Object.fromEntries(['ease','stopAt','centerX','centerY'].filter(k=>k in cfg).map(k=>[k,cfg[k]]))}};
+}
+$('runBtn').onclick=play;
+$('downloadBtn').onclick=()=>{
+    if(drawing)return;
+    const data=getExportJSON();
+    if(parent!==window)parent.postMessage(data,'*');
+    else{
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        a.download='wipe-compare.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+};
+window.addEventListener('message',e=>{if(e.source===parent&&e.data==='trigger_apply')$('downloadBtn').click();});
+window.addEventListener('pagehide',()=>{closed=true;cancel();},{once:true});
+window.MakerAPI={run:play,replay:play,getExportJSON,loadEditConfig};
+try{
+    const stored=JSON.parse(sessionStorage.getItem('transitionEditData'));
+    if(stored?.engine===ENGINE&&new URLSearchParams(location.search).get('mode')==='edit'){
+        $('transitionName').value=stored.name||'Wipe & Compare';cfg=wipeSettings(stored.config,true);
+    }
+}catch{}
+fields();play();loadPictures();
+</script>
+</body>
+</html>
