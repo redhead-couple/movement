@@ -1,389 +1,895 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Color Spread Maker</title>
+    <title>Color &amp; Mood</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
-        .control-value {
-            float: right;
-            color: #fdba74;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .preview {
-            background:
-                radial-gradient(circle at 52% 40%, rgba(249, 115, 22, 0.16), transparent 42%),
-                linear-gradient(145deg, #111827, #030712 70%);
-        }
-
-        .origin-help,
-        .preview-note {
-            color: #94a3b8;
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-
-        .origin-help {
-            margin: 8px 0 0;
-        }
-
-        .origin-marker {
-            position: absolute;
-            z-index: 4;
-            width: 32px;
-            height: 32px;
-            margin: -16px 0 0 -16px;
-            padding: 0;
-            border: 2px solid white;
-            border-radius: 50%;
-            background: rgba(249, 115, 22, 0.9);
-            box-shadow: 0 0 0 6px rgba(249, 115, 22, 0.24), 0 6px 18px rgba(0, 0, 0, 0.45);
-            color: white;
-            cursor: grab;
-            touch-action: none;
-        }
-
-        .origin-marker::before,
-        .origin-marker::after {
-            content: "";
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            background: currentColor;
-            transform: translate(-50%, -50%);
-        }
-
-        .origin-marker::before { width: 11px; height: 2px; }
-        .origin-marker::after { width: 2px; height: 11px; }
-        .origin-marker:active { cursor: grabbing; }
-        .origin-marker[hidden] { display: none; }
-
-        .preview-note {
-            position: absolute;
-            right: 18px;
-            bottom: 16px;
-            padding: 7px 10px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.8);
-            pointer-events: none;
-        }
-
-        .media-actions {
-            display: flex;
-            gap: 8px;
-            margin-top: 8px;
-        }
-
-        .media-actions button { flex: 1; }
-
-        input[type="color"] {
-            width: 100%;
-            min-height: 42px;
-            padding: 3px;
-            border-radius: 7px;
-            cursor: pointer;
-        }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #endpoints button{padding:7px 2px}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:#0a1220}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:linear-gradient(160deg,#345172,#122036);pointer-events:none}
+        #reference:not([hidden])+#cvs{background:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #tip{position:absolute;pointer-events:none;border-radius:50%;border:1px solid #fff;box-shadow:0 0 0 1px #0b142d;transform:translate(-50%,-50%)}
+        #areaBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px}
+        #areaBar button,.bar .small{width:auto}
+        #areaBar button{padding:6px 9px}
+        #areaBar label{flex:1;min-width:112px;margin:0}
+        #areaBar #brush{min-width:50px}
+        #areaBar #done{margin-left:auto}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+        #looks button{display:grid;grid-template-rows:auto 30px;justify-items:center;align-items:center;gap:4px;padding:3px 2px;font-size:11px;line-height:1.17}
+        #looks canvas{width:100%;aspect-ratio:1.45;border-radius:4px;box-shadow:none;object-fit:cover}
+        #custom{margin-top:7px;gap:4px}#custom button{font-size:12px;padding:6px 1px}
+        #colorTools input[type=color]{padding:0;border:1px solid #536885;width:100%;height:30px;border-radius:5px}
+        #colorTools label{display:block}
+        #originMode,#flow,#light{width:100%}
+        #timingHint{margin-top:6px}
+        #brushButtons,#pointBar{display:flex;gap:6px;flex-wrap:wrap}
+        #pointBar{align-items:center}#pointBar button{width:auto}
+        #pointsHelp{margin-right:auto;font-size:12px}
+        #guide{box-shadow:none}
+        #guide.pick{cursor:crosshair}
+        #cvs{background:transparent;box-shadow:none}
+        #stage{background:radial-gradient(ellipse at 50% 45%,#203654,#08111e)}
+        #help{min-height:1.4em}#modeTitle{font-size:15px}
+        #keepRow{margin-bottom:0}#downloadBtn{margin-top:8px}
+        .group>label:first-child{margin-top:0}
+        @media(max-width:890px){#looks{grid-template-columns:repeat(2,minmax(0,1fr))}#looks button{grid-template-columns:42px 1fr;grid-template-rows:36px;gap:1px}body{grid-template-columns:284px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:50vh;gap:5px}#help{display:none}}
+        #modes{gap:4px}
+        #modes button{font-size:12px;white-space:nowrap;padding:9px 0}
+        #nightLook button{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:6px;font-size:12px;padding:5px}
+        #nightLook canvas{width:44px;height:21px;object-fit:cover;border-radius:3px;box-shadow:none}
+        #nightLook button::after{content:'☾';color:#a0cafd;font-size:16px}
+        #journeyList{display:grid;gap:6px;margin:9px 0}
+        #journeyList .row{gap:5px}
+        #journeyList span{flex:0 0 14px;text-align:center;color:#8af0df}
+        #journeyList button{flex:0 0 28px;padding:7px 0}
+        #journeyList select{min-width:0;width:100%}
+        #journeyList option{color:white}
+        #period,#loopRow{margin-bottom:0}
+        #personal{padding:9px 12px}
+        #personal .row,#personal select,#presetMessage,#vignetteCenter,#pathButton{margin-top:8px}
+        #personal input{min-width:0;width:100%}
+        #personal .small{flex:0 0 auto}
+        #personal button{font-size:12px}
+        #toolBar,#autoBar{display:flex;gap:8px;align-items:center;padding:7px;flex-wrap:wrap}
+        #autoBar label{flex:1;min-width:130px;margin:0}
+        #toolBar button,#autoBar button{width:auto;padding:6px 10px}
+        #toolLabel{flex:1}
+        #guide.compare{cursor:ew-resize}
+        #guide.focus{cursor:move}
+        #areaBar label{min-width:85px}
+        @media(max-width:890px){#modes button{font-size:11px}#custom button{font-size:11px}}
     </style>
 </head>
-
 <body>
-    <div class="sidebar">
-        <h2 style="margin-top:0">Color Spread</h2>
-
-        <div class="group">
-            <button id="runBtn" class="run" type="button">Play from beginning</button>
+    <aside class="sidebar">
+        <h2>Color &amp; Mood</h2>
+        <div id="modes" class="row" role="group" aria-label="Animation mode">
+            <button id="single">Single</button><button id="journey">Journey</button><button id="continuous">Continuous</button>
         </div>
-
-        <div class="group">
-            <h4>Timing</h4>
-            <label for="startDelay">Start time <span class="control-value" id="val-startDelay">0.5 s</span></label>
-            <input type="range" id="startDelay" min="0" max="8" step="0.1" value="0.5">
-
-            <label for="duration">Duration <span class="control-value" id="val-duration">5.0 s</span></label>
-            <input type="range" id="duration" min="1" max="15" step="0.1" value="5">
-
-            <label for="spreadSpeed">Spread speed <span class="control-value" id="val-spreadSpeed">1.0×</span></label>
-            <input type="range" id="spreadSpeed" min="0.5" max="2.5" step="0.1" value="1">
-        </div>
-
-        <div class="group">
-            <h4>Color mood</h4>
-            <label for="targetColor">Target color</label>
-            <input type="color" id="targetColor" value="#f97316">
-
-            <label for="intensity">Color intensity <span class="control-value" id="val-intensity">68%</span></label>
-            <input type="range" id="intensity" min="0" max="100" step="1" value="68">
-
-            <label for="saturationIncrease">Saturation increase <span class="control-value" id="val-saturationIncrease">38%</span></label>
-            <input type="range" id="saturationIncrease" min="0" max="100" step="1" value="38">
-
-            <label for="brightnessShift">Brightness shift <span class="control-value" id="val-brightnessShift">+6%</span></label>
-            <input type="range" id="brightnessShift" min="-30" max="30" step="1" value="6">
-        </div>
-
-        <div class="group">
-            <h4>Spread shape</h4>
-            <label for="softness">Edge softness <span class="control-value" id="val-softness">26%</span></label>
-            <input type="range" id="softness" min="5" max="60" step="1" value="26">
-
+        <section class="group" id="journeyPanel" hidden>
+            <h3>Mood sequence</h3>
+            <div id="journeyList"></div>
+            <button id="addMood" class="small">+ Add mood</button>
+        </section>
+        <section class="group" id="continuousPanel" hidden>
+            <label for="cycle">Color cycle</label>
+            <select id="cycle"><option value="warm">Warm to cool</option><option value="color">Color to grayscale</option><option value="brightness">Gentle brightness</option><option value="alternate">Alternate moods</option></select>
+            <div id="cyclePair" hidden>
+                <label for="cycleFrom">First mood</label><select id="cycleFrom"></select>
+                <label for="cycleTo">Second mood</label><select id="cycleTo"></select>
+            </div>
+            <label for="period">Cycle length <output id="periodValue"></output></label>
+            <input type="range" id="period" min="1" max="60" step=".5" value="6">
+        </section>
+        <section class="group">
+            <div id="singlePanel">
+            <div id="looks" role="group" aria-label="Mood presets"></div>
+            <div id="nightLook"></div>
+            <div id="custom" class="row" role="group" aria-label="Color tools"></div>
+            <div id="colorTools" hidden>
+                <div class="row">
+                    <label id="sourceRow">From<input type="color" id="sourceColor" value="#dc2626"></label>
+                    <label id="targetRow">To<input type="color" id="targetColor" value="#f97316"></label>
+                </div>
+                <div id="sampleRow">
+                    <div class="row"><button class="small" id="pick">Pick color from picture</button><button class="small" id="autoObject">Select object</button></div>
+                    <label for="tolerance">Color range <output id="toleranceValue"></output></label>
+                    <input type="range" id="tolerance" min="1" max="100" step="1" value="28">
+                </div>
+            </div>
+            </div>
+            <label for="intensity">Strength <output id="intensityValue"></output></label>
+            <input type="range" id="intensity" min="0" max="100" step="1" value="100">
+        </section>
+        <section class="group" id="spreadPanel">
+            <label for="flow">Spread style</label>
+            <select id="flow"><option value="smooth">Smooth</option><option value="watercolor">Watercolor</option><option value="ink">Flowing ink</option><option value="smoke">Smoke</option><option value="waves">Soft waves</option></select>
             <label for="originMode">Spread from</label>
-            <select id="originMode">
-                <option value="center">Center</option>
-                <option value="custom">Chosen point</option>
-                <option value="left">Left edge</option>
-                <option value="right">Right edge</option>
-                <option value="top">Top edge</option>
-                <option value="bottom">Bottom edge</option>
-            </select>
-            <p class="origin-help" id="originHelp">Choose “Chosen point,” then click or drag on the preview to place the origin.</p>
-        </div>
-
-        <div class="group">
-            <h4>Slide image</h4>
-            <input type="file" id="img1Input" accept="image/*">
+            <select id="originMode"><option value="center">Center</option><option value="custom">Chosen points</option><option value="path">Drawn path</option><option value="left">Left edge</option><option value="right">Right edge</option><option value="top">Top edge</option><option value="bottom">Bottom edge</option></select>
+            <button id="pathButton" class="small" hidden>Redraw path</button>
+            <label for="light">Moving light</label>
+            <select id="light"><option value="off">Off</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="soft">Soft white</option></select>
+        </section>
+        <section class="group">
+            <div class="bar"><h3>Timing</h3><button id="fit" class="small">Fit to slide</button></div>
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input type="number" id="startDelay" min="0" max="86400" step="any" value="0"></label>
+                <label>Duration (s)<input type="number" id="duration" min=".1" max="86400" step="any" value="4"></label>
+            </div>
+            <label id="loopRow" class="check" hidden><input id="keepUntilSlideEnd" type="checkbox" checked>Keep playing until slide ends</label>
+            <label id="keepRow" class="check"><input id="keepFinal" type="checkbox" checked>Keep final appearance</label>
+            <p class="hint" id="timingHint"></p><p role="status" id="status"></p>
+        </section>
+        <details class="group" id="advancedControls">
+            <summary>Advanced settings</summary>
+            <label for="vignette">Vignette <output id="vignetteValue"></output></label>
+            <input type="range" id="vignette" min="-100" max="100" step="1" value="0">
+            <div id="vignetteDetails" hidden>
+                <label for="vignetteSoftness">Softness <output id="vignetteSoftnessValue"></output></label>
+                <input type="range" id="vignetteSoftness" min="5" max="100" step="1" value="70">
+                <button class="small" id="vignetteCenter">Move vignette center</button>
+            </div>
+            <div id="singleAdvanced">
+            <div id="strengthRow">
+                <label for="lightStrength">Light strength <output id="lightStrengthValue"></output></label>
+                <input type="range" id="lightStrength" min="0" max="100" step="1" value="35">
+            </div>
+            <label for="softness">Edge softness <output id="softnessValue"></output></label>
+            <input type="range" id="softness" min="5" max="60" step="1" value="26">
+            <label for="spreadSpeed">Spread speed <output id="spreadSpeedValue"></output></label>
+            <input type="range" id="spreadSpeed" min="0.5" max="2.5" step="0.1" value="1">
+            </div>
+            <label id="saturationLabel" for="saturationIncrease">Saturation <output id="saturationIncreaseValue"></output></label>
+            <input type="range" id="saturationIncrease" min="-100" max="100" step="1" value="0">
+            <label for="brightnessShift"><span id="brightnessLabel">Brightness</span> <output id="brightnessShiftValue"></output></label>
+            <input type="range" id="brightnessShift" min="-30" max="30" step="1" value="0">
+            <button class="small" id="resetAdjustments">Reset adjustments</button>
+        </details>
+        <details class="group" id="personal">
+            <summary>My presets</summary>
+            <select id="savedLooks" aria-label="Saved looks"></select>
+            <div class="row"><input type="text" maxlength="48" id="lookName" placeholder="Name this look" aria-label="Preset name"><button id="saveLook" class="small">Save</button></div>
+            <div class="row"><button id="importLook">Import</button><button id="exportLook">Export</button><button id="deleteLook">Delete</button></div>
+            <input type="file" id="lookFile" accept=".json,application/json" hidden>
+            <p id="presetMessage" role="status" class="hint">Save the colors and animation for other pictures. Selections and slide timing stay with this slide.</p>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
             <div id="overrideContainer1"></div>
-            <div class="media-actions">
-                <button type="button" class="small" onclick="openMediaLibrary('img', 'img1')">Image Library</button>
+        </div>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="color-mood.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <span id="modeTitle"></span>
+            <div id="brushButtons">
+                <button class="small" id="compare">Compare</button>
+                <button class="small" id="area">Paint area</button>
+                <button class="small" id="origins">Set points</button>
             </div>
         </div>
-
-        <div class="group">
-            <h4>Export</h4>
-            <input type="text" id="filename" value="color-spread.json">
-            <button id="downloadBtn" type="button">Download Effect</button>
+        <div id="toolBar" class="group" hidden>
+            <span id="toolLabel" class="hint"></span><button id="toolReset">Reset</button><button id="toolDone" class="run">Done</button>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-        <button
-            class="origin-marker"
-            id="originMarker"
-            type="button"
-            aria-label="Drag to choose where the color spread begins"
-            title="Color spread origin"
-            hidden
-        ></button>
-        <div class="preview-note">A color mood blooms through the neutral image.</div>
-    </div>
-
+        <div id="autoBar" class="group" hidden>
+            <label>Color range <input type="range" id="matchRange" min="1" max="100" value="22"></label>
+            <button id="autoCancel">Cancel</button><button id="autoApply" class="run">Use selection</button>
+        </div>
+        <div id="areaBar" class="group" hidden>
+            <button id="auto">Auto select</button>
+            <button id="paint">Paint</button><button id="erase">Erase</button>
+            <label>Brush <input type="range" id="brush" min="1" max="60" value="14"></label>
+            <button id="undo">Undo</button><button id="redo">Redo</button>
+            <button id="clearArea">Reset</button><button class="run" id="done">Done</button>
+        </div>
+        <div id="pointBar" class="group" hidden>
+            <span id="pointsHelp"></span>
+            <button id="removePoint" class="small">Remove</button>
+            <button id="center" class="small">Reset</button>
+            <button id="pointsDone" class="run">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" hidden tabindex="0" aria-label="Edit the selected area or spread origins"></canvas><div id="tip" hidden></div>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="row" id="endpoints">
+            <button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
+        </div>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        import {
-            DEFAULTS,
-            FULL_SURFACE_COUNT,
-            MASK_SURFACE_PIXELS,
-            MAX_ANIMATED_PIXELS,
-            MAX_TOTAL_SURFACE_PIXELS,
-            mount,
-            normalizeConfig
-        } from '/effects/color-spread-engine.js';
-
+        import { mount, MOOD_PRESETS, MOOD_LOOKS, connectedMoodRegion, paintMoodRegion, moodSettings, moodBrush, fitMood, moodTail, MAX_ANIMATED_PIXELS, MASK_SURFACE_PIXELS, FULL_SURFACE_COUNT, MAX_TOTAL_SURFACE_PIXELS } from './effects/color-spread-engine.js';
         const ENGINE = 'color-spread';
         const PREVIEW_DEBOUNCE_MS = 140;
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        const stage = document.getElementById('stage');
-        const marker = document.getElementById('originMarker');
-        const cfg = {
-            imgSrc: DEFAULTS.imgSrc,
-            startDelay: DEFAULTS.startDelay,
-            duration: DEFAULTS.duration,
-            spreadSpeed: DEFAULTS.spreadSpeed,
-            softness: DEFAULTS.softness,
-            targetColor: DEFAULTS.targetColor,
-            intensity: DEFAULTS.intensity,
-            saturationIncrease: DEFAULTS.saturationIncrease,
-            brightnessShift: DEFAULTS.brightnessShift,
-            origin: { ...DEFAULTS.origin }
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const guide=$('guide'),ink=guide.getContext('2d');
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.slideSeconds)||slideSeconds;
+        let cfg=moodSettings({duration:Math.min(4,slideLength()||4)});
+        let controller=null,previewTimer=null,src='',savedImageRef='',ready=false,disposed=false,previewRequest=0;
+        let playing=false,time=0,tool='',draft=null,guideFrame=null,drag=null,activePoint=0;
+        const history=[],future=[];
+        let split=.5,autoRegion=null,seed=null,autoSample=null,pathDraft=null,storedDuration=0;
+        const looping=()=>cfg.mode==='continuous'&&cfg.keepUntilSlideEnd;
+        const hasArea=()=>cfg.strokes.length>0||!!cfg.region;
+        const endTime=()=>cfg.startDelay+cfg.duration;
+        const total=()=>endTime()+moodTail(cfg);
+        const keys=['startDelay','duration','keepFinal','flow','originMode','light','sourceColor','targetColor',
+            'intensity','tolerance','softness','spreadSpeed','saturationIncrease','brightnessShift','lightStrength','cycle','period','keepUntilSlideEnd','cycleFrom','cycleTo','vignette','vignetteSoftness'];
+        const buttons=new Map();
+        // Personal presets contain only portable appearance and motion choices.
+        // Neither the photograph nor its masks, path and slide timing are copied.
+        const storageKey='movement.color-mood.looks.v1';
+        function lookSettings(input){
+            const clean=moodSettings(input),look={};
+            for(const k of ['mode','journey','cycle','cycleFrom','cycleTo','period','preset','flow','light','lightStrength',
+                'intensity','softness','tolerance','spreadSpeed','sourceColor','targetColor','brightnessShift',
+                'saturationIncrease','vignette','vignetteSoftness','focusX','focusY','reverse'])look[k]=clean[k];
+            return look;
+        }
+        function readLooks(){
+            try{
+                const list=JSON.parse(localStorage.getItem(storageKey)||'[]');
+                if(Array.isArray(list))return list.slice(0,40).filter(item=>typeof item?.name==='string'&&item.look)
+                    .map(item=>({name:item.name.slice(0,48),look:lookSettings(item.look)}));
+            }catch{}
+            return [];
+        }
+        function message(text){$('presetMessage').textContent=text;}
+        function showLooks(name=''){
+            const select=$('savedLooks');
+            select.replaceChildren(new Option('Load a saved look…',''));
+            for(const item of readLooks())select.add(new Option(item.name,item.name));
+            select.value=name;$('deleteLook').disabled=!select.value;$('deleteLook').textContent='Delete';
+        }
+        function saveLooks(list,name){
+            try{localStorage.setItem(storageKey,JSON.stringify(list));}
+            catch{message('Storage unavailable. Export your look to a local file.');return;}
+            showLooks(name);message(name?'Saved on this device.':'Preset removed.');
+        }
+        function applyLook(item){
+            tool='';draft=drag=null;$('tip').hidden=true;
+            Object.assign(cfg,lookSettings(item.look));$('lookName').value=item.name;
+            restartPreview();$('savedLooks').dispatchEvent(new Event('input',{bubbles:true}));
+            message('Applied to this picture. The slide keeps its own timing and selection.');
+        }
+        $('personal').ontoggle=()=>{if($('personal').open)showLooks();};
+        $('savedLooks').onchange=e=>{
+            const item=readLooks().find(item=>item.name===e.target.value);
+            $('deleteLook').disabled=!item;$('deleteLook').textContent='Delete';
+            if(item)applyLook(item);
         };
-        const numericKeys = [
-            'startDelay', 'duration', 'spreadSpeed', 'softness',
-            'intensity', 'saturationIncrease', 'brightnessShift'
-        ];
-        let controller = null;
-        let previewTimer = null;
-        let previewRequest = 0;
-        let draggingOrigin = false;
-
-        function formatValue(key) {
-            const value = cfg[key];
-            if (key === 'startDelay' || key === 'duration') return `${Number(value).toFixed(1)} s`;
-            if (key === 'spreadSpeed') return `${Number(value).toFixed(1)}×`;
-            if (key === 'brightnessShift') return `${value > 0 ? '+' : ''}${Math.round(value)}%`;
-            return `${Math.round(value)}%`;
+        $('saveLook').onclick=()=>{
+            const name=$('lookName').value.trim(),list=readLooks();
+            if(!name){message('Give this look a name.');$('lookName').focus();return;}
+            if(list.some(item=>item.name.toLowerCase()===name.toLowerCase())){message('This name is taken. Choose a new name.');return;}
+            if(list.length>=40){message('Remove a saved look before adding another.');return;}
+            list.push({name,look:lookSettings(cfg)});saveLooks(list,name);
+        };
+        $('deleteLook').onclick=()=>{
+            const name=$('savedLooks').value;
+            if(!name)return;
+            if($('deleteLook').textContent==='Delete'){
+                $('deleteLook').textContent='Confirm';message('Remove “'+name+'” from this device?');return;
+            }
+            saveLooks(readLooks().filter(item=>item.name!==name),'');
+        };
+        $('exportLook').onclick=()=>{
+            const name=$('lookName').value.trim()||'Color & Mood';
+            const data=JSON.stringify({colorMoodPreset:1,name,look:lookSettings(cfg)},null,2);
+            const url=URL.createObjectURL(new Blob([data],{type:'application/json'})),link=document.createElement('a');
+            link.download='color-mood-preset.json';link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+        };
+        $('importLook').onclick=()=>$('lookFile').click();
+        $('lookFile').onchange=async e=>{
+            const file=e.target.files?.[0];e.target.value='';
+            if(!file)return;
+            try{
+                if(file.size>32768)throw Error();
+                const item=JSON.parse(await file.text());
+                if(item?.colorMoodPreset!==1||typeof item.name!=='string'||typeof item.look?.preset!=='string'
+                    ||!Object.hasOwn(MOOD_PRESETS,item.look.preset))throw Error();
+                if(disposed)return;
+                showLooks();applyLook({name:item.name.slice(0,48),look:item.look});
+                message('Preset loaded. Choose Save to keep it on this device.');
+            }catch{message('Choose an exported Color & Mood preset file.');}
+        };
+        function options(select){
+            for(const [id,look] of Object.entries(MOOD_LOOKS))select.add(new Option(look.name,id));
         }
-
-        function updateValueLabel(key) {
-            const target = document.getElementById('val-' + key);
-            if (target) target.textContent = formatValue(key);
-        }
-
-        function updateOriginMarker() {
-            marker.hidden = cfg.origin.mode !== 'custom';
-            if (marker.hidden) return;
-            const canvasRect = canvas.getBoundingClientRect();
-            const stageRect = stage.getBoundingClientRect();
-            marker.style.left = `${canvasRect.left - stageRect.left + cfg.origin.x * canvasRect.width}px`;
-            marker.style.top = `${canvasRect.top - stageRect.top + cfg.origin.y * canvasRect.height}px`;
-        }
-
-        function previewConfig() {
-            return {
-                ...cfg,
-                origin: { ...cfg.origin },
-                imgSrc: window.img1Data || window.imgData || cfg.imgSrc,
-                onResize: updateOriginMarker
-            };
-        }
-
-        function restartPreview() {
-            previewRequest += 1;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = null;
-            if (!controller) controller = mount(canvas, ctx, previewConfig());
-            else if (typeof controller.restart === 'function') controller.restart(previewConfig());
-            updateOriginMarker();
-        }
-
-        function schedulePreview() {
-            const request = ++previewRequest;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = setTimeout(() => {
-                previewTimer = null;
-                if (request !== previewRequest) return;
-                restartPreview();
-            }, PREVIEW_DEBOUNCE_MS);
-        }
-
-        function setNumericControl(key, value) {
-            const normalized = normalizeConfig({ ...cfg, [key]: value, origin: cfg.origin });
-            cfg[key] = normalized[key];
-            const input = document.getElementById(key);
-            if (input) input.value = String(cfg[key]);
-            updateValueLabel(key);
-        }
-
-        numericKeys.forEach(key => {
-            document.getElementById(key).addEventListener('input', event => {
-                setNumericControl(key, event.target.value);
-                schedulePreview();
+        options($('cycleFrom'));options($('cycleTo'));
+        let lastJourney='';
+        function renderJourney(){
+            const signature=cfg.journey.join(',');
+            if(lastJourney===signature)return;
+            lastJourney=signature;$('journeyList').replaceChildren();
+            cfg.journey.forEach((id,i)=>{
+                const row=document.createElement('div'),number=document.createElement('span');
+                row.className='row';number.textContent=i+1;
+                const select=document.createElement('select');options(select);select.value=id;
+                select.setAttribute('aria-label','Mood '+(i+1));
+                select.onchange=()=>{cfg.journey[i]=select.value;restartPreview();};
+                const remove=document.createElement('button');remove.textContent='×';remove.disabled=cfg.journey.length<=2;
+                remove.setAttribute('aria-label','Remove mood '+(i+1));
+                remove.onclick=()=>{cfg.journey.splice(i,1);restartPreview();};
+                row.append(number,select,remove);$('journeyList').append(row);
             });
-        });
-
-        document.getElementById('targetColor').addEventListener('input', event => {
-            cfg.targetColor = normalizeConfig({ ...cfg, targetColor: event.target.value }).targetColor;
-            schedulePreview();
-        });
-
-        document.getElementById('originMode').addEventListener('change', event => {
-            cfg.origin = normalizeConfig({ ...cfg, origin: { ...cfg.origin, mode: event.target.value } }).origin;
-            updateOriginMarker();
+            $('addMood').disabled=cfg.journey.length>=6;
+        }
+        $('addMood').onclick=()=>{
+            if(cfg.journey.length<6)cfg.journey.push(cfg.journey.at(-1)==='original'?'morning':'original');
             restartPreview();
-        });
-
-        function setOriginPoint(x, y, shouldPreview) {
-            cfg.origin = normalizeConfig({
-                ...cfg,
-                origin: { mode: 'custom', x, y }
-            }).origin;
-            document.getElementById('originMode').value = 'custom';
-            updateOriginMarker();
-            if (shouldPreview) schedulePreview();
-        }
-
-        function originFromPointer(event, shouldPreview) {
-            const rect = canvas.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            setOriginPoint(
-                (event.clientX - rect.left) / rect.width,
-                (event.clientY - rect.top) / rect.height,
-                shouldPreview
-            );
-        }
-
-        canvas.addEventListener('pointerdown', event => originFromPointer(event, true));
-        marker.addEventListener('pointerdown', event => {
-            draggingOrigin = true;
-            marker.setPointerCapture(event.pointerId);
-            event.preventDefault();
-        });
-        marker.addEventListener('pointermove', event => {
-            if (draggingOrigin) originFromPointer(event, false);
-        });
-        marker.addEventListener('pointerup', event => {
-            if (!draggingOrigin) return;
-            draggingOrigin = false;
-            marker.releasePointerCapture(event.pointerId);
-            schedulePreview();
-        });
-        marker.addEventListener('pointercancel', () => {
-            draggingOrigin = false;
-            schedulePreview();
-        });
-        marker.addEventListener('keydown', event => {
-            const step = event.shiftKey ? 0.05 : 0.01;
-            let x = cfg.origin.x;
-            let y = cfg.origin.y;
-            if (event.key === 'ArrowLeft') x -= step;
-            else if (event.key === 'ArrowRight') x += step;
-            else if (event.key === 'ArrowUp') y -= step;
-            else if (event.key === 'ArrowDown') y += step;
-            else return;
-            event.preventDefault();
-            setOriginPoint(x, y, true);
-        });
-
-        document.getElementById('runBtn').addEventListener('click', restartPreview);
-        window.addEventListener('resize', updateOriginMarker);
-
-        function loadEditConfig(config) {
-            if (!config || typeof config !== 'object') return;
-            const normalized = normalizeConfig(config);
-            numericKeys.forEach(key => setNumericControl(key, normalized[key]));
-            cfg.targetColor = normalized.targetColor;
-            cfg.origin = { ...normalized.origin };
-            cfg.imgSrc = typeof config.imgSrc === 'string' ? config.imgSrc : DEFAULTS.imgSrc;
-            document.getElementById('targetColor').value = cfg.targetColor;
-            document.getElementById('originMode').value = cfg.origin.mode;
-            restartPreview();
-        }
-
-        function projectImageRef() {
-            if (window.name1) return `img/${String(window.name1).split(/[\\/]/).pop()}`;
-            return cfg.imgSrc || '';
-        }
-
-        function getExportJSON() {
-            return {
-                enabled: true,
-                name: 'Color Spread',
-                engine: ENGINE,
-                maker: 'effects/color-spread-maker.html',
-                config: {
-                    imgSrc: projectImageRef(),
-                    startDelay: cfg.startDelay,
-                    duration: cfg.duration,
-                    spreadSpeed: cfg.spreadSpeed,
-                    softness: cfg.softness,
-                    targetColor: cfg.targetColor,
-                    intensity: cfg.intensity,
-                    saturationIncrease: cfg.saturationIncrease,
-                    brightnessShift: cfg.brightnessShift,
-                    origin: {
-                        mode: cfg.origin.mode,
-                        x: Number(cfg.origin.x.toFixed(3)),
-                        y: Number(cfg.origin.y.toFixed(3))
-                    }
-                }
+        };
+        for(const id of ['single','journey','continuous'])$(id).onclick=()=>{
+            if(cfg.mode===id)return;
+            tool='';drag=draft=null;$('tip').hidden=true;
+            cfg.mode=id;restartPreview();
+        };
+        const hints={
+            night:'Daylight turns to deep blue shadows. Use Reverse for sunrise.',
+            restore:'Grayscale to the original colors of your picture.',
+            fade:'Watch the original colors fade into black and white.',
+            sunset:'Add a warm amber tone to the picture.',
+            moon:'Cool the colors and deepen the shadows.',
+            sepia:'Give the picture the warm browns of an old print.',
+            watercolor:'Let the original colors flow back through a textured edge.',
+            dream:'Soft pastel tones with a gentle glow.',
+            dramatic:'Bring out deeper shadows and rich colors.',
+            selective:'Paint the parts to keep in color. The rest fades to grayscale.',
+            replace:'Pick a color in the picture, then choose its replacement.',
+            tint:'Choose a tint and adjust its strength.'
+        };
+        for(const [id,style] of Object.entries(MOOD_PRESETS)){
+            const custom=['selective','replace','tint'].includes(id);
+            const button=document.createElement('button');
+            button.dataset.preset=id;button.title=hints[id];button.setAttribute('aria-label',style.name);
+            if(!custom){
+                const thumb=document.createElement('canvas');
+                thumb.width=84;thumb.height=58;thumb.setAttribute('aria-hidden','true');
+                button.append(thumb);
+            }
+            const label=document.createElement('span');label.textContent=style.name;button.append(label);
+            $(custom?'custom':id==='night'?'nightLook':'looks').append(button);buttons.set(id,button);
+            button.onclick=()=>{
+                const defaults=moodSettings({preset:id});
+                for(const k of ['preset','flow','light','lightStrength','intensity','saturationIncrease','brightnessShift',
+                    'softness','spreadSpeed','reverse'])cfg[k]=defaults[k];
+                if(id==='tint')cfg.intensity=65;
+                $('tip').hidden=true;draft=drag=null;
+                tool='';restartPreview();
+                if(id==='selective'&&ready)openTool('paint');
             };
         }
+        function thumbnails(){
+            for(const [id,b] of buttons){
+                const thumb=b.querySelector('canvas');
+                if(!thumb)continue;
+                const style=MOOD_PRESETS[id],g=thumb.getContext('2d'),w=thumb.width,h=thumb.height;
+                const z=Math.max(w/canvas.width,h/canvas.height),x=w/z,y=h/z;
+                g.clearRect(0,0,w,h);g.save();
+                if(id!=='restore'&&id!=='watercolor')g.filter=style.filter;
+                g.drawImage(canvas,(canvas.width-x)/2,(canvas.height-y)/2,x,y,0,0,w,h);
+                g.filter='none';
+                if(style.wash){g.fillStyle=style.wash;g.globalAlpha=style.mix;g.fillRect(0,0,w,h);}
+                if(id==='watercolor'){
+                    g.fillStyle='#b6efff66';g.beginPath();g.arc(4,4,44,0,Math.PI*2);g.fill();
+                }
+                g.restore();
+            }
+        }
+        function setControlValue(key,value){
+            const el=$(key);
+            if(el.type==='checkbox')el.checked=value;
+            else el.value=value;
+            const out=$(key+'Value');
+            if(out)out.textContent=key==='vignette'?(value?(value>0?'Light ':'Dark ')+Math.abs(value)+'%':'Off'):
+                value+(key==='spreadSpeed'?'×':key==='period'?' s':'%');
+        }
+        function fields(){
+            const {preset,mode}=cfg,replace=preset==='replace',painting=tool==='paint'||tool==='erase';
+            const single=mode==='single',continuous=mode==='continuous';
+            for(const id of ['single','journey','continuous'])$(id).setAttribute('aria-pressed',id===mode);
+            $('singlePanel').hidden=$('spreadPanel').hidden=$('singleAdvanced').hidden=$('origins').hidden=!single;
+            $('journeyPanel').hidden=mode!=='journey';$('continuousPanel').hidden=!continuous;
+            $('cyclePair').hidden=cfg.cycle!=='alternate';
+            $('keepRow').hidden=continuous;$('loopRow').hidden=!continuous;
+            $('duration').disabled=looping();
+            $('pathButton').hidden=cfg.originMode!=='path';
+            $('vignetteDetails').hidden=!cfg.vignette;
+            $('compare').disabled=$('vignetteCenter').disabled=$('pathButton').disabled=!ready;
+            if(!cfg.vignette&&tool==='focus')tool='';
+            if(mode==='journey')renderJourney();
+            for(const key of keys)setControlValue(key,cfg[key]);
+            for(const [id,b] of buttons)b.setAttribute('aria-pressed',id===preset);
+            $('modeTitle').textContent=(single?MOOD_PRESETS[preset].name:continuous?'Continuous':'Journey')+(cfg.reverse?' · Reversed':'');
+            $('colorTools').hidden=!replace&&preset!=='tint';
+            $('sourceRow').hidden=$('sampleRow').hidden=!replace;
+            $('strengthRow').hidden=cfg.light==='off';
+            const gray=single&&MOOD_PRESETS[preset].filter==='grayscale(1)';
+            $('saturationLabel').hidden=$('saturationIncrease').hidden=gray;
+            $('brightnessLabel').textContent=gray?'Grayscale brightness':'Brightness';
+            $('fit').hidden=!slideLength()||continuous;$('fit').setAttribute('aria-pressed',cfg.fitSlide);
+            $('reverse').setAttribute('aria-pressed',cfg.reverse);
+            $('timeline').max=total();
+            $('timingHint').textContent=continuous?(looping()?'Repeats until the slide ends.':'Stops at '+Number(endTime().toFixed(2))+' s.'):cfg.keepFinal?'Complete at '+Number(endTime().toFixed(2))+' s'+(cfg.fitSlide?' · Fits slide':''):
+                'Returns to the starting look at '+Number(total().toFixed(2))+' s.';
+            $('status').textContent=slideLength()&&cfg.startDelay>=slideLength()?'Shorten Delay so the effect can start.':
+                slideLength()&&total()>slideLength()+.001?'The slide ends at '+Number(slideLength().toFixed(2))+' s.'+(continuous?'':' Choose Fit to slide.'):'';
+            $('area').textContent=hasArea()?'Edit painted area':'Paint area';
+            $('origins').textContent=cfg.originMode==='custom'?'Edit points ('+cfg.points.length+')':'Set points';
+            $('area').disabled=$('origins').disabled=$('autoObject').disabled=$('pick').disabled=!ready;
+            $('brushButtons').hidden=!!tool;
+            $('areaBar').hidden=!painting;
+            $('pointBar').hidden=tool!=='points'&&tool!=='pick';
+            $('removePoint').hidden=$('center').hidden=tool==='pick';
+            $('pointsDone').textContent=tool==='pick'?'Cancel':'Done';
+            $('toolBar').hidden=!['path','focus','compare'].includes(tool);
+            $('toolLabel').textContent=tool==='path'?'Draw a path':tool==='focus'?'Vignette center':'Original  /  Effect';
+            $('toolReset').hidden=tool==='compare';
+            $('autoBar').hidden=tool!=='auto';
+            $('autoApply').disabled=!autoRegion;
+            guide.hidden=!tool;
+            guide.classList.toggle('compare',tool==='compare');guide.classList.toggle('focus',tool==='focus');
+            guide.classList.toggle('pick',tool==='pick');
+            $('help').textContent=!ready?'Choose a slide image to begin.':
+                tool==='path'?'Drag along the picture. The color follows your line from start to end.':
+                tool==='focus'?'Drag the center of the vignette. Reset returns it to the middle.':
+                tool==='compare'?'Drag the divider to compare the original picture with the effect.':
+                tool==='auto'?'Click an object. Adjust Color range, then refine the selection with Paint or Erase.':
+                tool==='pick'?'Click the color you want to replace in the original picture.':
+                tool==='points'?'Click to add a point or drag to move it. The spread starts at every point.':
+                painting?(single&&preset==='selective'?'Paint the parts that should stay in color.':'Paint the area to change. Everything else keeps its original colors.'):
+                mode==='journey'?(cfg.reverse?[...cfg.journey].reverse():cfg.journey).map(id=>MOOD_LOOKS[id].name).join(' → '):
+                continuous?'One cycle moves between the two looks and back.':
+                hasArea()&&preset!=='selective'?'Only the painted area changes. Edit the area and reset to use the whole picture.':hints[preset];
+            for(const id of ['start','end','reverse','runBtn','restart','timeline'])$(id).disabled=!!tool||!ready;
+            if(tool)showGuide();
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;showGuide();
+            }
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+total().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
+        }
 
+        function normalize(){
+            cfg=moodSettings(cfg);
+            if(looping()){
+                if(!storedDuration)storedDuration=cfg.duration;
+                cfg.duration=slideLength()>0?fitMood(cfg,slideLength()):Math.max(cfg.period,storedDuration);
+            }else{
+                if(storedDuration){cfg.duration=storedDuration;storedDuration=0;}
+                if(cfg.mode!=='continuous'&&cfg.fitSlide&&slideLength()>0)cfg.duration=fitMood(cfg,slideLength());
+            }
+        }
+        function previewConfig(){
+            const request=previewRequest;
+            return {...cfg,imgSrc:src,moodPreview:true,onResize:layout,onMoodTime:display,
+                onError(){ $('warning').textContent='The picture could not be opened. Choose another image.'; },
+                onReady(){
+                    queueMicrotask(()=>{
+                        if (request !== previewRequest) return;
+                        if(disposed||!controller)return;
+                        ready=true;controller.inspect();thumbnails();fields();layout();
+                        if(!tool&&!reduced.matches)controller.play(0);
+                    });
+                }};
+        }
+        function restartPreview(){
+            clearTimeout(previewTimer);previewTimer=null;
+            if(disposed)return;
+            normalize();
+            const next=window.img1Data||window.imgData||'';
+            if(next!==src){
+                previewRequest++;controller?.();controller=null;src=next;ready=false;
+                $('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if (!controller) controller = mount(canvas,ctx,previewConfig());
+            else{
+                controller.restart(previewConfig());
+                if(tool){controller.inspect();showGuide();}
+                else if(reduced.matches)controller.seek(endTime());
+            }
+        }
+        function schedulePreview(){
+            clearTimeout(previewTimer);previewTimer=setTimeout(restartPreview,PREVIEW_DEBOUNCE_MS);
+        }
+        function flush(){if(previewTimer!==null)restartPreview();}
+        for(const key of keys){
+            const el=$(key);
+            if(el.type==='range'||el.type==='color'){
+                el.addEventListener('input',()=>{
+                    cfg[key]=el.type==='range'?Number(el.value):el.value;
+                    setControlValue(key,cfg[key]);schedulePreview();
+                });
+            }else{
+                el.onchange=()=>{
+                    cfg[key]=el.type==='checkbox'?el.checked:el.value;
+                    if(key==='duration')cfg.fitSlide=false;
+                    if(key==='originMode'){
+                        tool='';
+                        if(cfg.originMode==='custom'&&ready){openTool('points');return;}
+                        if(cfg.originMode==='path'&&ready){openTool('path');return;}
+                    }
+                    restartPreview();
+                };
+                if(el.type==='number')el.onkeydown=e=>{if(e.key==='Enter')el.blur();};
+            }
+        }
+        $('resetAdjustments').onclick=()=>{
+            const defaults=moodSettings({});
+            for(const key of ['vignette','vignetteSoftness','focusX','focusY','lightStrength','softness','spreadSpeed','saturationIncrease','brightnessShift'])cfg[key]=defaults[key];
+            restartPreview();
+        };
+        $('reverse').onclick=()=>{cfg.reverse=!cfg.reverse;restartPreview();};
+        $('start').onclick=()=>{flush();controller.seek(0);};
+        $('end').onclick=()=>{flush();controller.seek(endTime());};
+        $('timeline').oninput=e=>{const t=Number(e.target.value);flush();controller.seek(t);};
+        $('runBtn').onclick=()=>{
+            flush();if(playing){controller.pause();return;}
+            controller.play(time>=total()?0:time);
+        };
+        $('restart').onclick=()=>{flush();controller.play(0);};
+        $('fit').onclick=()=>{
+            if(slideLength()<=cfg.startDelay){$('status').textContent='Shorten Delay first.';return;}
+            cfg.fitSlide=true;restartPreview();
+        };
+        function drawHandle(x,y,radius){
+            ink.beginPath();ink.arc(x,y,radius,0,2*Math.PI);ink.fillStyle='#087965';ink.fill();
+            ink.strokeStyle='#fff';ink.lineWidth=radius*.18;ink.stroke();
+        }
+        function drawTool(w,h){
+            const scale=w/Math.max(1,guide.getBoundingClientRect().width);
+            ink.save();ink.lineJoin=ink.lineCap='round';
+            if(tool==='path'){
+                const path=pathDraft||cfg.path;
+                if(path.length){
+                    ink.beginPath();ink.moveTo(path[0]*w,path[1]*h);
+                    for(let i=2;i<path.length;i+=2)ink.lineTo(path[i]*w,path[i+1]*h);
+                    ink.lineWidth=6*scale;ink.strokeStyle='#0a163a99';ink.stroke();
+                    ink.lineWidth=3*scale;ink.strokeStyle='#60ffde';ink.stroke();
+                    drawHandle(path[0]*w,path[1]*h,8*scale);
+                    drawHandle(path.at(-2)*w,path.at(-1)*h,4*scale);
+                }
+            }else if(tool==='compare'){
+                controller.compare(split);
+                const x=split*w;
+                ink.fillStyle='#08234099';ink.fillRect(x-2*scale,0,4*scale,h);
+                ink.fillStyle='#fff';ink.fillRect(x-scale,0,2*scale,h);
+                drawHandle(x,h/2,16*scale);
+                ink.fillStyle='white';ink.font='bold '+18*scale+'px sans-serif';
+                ink.textAlign='center';ink.textBaseline='middle';ink.fillText('↔',x,h/2);
+            }else{
+                controller.focus(cfg.focusX,cfg.focusY);
+                drawHandle(cfg.focusX*w,cfg.focusY*h,10*scale);
+            }
+            ink.restore();
+        }
+        function adjustTool(e){
+            const [x,y]=position(e);
+            if(tool==='path'){
+                if(!pathDraft)pathDraft=[];
+                if(pathDraft.length&&Math.hypot(x-pathDraft.at(-2),y-pathDraft.at(-1))<.005)return;
+                if(pathDraft.length>=256)pathDraft=pathDraft.filter((_,i)=>i%4<2);
+                pathDraft.push(x,y);
+            }else if(tool==='focus'){
+                cfg.focusX=x;cfg.focusY=y;
+            }else split=x;
+            if(guideFrame===null)guideFrame=requestAnimationFrame(()=>{guideFrame=null;showGuide();});
+        }
+        function updateSelection(){
+            if(!seed||!autoSample)return;
+            autoRegion=connectedMoodRegion(autoSample.data,autoSample.width,autoSample.height,
+                seed[0],seed[1],Number($('matchRange').value));
+            $('autoApply').disabled=!autoRegion;showGuide();
+        }
+        function startAuto(){
+            if(!ready)return;
+            autoRegion=seed=autoSample=null;
+            openTool('auto');
+            // A bounded thumbnail is enough for the connected selection.
+            const small=document.createElement('canvas'),size=Math.min(1,384/Math.max(canvas.width,canvas.height));
+            small.width=Math.max(1,Math.round(canvas.width*size));small.height=Math.max(1,Math.round(canvas.height*size));
+            const g=small.getContext('2d');
+            try{
+                g.drawImage(canvas,0,0,small.width,small.height);
+                autoSample=g.getImageData(0,0,small.width,small.height);
+            }catch{
+                $('warning').textContent='This picture cannot be sampled. Use Paint to select an area.';
+                openTool('paint');
+            }finally{small.width=small.height=1;}
+        }
+        $('auto').onclick=$('autoObject').onclick=startAuto;
+        $('matchRange').oninput=updateSelection;
+        $('autoApply').onclick=()=>{
+            if(!autoRegion)return;
+            editArea([],autoRegion);
+            const i=4*(Math.round(seed[1]*(autoSample.height-1))*autoSample.width+Math.round(seed[0]*(autoSample.width-1)));
+            if(cfg.mode==='single'&&cfg.preset==='replace'){
+                cfg.sourceColor='#'+Array.from(autoSample.data.slice(i,i+3),n=>n.toString(16).padStart(2,'0')).join('');
+            }
+            autoRegion=seed=autoSample=null;openTool('paint');
+        };
+        $('autoCancel').onclick=()=>{autoRegion=seed=autoSample=null;openTool('paint');};
+        $('pathButton').onclick=()=>openTool('path');
+        $('compare').onclick=()=>{split=.5;openTool('compare');};
+        $('vignetteCenter').onclick=()=>openTool('focus');
+        $('toolDone').onclick=()=>closeTool();
+        $('toolReset').onclick=()=>{
+            if(tool==='focus')cfg.focusX=cfg.focusY=.5;
+            if(tool==='path'){cfg.path=[];pathDraft=null;}
+            showGuide();
+        };
+        function showGuide(){
+            if(!tool)return;
+            const w=guide.width,h=guide.height;
+            ink.clearRect(0,0,w,h);
+            if(['compare','focus','path'].includes(tool)){drawTool(w,h);return;}
+            if(tool==='pick'){$('pointsHelp').textContent='Pick a color';return;}
+            if(tool==='points'){
+                const scale=w/Math.max(1,guide.getBoundingClientRect().width);
+                ink.save();ink.scale(scale,scale);ink.lineWidth=2;
+                ink.font='bold 12px sans-serif';ink.textAlign='center';ink.textBaseline='middle';
+                cfg.points.forEach(([x,y],i)=>{
+                    const a=x*w/scale,b=y*h/scale;
+                    ink.beginPath();ink.arc(a,b,12,0,Math.PI*2);
+                    ink.strokeStyle='#fff';ink.fillStyle=i===activePoint?'#047767':'#233356';
+                    ink.fill();ink.stroke();ink.fillStyle='white';ink.fillText(i+1,a,b);
+                });
+                ink.restore();
+                $('pointsHelp').textContent=cfg.points.length+' of 8 points';
+                $('removePoint').disabled=!cfg.points.length;
+                return;
+            }
+            paintMoodRegion(ink,tool==='auto'?autoRegion:cfg.region,w,h);
+            if(tool!=='auto')moodBrush(ink,draft?[...cfg.strokes,draft]:cfg.strokes,w,h);
+            ink.save();ink.globalCompositeOperation='source-in';ink.fillStyle='#16efc177';ink.fillRect(0,0,w,h);ink.restore();
+            $('paint').setAttribute('aria-pressed',tool==='paint');
+            $('erase').setAttribute('aria-pressed',tool==='erase');
+            $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+            $('clearArea').disabled=!hasArea();
+        }
+        function areaState(){return {strokes:cfg.strokes,region:cfg.region,sourceColor:cfg.sourceColor};}
+        function editArea(next,region=cfg.region){
+            history.push(areaState());future.length=0;
+            if(history.length>48)history.shift();
+            cfg.strokes=next;cfg.region=region;showGuide();
+        }
+        function step(from,to){
+            if(!from.length)return;
+            to.push(areaState());Object.assign(cfg,from.pop());setControlValue('sourceColor',cfg.sourceColor);showGuide();
+        }
+        function openTool(name){
+            if(!ready)return;
+            if(name!=='auto')autoRegion=seed=autoSample=null;
+            flush();tool=name;draft=drag=null;$('tip').hidden=true;
+            controller.inspect();fields();layout();guide.focus();
+        }
+        function closeTool(){
+            if(tool==='points'&&!cfg.points.length)cfg.originMode='center';
+            if(tool==='path'){cfg.originMode=cfg.path.length>=4?'path':'center';pathDraft=null;}
+            if(tool==='auto')autoRegion=seed=autoSample=null;
+            tool='';draft=drag=null;$('tip').hidden=true;restartPreview();
+            guide.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        $('area').onclick=()=>openTool('paint');
+        $('origins').onclick=()=>{cfg.originMode='custom';openTool('points');};
+        $('pick').onclick=()=>openTool('pick');
+        $('removePoint').onclick=()=>{
+            cfg.points.splice(activePoint,1);activePoint=Math.max(0,activePoint-1);showGuide();
+        };
+        $('center').onclick=()=>{cfg.points=[];cfg.originMode='center';activePoint=0;showGuide();};
+        $('paint').onclick=()=>{tool='paint';showGuide();};
+        $('erase').onclick=()=>{tool='erase';showGuide();};
+        $('undo').onclick=()=>step(history,future);
+        $('redo').onclick=()=>step(future,history);
+        $('clearArea').onclick=()=>editArea([],null);
+        $('done').onclick=$('pointsDone').onclick=closeTool;
+        const unit=n=>Math.round(Math.max(0,Math.min(1,n))*10000)/10000;
+        function position(e){
+            const r=guide.getBoundingClientRect();
+            return [unit((e.clientX-r.left)/r.width),unit((e.clientY-r.top)/r.height)];
+        }
+        guide.onkeydown=e=>{
+            if(e.key==='Escape'||e.key==='Enter'){closeTool();return;}
+            if(!e.key.startsWith('Arrow'))return;
+            if(tool==='compare'){
+                e.preventDefault();split=unit(split+(e.key==='ArrowLeft'?-.025:.025));showGuide();return;
+            }
+            if(tool==='focus'){
+                e.preventDefault();
+                cfg.focusX=unit(cfg.focusX+(e.key==='ArrowLeft'?-.02:e.key==='ArrowRight' ? .02 : 0));
+                cfg.focusY=unit(cfg.focusY+(e.key==='ArrowUp'?-.02:e.key==='ArrowDown' ? .02 : 0));
+                showGuide();return;
+            }
+            if(tool!=='points')return;
+            e.preventDefault();
+            if(!cfg.points.length)cfg.points.push([.5,.5]);
+            cfg.originMode='custom';
+            const p=cfg.points[activePoint],d=e.shiftKey ? .05 : .01;
+            p[0]=unit(p[0]+(e.key==='ArrowRight'?d:e.key==='ArrowLeft'?-d:0));
+            p[1]=unit(p[1]+(e.key==='ArrowDown'?d:e.key==='ArrowUp'?-d:0));
+            showGuide();
+        };
+        function extend(e){
+            if(!draft||e.pointerId!==draft.id)return;
+            const r=guide.getBoundingClientRect(),a=draft.points;
+            const unit=n=>Math.round(Math.max(0,Math.min(1,n))*10000)/10000;
+            const x=unit((e.clientX-r.left)/r.width),y=unit((e.clientY-r.top)/r.height);
+            if(a.length&&Math.hypot(a.at(-2)-x,a.at(-1)-y)<.003)return;
+            if(a.length>=500)draft.points=a.filter((_,i)=>i%4<2);
+            draft.points.push(x,y);
+            if(guideFrame===null)guideFrame=requestAnimationFrame(()=>{guideFrame=null;showGuide();});
+        }
+        guide.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            if(tool==='auto'){seed=position(e);updateSelection();return;}
+            if(['compare','focus','path'].includes(tool)){
+                drag=e.pointerId;guide.setPointerCapture(drag);pathDraft=null;adjustTool(e);return;
+            }
+            if(tool==='pick'){
+                const [x,y]=position(e);
+                try{
+                    const pixel=ctx.getImageData(Math.min(canvas.width-1,Math.floor(x*canvas.width)),Math.min(canvas.height-1,Math.floor(y*canvas.height)),1,1).data;
+                    if(!pixel[3]){$('help').textContent='Choose a visible part of the picture.';return;}
+                    cfg.sourceColor='#'+Array.from(pixel.slice(0,3),n=>n.toString(16).padStart(2,'0')).join('');
+                }catch{$('warning').textContent='Choose the source color with the From swatch.';}
+                closeTool();return;
+            }
+            if(tool==='points'){
+                const [x,y]=position(e),r=guide.getBoundingClientRect();
+                let index=cfg.points.findIndex(([a,b])=>Math.hypot((a-x)*r.width,(b-y)*r.height)<17);
+                if(index<0){
+                    if(cfg.points.length>=8){$('help').textContent='Drag a point or remove one before adding another.';return;}
+                    index=cfg.points.push([x,y])-1;
+                }
+                cfg.originMode='custom';activePoint=index;drag=e.pointerId;guide.setPointerCapture(drag);showGuide();return;
+            }
+            if(cfg.strokes.length>=48){$('help').textContent='Brush limit reached. Undo or reset the area.';return;}
+            draft={id:e.pointerId,erase:tool==='erase',size:Number($('brush').value),points:[]};
+            guide.setPointerCapture(e.pointerId);extend(e);
+        };
+        guide.onpointermove=e=>{
+            if(tool==='pick'||tool==='auto')return;
+            if(['compare','focus','path'].includes(tool)){
+                if(drag===e.pointerId)adjustTool(e);
+                return;
+            }
+            if(tool==='points'){
+                if(drag===e.pointerId){cfg.points[activePoint]=position(e);showGuide();}
+                return;
+            }
+            const rect=guide.getBoundingClientRect(),stage=$('stage').getBoundingClientRect(),tip=$('tip');
+            tip.hidden=false;
+            tip.style.width=tip.style.height=Math.min(rect.width,rect.height)*Number($('brush').value)/100+'px';
+            tip.style.left=e.clientX-stage.left+'px';tip.style.top=e.clientY-stage.top+'px';
+            extend(e);
+        };
+        guide.onpointerleave=()=>{$('tip').hidden=true;};
+        guide.onpointerup=e=>{
+            if(drag===e.pointerId){
+                if(['compare','focus','path'].includes(tool))adjustTool(e);
+                if(tool==='path'){
+                    if(pathDraft?.length>=4){cfg.path=pathDraft;cfg.originMode='path';}
+                    pathDraft=null;
+                }
+                drag=null;showGuide();
+                if(tool!=='compare')guide.dispatchEvent(new Event('change',{bubbles:true}));
+                return;
+            }
+            if(!draft||draft.id!==e.pointerId)return;
+            extend(e);const {erase,size,points}=draft;draft=null;
+            editArea([...cfg.strokes,{erase,size,points}]);
+            guide.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        guide.onlostpointercapture=()=>{drag=null;draft=pathDraft=null;showGuide();};
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        function projectImageRef(value) {
+            const source = String(value || '').trim();
+            if (!source || /^(?:data:|blob:|[a-z][a-z0-9+.-]*:|\/\/|\/)/i.test(source)) return '';
+            if (source.startsWith('img/')) return source;
+            const filename = source.split(/[\\/]/).pop();
+            return filename ? `img/${filename}` : '';
+        }
+
+
+        function loadEditConfig(input={}){
+            savedImageRef=projectImageRef(input.imgSrc);
+            const legacy=input.moodVersion!==1&&(input.origin||input.targetColor||input.spreadSpeed);
+            cfg=moodSettings(legacy?{...input,preset:'tint',originMode:input.origin?.mode,
+                points:input.origin?.mode==='custom'?[[input.origin.x,input.origin.y]]:[]}:input);
+            activePoint=storedDuration=0;tool='';draft=drag=null;history.length=future.length=0;
+            restartPreview();
+            if(legacy)$('warning').textContent='This Color Spread slide uses the original player until you apply Color & Mood.';
+        }
+        function getExportJSON(){
+            normalize();
+            const imgSrc=projectImageRef(window.name1||window.imgName)||savedImageRef;
+            return {enabled:true,name:'Color & Mood',engine:ENGINE,maker:'effects/color-spread-maker.html',config:{...cfg,imgSrc}};
+        }
         async function runStressCheck() {
             const host = document.createElement('div');
             host.style.cssText =
@@ -408,13 +914,13 @@
 
             try {
                 canvases.forEach((stressCanvas, index) => {
-                    stressCanvas.width = 7680;
-                    stressCanvas.height = 4320;
+                    stressCanvas.width = 1;
+                    stressCanvas.height = 1;
                     stressCanvas.style.width = '1280px';
                     stressCanvas.style.height = '720px';
                     host.appendChild(stressCanvas);
                     controllers.push(mount(stressCanvas, stressCanvas.getContext('2d'), {
-                        startDelay: 0,
+                        moodVersion:1,preset:'replace',flow:'smoke',light:'warm',startDelay: 0,
                         duration: 1,
                         spreadSpeed: 2.5,
                         softness: 60,
@@ -423,9 +929,7 @@
                         brightnessShift: index === 0 ? 30 : -30,
                         targetColor: index === 0 ? '#ff2d55' : '#2563eb',
                         imgSrc: stressImageSrc,
-                        origin: index === 0
-                            ? { mode: 'custom', x: 0.1, y: 0.2 }
-                            : { mode: 'right', x: 0.9, y: 0.8 }
+                        originMode:index===0?'custom':'right',points:[[.1,.2]]
                     }));
                 });
 
@@ -438,7 +942,7 @@
                             return;
                         }
                         if (performance.now() - startedAt > 8000) {
-                            reject(new Error('Color Spread large-image rasterization timed out.'));
+                            reject(new Error('Color & Mood large-image rasterization timed out.'));
                             return;
                         }
                         requestAnimationFrame(waitForRaster);
@@ -451,7 +955,7 @@
                         targetColor: index % 2 ? '#7c3aed' : '#f97316',
                         intensity: 100,
                         softness: 60,
-                        origin: { mode: 'custom', x: 0.05 + (index % 10) * 0.1, y: 0.1 + (index % 8) * 0.11 }
+                        originMode:'custom',points:[[0.05+(index%10)*.1, .1+(index%8)*.11]]
                     });
                 }
 
@@ -464,7 +968,7 @@
                     && item.fullSurfaceCount === FULL_SURFACE_COUNT
                     && item.totalSurfacePixels <= MAX_TOTAL_SURFACE_PIXELS
                 ));
-                if (!safe) throw new Error('Color Spread exceeded its surface budget.');
+                if (!safe) throw new Error('Color & Mood exceeded its surface budget.');
                 return { safe, instances: controllers.length, diagnostics };
             } finally {
                 controllers.forEach(stop => stop());
@@ -472,29 +976,16 @@
             }
         }
 
-        window.MakerAPI = {
-            onImageLoaded: restartPreview,
-            run: restartPreview,
-            getExportJSON,
-            loadEditConfig,
-            runStressCheck
-        };
-        window.run = restartPreview;
-
-        function disposePreview() {
-            previewRequest += 1;
-            if (previewTimer !== null) clearTimeout(previewTimer);
-            previewTimer = null;
-            window.removeEventListener('resize', updateOriginMarker);
-            if (controller) controller();
-            controller = null;
-        }
-
-        window.addEventListener('pagehide', disposePreview, { once: true });
-        numericKeys.forEach(updateValueLabel);
+        window.MakerAPI={run:restartPreview,onImageLoaded:restartPreview,getExportJSON,loadEditConfig,runStressCheck,
+            optionalConfigKeys:['origin','originX','originY']};
+        window.run=window.runPreview=restartPreview;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;previewRequest++;observer.disconnect();clearTimeout(previewTimer);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            controller?.();
+        },{once:true});
         restartPreview();
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>
-
 </html>

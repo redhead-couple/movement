@@ -22,8 +22,8 @@ const desktopApi = Object.freeze({
   listProjects: workspaceId => ipcRenderer.invoke('workspace:list-projects', workspaceId),
   selectWorkspace: workspaceId => ipcRenderer.invoke('workspace:select', workspaceId),
   createWorkspace: name => ipcRenderer.invoke('workspace:create', name),
-  createProject: (workspaceId, title) => (
-    ipcRenderer.invoke('project:create', workspaceId, title)
+  createProject: (workspaceId, title, cover) => (
+    ipcRenderer.invoke('project:create', workspaceId, title, cover)
   ),
   loadProjectFlow: (workspaceId, projectId) => (
     ipcRenderer.invoke('project:load-flow', workspaceId, projectId)
@@ -70,6 +70,9 @@ const desktopApi = Object.freeze({
   importPortableProject: workspaceId => (
     ipcRenderer.invoke('project:import-portable', workspaceId)
   ),
+  storeVoiceClip: (workspaceId, projectId, bytes) => (
+    ipcRenderer.invoke('project:store-voice-clip', workspaceId, projectId, bytes)
+  ),
   listProjectMedia: (workspaceId, projectId, type) => (
     ipcRenderer.invoke('project:list-media', workspaceId, projectId, type)
   ),
@@ -79,6 +82,9 @@ const desktopApi = Object.freeze({
   chooseProjectMedia: (workspaceId, projectId, type) => (
     ipcRenderer.invoke('project:choose-media', workspaceId, projectId, type)
   ),
+  prepareProjectImages: (workspaceId, projectId) => ipcRenderer.invoke('project:prepare-images', workspaceId, projectId),
+  commitProjectImages: (token, ids) => ipcRenderer.invoke('project:commit-images', token, ids),
+  cancelProjectImages: token => ipcRenderer.invoke('project:cancel-images', token),
   trashUnusedMedia: (workspaceId, projectId, type, token) => (
     ipcRenderer.invoke('project:trash-unused-media', workspaceId, projectId, type, token)
   ),

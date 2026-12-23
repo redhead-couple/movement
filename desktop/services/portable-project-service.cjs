@@ -671,6 +671,7 @@ function transformEngineSource(source) {
   return source
     .replace(/^\uFEFF/, '')
     .replace(/^\s*import\s+\{[^}]+\}\s+from\s+["']\.\/effect-media\.js["'];?\s*$/gm, '')
+    .replace(/^\s*import\s+\{[^}]+\}\s+from\s+["'](?:\.\/|\.\.\/effects\/)(?:wipe-mask|slide-motion|movement-sound)\.js["'];?\s*$/gm, '')
     .replace(/^\s*export\s+function\s+/gm, 'function ')
     .replace(/^\s*export\s+const\s+/gm, 'const ')
     .replace(/^\s*export\s+\{[^}]+\};?\s*$/gm, '')
@@ -716,9 +717,14 @@ function inlineEngineRegistry(applicationRoot, folder, names, registryName) {
     }
     const rawSource = fs.readFileSync(enginePath, 'utf8');
     const source = transformEngineSource(rawSource);
-    const inlineSource = effectMediaSource && rawSource.includes('./effect-media.js')
+    let inlineSource = effectMediaSource && rawSource.includes('./effect-media.js')
       ? `${effectMediaSource}\n\n${source}`
       : source;
+    for (const helper of ['wipe-mask.js', 'slide-motion.js', 'movement-sound.js']) {
+      if (!rawSource.includes('/' + helper)) continue;
+      const helperSource = fs.readFileSync(path.join(applicationRoot, 'effects', helper), 'utf8');
+      inlineSource = transformEngineSource(helperSource) + '\n\n' + inlineSource;
+    }
     chunks.push(
       `window.PLAYER_BOOTSTRAP.${registryName}[${JSON.stringify(name)}] = (function () {\n`
       + `${inlineSource}\n`
@@ -742,7 +748,7 @@ function buildPortablePlayerHtml(applicationRoot, flow) {
   const runtimePath = path.join(applicationRoot, 'studio', 'player', 'player-runtime.js');
   const template = fs.readFileSync(templatePath, 'utf8');
   const appCss = fs.readFileSync(cssPath, 'utf8').replace(/<\/style/gi, '<\\/style');
-  const runtime = fs.readFileSync(runtimePath, 'utf8');
+  const runtime = fs.readFileSync(path.join(applicationRoot, 'studio', 'player', 'foreground-text.js'), 'utf8') + '\n' + fs.readFileSync(runtimePath, 'utf8');
   const engines = collectProjectEngines(flow);
   const bootstrap = {
     flowData: flow,
@@ -805,8 +811,89 @@ function buildPortablePlayerHtml(applicationRoot, flow) {
   );
 }
 
-function collectPortableMediaEntries(projectRoot, archiveRoot) {
+function portableMediaPaths(flow) {
+  const paths = new Set();
+  function add(source, folder = '') {
+    if (typeof source !== 'string') return;
+    const local = source.trim().split(/[?#]/, 1)[0].replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+    if (!local || /^(?:\/|[a-z][a-z0-9+.-]*:)/i.test(local)) return;
+    let name;
+    try { name = decodeURIComponent(local); } catch { name = local; }
+    if (name.split('/').some(part => !part || part === '.' || part === '..')) return;
+    const ext = path.posix.extname(name).toLowerCase();
+    const explicit = /^(img|speech|audio)\//.exec(name);
+    if (!explicit && name.includes('/')) return;
+    // In effect configs the player resolves bare images in img/ and bare audio in speech/.
+    const type = explicit?.[1] || folder || (MEDIA_EXTENSIONS.audio.has(ext) ? 'speech' : 'img');
+    if (!MEDIA_EXTENSIONS[type].has(ext) && !(type === 'img' && ext === '.svg')) return;
+    const relative = explicit ? name : type + '/' + name;
+    paths.add(process.platform === 'win32' ? relative.toLowerCase() : relative);
+  }
+  function visitConfig(value) {
+    if (typeof value === 'string') add(value);
+    else if (value && typeof value === 'object') Object.values(value).forEach(visitConfig);
+  }
+  function visitEffect(effect) {
+    if (typeof effect === 'string' && effect.trimStart().startsWith('{')) {
+      try { effect = JSON.parse(effect); } catch { return; }
+    }
+    visitConfig(effect?.config);
+  }
+  add(flow.openingImage, 'img');
+  for (const layer of Array.isArray(flow.globalAudioLayers) ? flow.globalAudioLayers : []) add(layer?.src, 'audio');
+  for (const slide of Array.isArray(flow.slides) ? flow.slides : []) {
+    if (!slide || typeof slide !== 'object') continue;
+    const background = slide.background;
+    add(typeof background === 'string' ? background : background?.src ?? slide.bgImage, 'img');
+    visitEffect(background?.effect ?? slide.bgEffect);
+    const foregrounds = Array.isArray(slide.foregroundLayers) ? slide.foregroundLayers :
+      [{ src: slide.foreground ?? slide.fgImage, effect: slide.fgEffect ?? slide.frEffect }];
+    for (const layer of foregrounds) {
+      if (layer?.kind === 'text') continue;
+      add(layer?.src, 'img');
+      visitEffect(layer?.effect);
+    }
+    if (slide.transitionDraft?.enabled) visitConfig(slide.transitionDraft.config);
+    const layers = Array.isArray(slide?.audioLayers) ? slide.audioLayers : [];
+    if (!layers.length) {
+      add(slide?.speech, 'speech');
+      add(slide?.audio, 'speech');
+    }
+    layers.forEach((layer, index) => add(layer?.src, index === 0 ? 'speech' : 'audio'));
+  }
+  return paths;
+}
+
+function portableAudioPaths(flow) {
+  return new Set([...portableMediaPaths(flow)].filter(relative => !relative.startsWith('img/')));
+}
+
+// Modern Editor saves include the folder. Older files may have a bare name
+// in a sound/global track, and older players looked in speech/ for those too.
+function portablePlaybackFlow(flow, root) {
+  const playback = structuredClone(flow);
+  function qualify(layer, folder) {
+    if (typeof layer?.src !== 'string') return;
+    const src = layer.src.trim();
+    const bare = /^([^/\\:?#]+\.(?:mp3|wav|ogg|m4a|aac|flac))(?:[?#].*)?$/i.exec(src);
+    if (!bare) return;
+    let name;
+    try { name = decodeURIComponent(bare[1]); } catch { name = bare[1]; }
+    if (/[/\\:\x00]/.test(name)) return;
+    if (folder === 'audio' && !fs.existsSync(path.join(root, folder, name)) &&
+        fs.existsSync(path.join(root, 'speech', name))) folder = 'speech';
+    layer.src = folder + '/' + src;
+  }
+  for (const layer of Array.isArray(playback.globalAudioLayers) ? playback.globalAudioLayers : []) qualify(layer, 'audio');
+  for (const slide of Array.isArray(playback.slides) ? playback.slides : []) {
+    if (Array.isArray(slide?.audioLayers)) slide.audioLayers.forEach((layer, i) => qualify(layer, i ? 'audio' : 'speech'));
+  }
+  return playback;
+}
+
+function collectPortableMediaEntries(projectRoot, archiveRoot, flow) {
   const entries = [];
+  const usedMedia = portableMediaPaths(flow);
   for (const type of Object.keys(MEDIA_EXTENSIONS)) {
     const mediaRoot = path.join(projectRoot, type);
     if (!fs.existsSync(mediaRoot)) continue;
@@ -819,10 +906,14 @@ function collectPortableMediaEntries(projectRoot, archiveRoot) {
         );
       }
       if (!entry.isFile()) continue;
+      const relativePath = type + '/' + entry.name;
+      const key = process.platform === 'win32' ? relativePath.toLowerCase() : relativePath;
+      if (type !== 'img' && !usedMedia.has(key)) continue;
       const extension = path.extname(entry.name).toLowerCase();
       if (!MEDIA_EXTENSIONS[type].has(extension)) {
         throw portableError('UNSAFE_MEDIA_TYPE', `Unsupported project media file: ${entry.name}`);
       }
+      if (!usedMedia.delete(key)) continue;
       const filePath = path.join(mediaRoot, entry.name);
       validateExtractedMedia(type, filePath);
       entries.push({
@@ -842,7 +933,8 @@ function createPortableProjectZip({
   serializedFlow,
   destinationPath
 }) {
-  const playerHtml = buildPortablePlayerHtml(applicationRoot, flow);
+  const playbackFlow = portablePlaybackFlow(flow, projectRoot);
+  const playerHtml = buildPortablePlayerHtml(applicationRoot, playbackFlow);
   if (Buffer.byteLength(playerHtml, 'utf8') > MAX_PLAYER_BYTES) {
     throw portableError('PLAYER_TOO_LARGE', 'The generated standalone player is too large.');
   }
@@ -856,7 +948,7 @@ function createPortableProjectZip({
       name: `${archiveRoot}/flow.json`,
       buffer: Buffer.from(serializedFlow, 'utf8')
     },
-    ...collectPortableMediaEntries(projectRoot, archiveRoot)
+    ...collectPortableMediaEntries(projectRoot, archiveRoot, playbackFlow)
   ];
   const archiveSize = writeStoredZip(destinationPath, entries);
   return {
@@ -875,6 +967,7 @@ module.exports = {
   createPortableProjectZip,
   extractPortableMedia,
   normalizePortableArchive,
+  portableAudioPaths,
   portableError,
   validateExtractedMedia,
   writeStoredZip

@@ -248,11 +248,13 @@ test('account settings requests use the existing authentication and password flo
     assert.doesNotMatch(page.html, /bob<&>|bob\+<tag>/);
     php(`$pdo = new PDO('sqlite:' . $argv[1]); $pdo->exec("UPDATE users SET password_hash = '' WHERE id = 2");`, site.database);
     const unavailable = await bob.request('/account-settings.php');
-    assert.match(unavailable.html, /Password login is not available/);
+    assert.equal(unavailable.status, 302);
+    assert.equal(unavailable.headers.location, '/login.php');
     assert.doesNotMatch(unavailable.html, /name="current_password"/);
     await pause(2100);
     const submitted = await bob.request('/account-settings.php', { ...valid(), form_token: token(page, '/account-settings.php'), current_password: 'bob-password' });
-    assert.match(submitted.html, /Password changes are unavailable/);
+    assert.equal(submitted.status, 302);
+    assert.equal(submitted.headers.location, '/login.php');
     assert.equal(hashes()['2'], '');
   });
 

@@ -347,48 +347,6 @@ select:focus-visible {
   gap: 14px;
 }
 
-.first-run-welcome {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  margin-top: 28px;
-  padding: 26px 28px;
-  border: 1px solid rgba(207, 125, 99, 0.34);
-  border-radius: 20px;
-  background:
-    linear-gradient(125deg, rgba(207, 125, 99, 0.13), rgba(255, 255, 255, 0.025) 58%),
-    var(--panel);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16);
-}
-
-.first-run-welcome[hidden] {
-  display: none;
-}
-
-.first-run-welcome__copy {
-  max-width: 680px;
-}
-
-.first-run-welcome h2 {
-  margin: 4px 0 9px;
-  font-size: clamp(22px, 3vw, 30px);
-  font-weight: 500;
-}
-
-.first-run-welcome__copy > p:last-child {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-.first-run-welcome__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
 .library-toolbar {
   display: flex;
   align-items: flex-end;
@@ -922,15 +880,6 @@ select:focus-visible {
     justify-content: flex-start;
   }
 
-  .first-run-welcome {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .first-run-welcome__actions {
-    justify-content: flex-start;
-  }
-
   .library-toolbar {
     align-items: stretch;
     flex-direction: column;
@@ -972,8 +921,6 @@ select:focus-visible {
 
   .workspace-field,
   .workspace-field select,
-  .first-run-welcome__actions,
-  .first-run-welcome__actions .button,
   .page-intro__actions,
   .page-intro__actions .button,
   .heading-actions .button,

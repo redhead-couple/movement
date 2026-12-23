@@ -49,9 +49,10 @@ test('foreground effects must each paint before the incoming slide is ready', as
     preloadEffectAssets: async () => {}, prepareDecodedEffectImages: async () => new Map(),
     loadEffectModule: async () => ({ config: {}, module: { mount: () => () => {} } }),
     waitForVisualPaint: async () => {}, setTimeout, clearTimeout,
+    hasCompositionText: () => false, $: () => null,
   };
   vm.createContext(sandbox);
-  for (const name of ['observeCanvasFirstPaint', 'waitForEffectReady', 'setVisual']) {
+  for (const name of ['createSlidePlaybackClock', 'observeCanvasFirstPaint', 'waitForEffectReady', 'setVisual']) {
     vm.runInContext(runtimeFunction(name), sandbox);
   }
   const layer = { appendChild() {} };
@@ -120,7 +121,8 @@ test('every image-based effect uses the shared decoded-media helper', () => {
   const engines = fs.readdirSync(effectsDirectory)
     .filter(file => file.endsWith('-engine.js'))
     .map(file => ({ file, source: read(path.join('effects', file)) }));
-  const imageEngines = engines.filter(engine => /\.\/effect-media\.js/.test(engine.source));
+  // Procedural effects can import timing helpers without loading any image file.
+  const imageEngines = engines.filter(engine => /\.src\s*=/.test(engine.source));
   const helper = read(path.join('effects', 'effect-media.js'));
 
   assert.ok(imageEngines.length > 0);

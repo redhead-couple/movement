@@ -25,12 +25,12 @@ test('media management shares the project save lock across independent servers a
     const target = path.join(dir, name);
     fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, data);
   }
-  for (const file of ['project-media.php', 'json-maker.php', 'player.php', 'media.php', '404.php', 'not-found.php',
+  for (const file of ['project-media.php', 'json-maker.php', 'player.php', 'media.php', 'server/core/player-image.php', '404.php', 'not-found.php',
     'server/core/app-init.php', 'server/core/auth-check.php', 'server/core/current-user.php',
     'server/core/current-user-record.php', 'server/core/config-loader.php', 'server/core/web-session.php',
     'server/core/security-helpers.php', 'server/core/response.php', 'server/core/project-paths.php',
     'server/core/project-storage.php', 'server/core/media-trash.php', 'templates/media-trash-view.php', 'studio/editor/media-trash-preview.js', 'server/core/storage-quota.php', 'templates/player/player-page-template.php',
-    'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
+    'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other' }));
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development';");
   write('sessions/sess_lockowner', sessionData('owner', 1));

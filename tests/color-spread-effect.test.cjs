@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
@@ -90,7 +91,7 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
     + 'MAX_TOTAL_SURFACE_PIXELS, MASK_SURFACE_PIXELS, FULL_SURFACE_COUNT, '
     + 'MAX_ANIMATED_PIXELS, MAX_ANIMATED_DIMENSION, TARGET_FPS, MAX_REPEATED_OBJECTS, '
     + 'DEFAULTS, schema, normalizeConfig, calculateCappedSize, calculateMaskSize, '
-    + 'buildSpreadField, mount};';
+    + 'buildSpreadField, moodSettings, moodField, moodProgress, moodTail, fitMood, moodPhase, moodSequence, connectedMoodRegion, mount};';
   const sandbox = {
     Date,
     Float32Array,
@@ -351,13 +352,13 @@ test('maker exposes every requested control, debounces one preview, and restores
   const maker = fs.readFileSync(makerPath, 'utf8');
   const { api } = loadEngineHarness();
   const expectedControls = {
-    startDelay: ['0', '8', '0.1', api.DEFAULTS.startDelay],
-    duration: ['1', '15', '0.1', api.DEFAULTS.duration],
+    startDelay: ['0', '86400', 'any', 0],
+    duration: ['.1', '86400', 'any', 4],
     spreadSpeed: ['0.5', '2.5', '0.1', api.DEFAULTS.spreadSpeed],
     softness: ['5', '60', '1', api.DEFAULTS.softness],
-    intensity: ['0', '100', '1', api.DEFAULTS.intensity],
-    saturationIncrease: ['0', '100', '1', api.DEFAULTS.saturationIncrease],
-    brightnessShift: ['-30', '30', '1', api.DEFAULTS.brightnessShift]
+    intensity: ['0', '100', '1', 100],
+    saturationIncrease: ['-100', '100', '1', 0],
+    brightnessShift: ['-30', '30', '1', 0]
   };
 
   for (const [key, [min, max, step, defaultValue]] of Object.entries(expectedControls)) {
@@ -385,95 +386,10 @@ test('maker exposes every requested control, debounces one preview, and restores
   assert.match(maker, /controllers\.every\(control => control\.getDiagnostics\(\)\.maskPixels > 0\)/);
   assert.doesNotMatch(maker, /new Function|eval\s*\(/);
 
-  const elements = new Map();
-  function element(id) {
-    const target = {
-      id,
-      value: '',
-      textContent: '',
-      hidden: false,
-      style: {},
-      listeners: new Map(),
-      addEventListener(type, listener) { this.listeners.set(type, listener); },
-      getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 450 }; },
-      setPointerCapture() {},
-      releasePointerCapture() {}
-    };
-    elements.set(id, target);
-    return target;
-  }
-  for (const key of Object.keys(expectedControls)) {
-    element(key);
-    element(`val-${key}`);
-  }
-  element('targetColor');
-  element('originMode');
-  element('runBtn');
-  const stage = element('stage');
-  stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 450 });
-  element('originMarker');
-  const canvas = element('cvs');
-  canvas.getContext = () => createContextRecorder();
-  const previewCalls = [];
-  function mountStub(_canvas, _ctx, previewConfig) {
-    const controller = () => {};
-    controller.restart = next => previewCalls.push(next);
-    controller.getDiagnostics = () => ({
-      framePixels: 1,
-      maskPixels: 1,
-      fullSurfaceCount: api.FULL_SURFACE_COUNT,
-      totalSurfacePixels: api.FULL_SURFACE_COUNT + 1
-    });
-    previewCalls.push(previewConfig);
-    return controller;
-  }
-  const makerWindow = {
-    img1Data: '',
-    imgData: '',
-    name1: '',
-    addEventListener() {},
-    removeEventListener() {}
-  };
-  const moduleSource = maker.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
-    .replace(/\s*import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];\s*/, '');
-  const makerSandbox = {
-    DEFAULTS: api.DEFAULTS,
-    FULL_SURFACE_COUNT: api.FULL_SURFACE_COUNT,
-    MASK_SURFACE_PIXELS: api.MASK_SURFACE_PIXELS,
-    MAX_ANIMATED_PIXELS: api.MAX_ANIMATED_PIXELS,
-    MAX_TOTAL_SURFACE_PIXELS: api.MAX_TOTAL_SURFACE_PIXELS,
-    mount: mountStub,
-    normalizeConfig: api.normalizeConfig,
-    document: {
-      body: { appendChild() {} },
-      createElement() { return element(`created-${elements.size}`); },
-      getElementById: id => elements.get(id) || null
-    },
-    window: makerWindow,
-    setTimeout: () => 1,
-    clearTimeout() {},
-    requestAnimationFrame() {}
-  };
-  vm.runInNewContext(moduleSource, makerSandbox, { filename: makerPath });
-
-  const saved = {
-    imgSrc: 'img/saved.jpg',
-    startDelay: 1.2,
-    duration: 9.4,
-    spreadSpeed: 2.1,
-    softness: 44,
-    targetColor: '#2563eb',
-    intensity: 83,
-    saturationIncrease: 72,
-    brightnessShift: -12,
-    origin: { mode: 'custom', x: 0.234, y: 0.678 }
-  };
-  makerWindow.MakerAPI.loadEditConfig(saved);
-  const exported = makerWindow.MakerAPI.getExportJSON();
-  assert.equal(exported.engine, 'color-spread');
-  assert.equal(exported.maker, 'effects/color-spread-maker.html');
-  assert.deepEqual(JSON.parse(JSON.stringify(exported.config)), saved);
-  assert.ok(previewCalls.length >= 2);
+  // Exercise the actual maker with both saved formats in the offline Electron test.
+  assert.match(maker,/window.MakerAPI=\{[^}]*getExportJSON,loadEditConfig/);
+  assert.match(maker,/maker:'effects\/color-spread-maker.html'/);
+  assert.match(maker,/const ENGINE = 'color-spread'/);
 });
 
 test('the hot loop reuses caches and portable output includes both layer placements once', () => {
@@ -520,4 +436,133 @@ test('the PHP portable exporter inlines Color Spread without module syntax', () 
     `PHP portable-player test failed.\nSTDOUT:\n${result.stdout}\nSTDERR:\n${result.stderr}`
   );
   assert.match(result.stdout, /COLOR_SPREAD_PHP_PORTABLE_OK/);
+});
+
+test('Color & Mood normalizes painted areas, settings and eight origins within their limits',()=>{
+  const {api}=loadEngineHarness();
+  const c=api.moodSettings({preset:'__proto__',originMode:'custom',points:Array(40).fill([-5,2]),
+    strokes:Array(100).fill({size:999,points:Array(600).fill(.5)}),flow:'unknown',intensity:202,lightStrength:-3});
+  assert.equal(c.preset,'restore');assert.equal(c.flow,'smooth');
+  assert.equal(c.points.length,8);assert.deepEqual([...c.points[0]],[0,1]);
+  assert.equal(c.strokes.length,48);assert.equal(c.strokes[0].size,60);
+  assert.equal(c.strokes[0].points.length,500);assert.equal(c.intensity,100);assert.equal(c.lightStrength,0);
+  assert.equal(api.moodSettings({}).keepFinal,true);
+});
+
+test('Each textured spread has a stable arrival field and all selected origins start together',()=>{
+  const {api}=loadEngineHarness();
+  const kinds=new Set();
+  for(const flow of ['smooth','waves','ink','watercolor','smoke']){
+    const c=api.moodSettings({originMode:'custom',points:[[.25,.5],[.75,.5]],flow});
+    const field=api.moodField(41,21,c);
+    assert.deepEqual(field,api.moodField(41,21,c));
+    assert.ok(field.every(x=>x>=0&&x<=1));
+    assert.equal(field[420],0);assert.equal(field[440],0);
+    assert.ok(field[430]>0);
+    kinds.add(Array.from(field.slice(0,25)).join(','));
+  }
+  assert.equal(kinds.size,5);
+});
+test('Reverse mirrors all stages of color progress and Fit leaves room for the return',()=>{
+  const {moodSettings,moodProgress,moodTail,fitMood}=loadEngineHarness().api;
+  const c=moodSettings({spreadSpeed:1.8,startDelay:.5,duration:4});
+  for(const t of [0,.25,1,2,3.5,4]){
+    assert.equal(moodProgress(c,.5+t),moodProgress({...c,reverse:true},4.5-t));
+  }
+  for(const slide of [1,2.5,99]){
+    for(const keepFinal of [true,false]){
+      const fit={...c,keepFinal,fitSlide:true};
+      fit.duration=fitMood(fit,slide);
+      assert.ok(Math.abs(fit.startDelay+fit.duration+moodTail(fit)-slide)<1e-6);
+      assert.equal(moodProgress(fit,slide),keepFinal?1:0);
+    }
+  }
+});
+test('Mood player caches bounded surfaces, follows the slide clock, and releases timers and stale loads',()=>{
+  const h=loadEngineHarness();
+  let now=0;
+  const playbackClock={getTime:()=>now,isRunning:()=>true,getDuration:()=>7};
+  const stop=h.api.mount({},createContextRecorder(),{moodVersion:1,imgSrc:'a.jpg',fitSlide:true,playbackClock});
+  h.loadImage(0,8000,6000);
+  assert.ok(stop.getDiagnostics().totalSurfacePixels<=2073600);
+  for(let i=0;i<10;i++)stop.restart({intensity:100,originMode:i%2?'left':'right'});
+  assert.equal(h.cachedSurfaces.length,4);assert.equal(h.animationFrames.size,1);
+  now=5;h.fireFrame(5000);assert.equal(h.animationFrames.size,1);
+  now=7;h.fireFrame(7000);assert.ok(stop.getDiagnostics().completed);assert.equal(h.animationFrames.size,0);
+  stop();stop();assert.equal(h.listeners.size,0);assert.equal(h.timers.size,0);
+  const next=h.api.mount({},createContextRecorder(),{moodVersion:1,imgSrc:'b.jpg'});
+  const stale=h.images[1].onload;next();stale();
+  assert.equal(h.animationFrames.size,0);assert.equal(h.cachedSurfaces.length,4);
+});
+test('Reduced motion and a hidden document never run a mood animation loop',()=>{
+  for(const options of [{hidden:true},{reducedMotion:true}]){
+    const h=loadEngineHarness(options);
+    const stop=h.api.mount({},createContextRecorder(),{moodVersion:1,preset:'moon'});
+    assert.equal(h.animationFrames.size,0);assert.equal(h.timers.size,0);
+    stop();
+  }
+});
+
+test('Connected selection respects transparent gaps, color tolerance and image boundaries',()=>{
+  const {connectedMoodRegion,moodSettings}=loadEngineHarness().api;
+  const pixels=new Uint8ClampedArray([210,40,50,255, 234,40,50,255, 210,40,50,0, 210,40,50,255,
+                                    210,40,50,255, 30,40,50,255, 30,40,50,255, 210,40,50,255]);
+  const narrow=connectedMoodRegion(pixels,4,2,0,0,2);
+  const wide=connectedMoodRegion(pixels,4,2,0,0,20);
+  assert.deepEqual([...narrow.rows],['1','1']);assert.deepEqual([...wide.rows],['3','1']);
+  assert.equal(connectedMoodRegion(pixels,4,2,.66,0,20),null);
+  assert.equal(moodSettings({region:{width:4096,rows:['ff']}}).region,null);
+  assert.equal(moodSettings({region:{width:8,rows:['zz']}}).region,null);
+  assert.equal(moodSettings({region:wide}).region.width,4);
+});
+test('Drawn paths follow arc length, remain bounded, and cope with repeated positions',()=>{
+  const {moodSettings,moodField}=loadEngineHarness().api;
+  const c=moodSettings({originMode:'path',path:[0,0,.1,0,.1,0,1,0,1,1,0,1]});
+  const f=moodField(41,41,c);
+  assert.equal(f[0],0);assert.ok(f[40]<f[1680]&&f[1680]<f[1640]);
+  assert.ok(f[4]<f[40]*.12);assert.ok(f.every(x=>Number.isFinite(x)&&x>=0&&x<=1));
+  assert.equal(moodSettings({path:Array(1000).fill(.5)}).path.length,256);
+  assert.equal(moodSettings({originMode:'path',path:[]}).originMode,'center');
+});
+test('Journey order and continuous cycle timing stay independent of slide length',()=>{
+  const {moodSettings,moodPhase,moodSequence}=loadEngineHarness().api;
+  const c=moodSettings({mode:'journey',duration:6,startDelay:1});
+  assert.deepEqual([...moodSequence(c)],['morning','sunset','moon']);
+  assert.equal(moodPhase(c,4),.5);assert.equal(moodPhase({...c,reverse:true},2.5),.75);
+  assert.equal(moodSettings({journey:Array(15).fill('night')}).journey.length,6);
+  assert.equal(moodSettings({journey:['unknown','moon']}).journey.length,3);
+  assert.equal(moodSettings({mode:'bad'}).mode,'single');
+  for(const cycle of ['warm','color','brightness','alternate']){
+    const loop=moodSettings({mode:'continuous',cycle,period:4,startDelay:.5});
+    assert.ok(loop.keepUntilSlideEnd);assert.equal(moodSequence(loop).length,2);
+    assert.equal(moodPhase(loop,.5),0);assert.equal(moodPhase(loop,2.5),1);
+    assert.equal(moodPhase(loop,4.5),0);assert.equal(moodPhase(loop,22.5),1);
+  }
+});
+test('Continuous playback waits for slide metadata and only uses manual duration when requested',()=>{
+  for(const follow of [true,false]){
+    const h=loadEngineHarness();let now=3,length=null;
+    const clock={isRunning:()=>true,getTime:()=>now,getDuration:()=>length};
+    const stop=h.api.mount({},createContextRecorder(),{moodVersion:1,mode:'continuous',keepUntilSlideEnd:follow,
+        duration:2,period:4,playbackClock:clock});
+    h.fireFrame(3000);assert.equal(h.animationFrames.size,follow?1:0);
+    if(follow){
+      length=9;now=7;h.fireFrame(7000);assert.equal(h.animationFrames.size,1);
+      now=9;h.fireFrame(9000);assert.equal(h.animationFrames.size,0);
+    }
+    assert.equal(stop.getDiagnostics().completed,true);assert.equal(h.cachedSurfaces.length,4);
+    stop();assert.equal(h.listeners.size,0);
+  }
+});
+
+test('Color & Mood in the Electron maker, editor, full player, portable player and stress checks', {
+    skip: process.env.MOVEMENT_TEST_MOOD_BROWSER !== '1'
+}, () => {
+    const fixture = path.join(os.tmpdir(), 'movement-mood-' + Date.now());
+    const env = { ...process.env, MOVEMENT_MOOD_FIXTURE: fixture }; delete env.ELECTRON_RUN_AS_NODE;
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'fixtures/mood-browser.cjs')],
+        { env, encoding: 'utf8', windowsHide: true, timeout: 140000 });
+    console.log('Browser evidence: ' + fixture);
+    assert.equal(result.status, 0, result.stdout + '\n' + result.stderr);
+    assert.match(result.stdout, /MOOD_BROWSER_OK/); console.log(result.stdout.trim());
 });

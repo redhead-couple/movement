@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Slide &amp; Push Transition</title>
+<link rel="stylesheet" href="../studio/maker/maker-theme.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323;color:#f0f7ff}
+.sidebar{padding:14px;gap:12px;background:#122036;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+main{display:flex;flex-direction:column;gap:12px;padding:15px;min-width:0;min-height:0}
+h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+summary{cursor:pointer}summary::marker{color:#64e7db}
+.group{border:1px solid #314560;background:#0d192c;border-radius:11px;padding:12px}
+.row,.bar{display:flex;gap:7px;align-items:center}
+.row>*{flex:1;min-width:0}
+.bar{justify-content:space-between;flex-wrap:wrap}
+label,p{font-size:13px;color:#c8d5e7;line-height:1.4}
+label{align-items:center;margin:10px 0 4px;gap:6px}
+button,select,input{accent-color:#64e7db;font-family:inherit}
+button,select,input[type=number]{background:#192d49;border:1px solid #405778;border-radius:7px;padding:8px;color:#f4f8ff;font-size:13px;margin:0}
+button:hover:not(:disabled){background:#254875}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+button.run{background:#2260df;border-color:#508cff}
+:focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+select{width:auto;max-width:66%}
+input[type=number]{width:84px}
+input[type=range]{margin:0}
+input[type=color]{width:54px;height:30px;background:none;border:0;cursor:pointer}
+output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
+.check{justify-content:flex-start;cursor:pointer}
+#stage{position:relative;aspect-ratio:16/9;width:min(100%,120vh);overflow:hidden;border-radius:10px;background:#091327}
+#zone{display:flex;flex:1;align-items:center;justify-content:center;overflow:hidden}
+.slide{position:absolute;inset:0;width:100%;height:100%}
+.slide canvas{width:100%;height:100%;max-width:none;max-height:none;box-shadow:none}
+#runBtn{margin-top:9px}
+#hint,#note{font-size:13px;margin-top:8px}
+#hint{text-align:center}
+@media(max-width:800px){body{grid-template-columns:255px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:9px}}
+#slideOptions p{font-size:12px;margin-top:6px;color:#b7cde7}
+#slideOptions p:empty{display:none}
+#pathTools,#soundPicker{border-top:1px solid #314560;margin-top:10px;padding-top:8px}
+#pathTools button,#soundTools button{padding:7px 4px;font-size:12px}
+#soundTools .row{margin-top:6px}
+#pathSurface svg{display:block}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+    <h2>Slide &amp; Push</h2>
+    <section class="group">
+        <h3>Transition</h3>
+        <label for="style">Style<select id="style"></select></label>
+        <label for="direction">Direction<select id="direction">
+            <option value="left">← Left</option><option value="right">→ Right</option>
+            <option value="up">↑ Up</option><option value="down">↓ Down</option>
+            <option value="up-left">↖ Up left</option><option value="up-right">↗ Up right</option>
+            <option value="down-left">↙ Down left</option><option value="down-right">↘ Down right</option>
+        </select></label>
+        <label for="duration">Duration (seconds)<input id="duration" type="number" min=".1" max="10" step="any" value="1.5"></label>
+        <label class="check"><input type="checkbox" id="reverse">Reverse direction</label>
+        <label class="check"><input type="checkbox" id="pauseHalf">Pause halfway</label>
+        <div id="position" hidden><label for="stopAt">Pause position<output id="stopValue"></output></label>
+        <input type="range" min="5" max="95" value="50" id="stopAt"></div>
+        <label id="holdRow" for="hold">Hold (seconds)<input type="number" id="hold" min="0" max="8" step="any"></label>
+        <button class="run" id="runBtn">▶ Replay</button>
+        <p id="note">The incoming slide appears automatically. The pause is included in the duration.</p>
+    </section>
+    <details class="group">
+        <summary>Advanced</summary>
+        <label for="ease">Motion<select id="ease">
+            <option value="smooth">Smooth</option><option value="linear">Constant</option>
+            <option value="in">Accelerate</option><option value="out">Slow down</option>
+            <option value="bounce">Bounce</option><option value="settle">Gentle settle</option>
+        </select></label>
+        <div id="depthTools">
+            <label for="depth">Depth<output id="depthValue"></output></label>
+            <input type="range" id="depth" min="0" max="100" value="55">
+        </div>
+        <div id="slideOptions"></div>
+        <label for="transitionName">Name</label>
+        <input id="transitionName" type="text" value="Slide &amp; Push">
+    </details>
+    <button id="downloadBtn">Use transition</button>
+</aside>
+<main>
+    <div class="bar"><span>Outgoing slide</span><span>Incoming slide</span></div>
+    <div id="zone">
+        <div id="stage">
+            <div id="before" class="slide"><canvas width="800" height="450"></canvas></div>
+            <div id="after" class="slide"><canvas width="800" height="450"></canvas></div>
+        </div>
+    </div>
+    <p id="hint"></p>
+</main>
+<script type="module">
+import { slideControls } from '../effects/slide-controls.js';
+import { runTransition } from './slide-push-engine.js';
+import { SLIDE_STYLES, slideSettings } from '../effects/slide-motion.js';
+const ENGINE='slide-push',MAKER='transitions/slide-push-maker.html';
+const $=id=>document.getElementById(id),stage=$('stage'),before=$('before'),after=$('after');
+let cfg=slideSettings({paper:1},true),stop=null,delay=null;
+const extras=slideControls({
+    stage,transition:true,
+    change(patch,key){
+        cfg=slideSettings({...cfg,...patch},true);fields();
+        clearTimeout(delay);
+        if(!extras.drawing&&key!=='sound')delay=setTimeout(play,100);
+    },
+    begin(){
+        cancel();before.style.opacity='1';after.style.opacity='0';
+        $('hint').textContent='Draw your entrance path toward the center. Press Escape to cancel.';
+    },
+    finish(){fields();play();}
+});
+for(const [key,title] of Object.entries(SLIDE_STYLES))$('style').add(new Option(title,key));
+function landscape(pane,warm){
+    const g=pane.firstElementChild.getContext('2d');
+    const sky=g.createLinearGradient(0,0,0,365);
+    sky.addColorStop(0,warm?'#a54778':'#183a70');sky.addColorStop(1,warm?'#ffce84':'#8bded9');
+    g.fillStyle=sky;g.fillRect(0,0,800,450);
+    g.fillStyle=warm?'#ffe8a6':'#d2f5ff';g.beginPath();g.arc(warm?555:238,135,61,0,2*Math.PI);g.fill();
+    for(let i=0;i<3;i++){
+        g.fillStyle=(warm?['#bc5560','#84385a','#4b2448']:['#337c99','#155674','#0a3251'])[i];
+        g.beginPath();g.moveTo(0,450);
+        for(let x=0;x<=800;x+=8)g.lineTo(x,246+64*i+46*Math.sin(x/103+3*i)+24*Math.sin(x/55+i));
+        g.lineTo(800,450);g.fill();
+    }
+}
+landscape(before,false);landscape(after,true);
+let realSlides=false,closed=false;
+async function loadPictures(){
+    try{
+        const pair=window.top?.getTransitionPreviewPictures?.();
+        if(!pair?.[0]?.length||!pair[1]?.length)return;
+        const scenes=await Promise.all(pair.map(async sources=>{
+            const canvas=document.createElement('canvas');canvas.width=800;canvas.height=450;
+            const ctx=canvas.getContext('2d');
+            ctx.fillStyle='#000';ctx.fillRect(0,0,800,450);
+            for(const src of sources){
+                const url=new URL(src,location.href);
+                if(!['data:','blob:','movement-project:'].includes(url.protocol)&&
+                    (location.origin==='null'||url.origin!==location.origin))return null;
+                const img=new Image();img.src=url.href;await img.decode();
+                if(closed)return null;
+                const scale=Math.min(800/img.naturalWidth,450/img.naturalHeight);
+                const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+                ctx.drawImage(img,(800-w)/2,(450-h)/2,w,h);
+            }
+            return canvas;
+        }));
+        if(closed||!scenes.every(Boolean))return;
+        for(const [i,slide] of [before,after].entries())slide.firstElementChild.replaceWith(scenes[i]);
+        realSlides=true;fields();play();
+    }catch{/* Keep the sample scenes when a project image is missing. */}
+}
+function fields(){
+    extras.update(cfg);
+    for(const id of ['style','duration','hold','direction','depth','ease'])$(id).value=cfg[id];
+    $('pauseHalf').checked=cfg.pauseHalf;$('holdRow').hidden=!cfg.pauseHalf;$('hold').max=cfg.duration*.8;
+    $('reverse').checked=cfg.reverse;
+    $('position').hidden=!cfg.pauseHalf;$('stopAt').value=Math.round(cfg.stopAt*100);
+    $('stopValue').textContent=$('stopAt').value+'%';
+    $('pauseHalf').parentElement.lastChild.textContent=cfg.stopAt===.5?'Pause halfway':'Pause at '+$('stopAt').value+'%';
+    $('depthTools').hidden=['push','panorama'].includes(cfg.style);$('depthValue').textContent=cfg.depth+'%';
+    $('hint').textContent=realSlides?'Your slide pictures · Still preview':'Sample preview · Playback uses your slides';
+}
+function cancel(){clearTimeout(delay);stop?.();stop=null;}
+function play(audible=false){
+    if(extras.drawing)return;
+    cancel();
+    if(audible===true)extras.silence();
+    before.style.opacity='1';after.style.opacity='1';
+    stop=runTransition({root:stage,outgoing:before,incoming:after,config:audible===true?cfg:{...cfg,sound:null},onComplete:()=>{before.style.opacity='0';}});
+}
+for(const id of ['style','duration','direction','pauseHalf','hold','reverse','depth','ease','stopAt']){
+    const el=$(id);
+    function change(){
+        const value=id==='stopAt'?Number(el.value)/100:el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?Number(el.value):el.value;
+        extras.cancel();
+        cfg=slideSettings({...cfg,[id]:value,...(id==='style'&&value==='page'?{paper:1}:{})},true);fields();
+        clearTimeout(delay);delay=setTimeout(play,100);
+    }
+    if(el.type==='range')el.oninput=change;else el.onchange=change;
+}
+function loadEditConfig(input){cfg=slideSettings(input,true);fields();play();}
+function getExportJSON(){
+    return {version:1,enabled:true,engine:ENGINE,maker:MAKER,name:$('transitionName').value.trim()||'Slide & Push',
+        config:slideSettings(cfg,true)};
+}
+$('runBtn').onclick=()=>play(true);
+$('downloadBtn').onclick=()=>{
+
+    if(extras.drawing||extras.busy){$('hint').textContent='Finish the entrance path or wait for the sound clip.';return;}
+    const data=getExportJSON();
+    if(parent!==window)parent.postMessage(data,'*');
+    else{
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+        a.download='slide-push.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+};
+window.addEventListener('message',e=>{if(e.source===parent&&e.data==='trigger_apply')$('downloadBtn').click();});
+window.addEventListener('pagehide',()=>{closed=true;extras.dispose();cancel();},{once:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)extras.silence();});
+window.MakerAPI={run:play,replay:()=>play(true),getExportJSON,loadEditConfig};
+try{
+    const stored=JSON.parse(sessionStorage.getItem('transitionEditData'));
+    if(stored?.engine===ENGINE&&new URLSearchParams(location.search).get('mode')==='edit'){
+        $('transitionName').value=stored.name||'Slide & Push';cfg=slideSettings(stored.config,true);
+    }
+}catch{}
+fields();play();loadPictures();
+</script>
+</body>
+</html>

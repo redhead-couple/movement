@@ -1,136 +1,949 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <base href="../">
-    <title>Morph/Dissolve Maker</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Morph Studio</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <link rel="stylesheet" href="studio/maker/zoom-preview.css">
+    <style>
+        body { grid-template-columns: min(300px,38vw) minmax(0,1fr); }
+        .sidebar { padding:16px; gap:12px; }
+        h2 { margin:0; font-size:1.3rem; }
+        .hint, #notice { font-size:.83rem; line-height:1.45; margin:8px 0 0; color:#cbd5e1; }
+        #stage { padding:16px; gap:12px; }
+        #swapStartEnd { display:flex; align-items:center; gap:6px; }
+        #viewport { min-height:0; flex:1; width:100%; position:relative; display:flex; gap:8px; }
+        .pane { min-width:0; flex:1; display:flex; flex-direction:column; }
+        .caption { text-align:center; margin:0; color:#bfdbfe; font-size:.82rem; }
+        .scroll { position:relative; flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
+        .picture { position:absolute; background:#090f19; box-shadow:0 0 0 1px #64748b; }
+        .picture.cropped { overflow:hidden; }
+        #otherCanvas { display:block; width:100%; height:100%; max-width:none; max-height:none; box-shadow:none; }
+        .pane .picture .pin { font-size:clamp(10px,1.2vw,12px); }
+        #viewport.dual .pin { width:20px; height:20px; border-width:1px; }
+        .pins { position:absolute; touch-action:none; cursor:crosshair; }
+        #editBar { display:flex; align-items:center; gap:5px; justify-content:center; flex-wrap:wrap; }
+        #editBar button { width:auto; margin:0; padding:6px 9px; font-size:.82rem; background:#334155; }
+        #editBar button[aria-pressed=true] { background:#1d4ed8; }
+        #editBar .separator { width:1px; height:20px; margin:0 3px; background:#475569; }
+        #viewReset { min-width:54px; font-variant-numeric:tabular-nums; }
+        #advanced summary, #facePicker summary { cursor:pointer; font-weight:bold; font-size:.9rem; }
+        #advanced h4 { margin-top:16px; }
+        #advanced button[aria-pressed=false] { background:#334155; }
+        #advanced label { gap:5px; align-items:center; }
+        #advanced label:has(input) { justify-content:flex-start; cursor:pointer; }
+        #facePicker { margin-top:10px; }
+        .faces { display:flex; gap:4px; }
+        .faces button { background:#334155; max-width:54px; padding:2px; border:2px solid transparent; }
+        .faces button[aria-pressed=true] { border-color:#fbbf24; }
+        .faces canvas { width:100%; max-width:none; height:auto; display:block; box-shadow:none; }
+        .pin { width:24px; height:24px; border-radius:50%; background:#1d4ed8; color:white;
+            position:absolute; transform:translate(-50%,-50%); margin:0; padding:0; border:2px solid white;
+            box-shadow:0 1px 6px #000b; font-size:.78rem; touch-action:none; cursor:grab; }
+        .pin[aria-pressed="true"] { background:#fbbf24; color:#111827; z-index:1; }
+        .pin:active { cursor:grabbing; }
+        .pins .pin.limited, #pairList button.limited { background:#be123c; color:white; outline:2px solid #fda4af; }
+        #limitHint { position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:max-content;
+            max-width:90%; margin:0; padding:5px 10px; font-size:.84rem; line-height:1.35; text-align:center;
+            border-radius:6px; background:#881337; color:white; pointer-events:none; z-index:2; }
+        #followLabel { justify-content:flex-start; align-items:center; gap:6px; cursor:pointer; }
+        #n-followPoints { margin:0; accent-color:#3b82f6; }
+        .pin:focus-visible { outline:3px solid #60a5fa; outline-offset:2px; }
+        #timeline { display:flex; align-items:center; gap:14px; width:min(100%,600px); }
+        #timeline label { margin:0; }
+        #n-scrub { flex:1; margin:0; min-width:50px; }
+        #timeline button { width:auto; margin:0; background:#334155; }
+        #progress { color:#bfdbfe; min-width:41px; font-variant-numeric:tabular-nums; }
+        #guide { margin:0; color:#dbeafe; text-align:center; max-width:620px; line-height:1.4; font-size:.9rem; }
+        #notice { color:#fcd34d; }
+        .images { display:flex; flex-direction:column; gap:10px; }
+        .images label { margin:0 0 4px; color:#bfdbfe; font-weight:bold; }
+        .row { display:flex; gap:6px; }
+        .row button { margin:0; font-size:.82rem; }
+        .secondary { background:#334155; }
+        button:disabled { opacity:.48; cursor:default; }
+        #duration { box-sizing:border-box; border:1px solid #64748b; border-radius:5px; padding:7px;
+            width:100%; font:inherit; background:#020617; color:white; }
+        #pairList { display:flex; flex-wrap:wrap; gap:5px; margin:10px 0; }
+        #pairList button { margin:0; padding:4px; width:28px; background:#334155; }
+        #pairList button[aria-pressed="true"] { background:#fbbf24; color:#111827; }
+        #pairCount { color:#93c5fd; float:right; }
+        #pairControls h4 { margin-top:14px; }
+        #matchStatus { color:#bfdbfe; }
+        #detail { margin-top:10px; }
+        #detail canvas { display:block; width:100%; height:auto; }
+        #detail div { display:flex; text-align:center; font-size:.78rem; color:#bfdbfe; margin-top:4px; }
+        #detail span { flex:1; }
+        #confirmMatch { padding:10px; margin-top:8px; background:#1e293b; border-radius:6px; }
+        #confirmMatch p { margin:0 0 8px; }
+        #clearPoints { margin:6px 0 0; padding:5px; background:transparent; color:#bfdbfe; }
+        #reference { display:block; margin:10px auto; width:100%; max-width:210px; height:auto; box-shadow:0 0 0 1px #64748b; }
+        #imageGroup input { display:none; }
+        #empty { position:absolute; inset:0; display:grid; place-content:center; text-align:center; color:#94a3b8; padding:12px; }
+        @media(max-width:820px),(max-height:470px) {
+            #stage,.sidebar { padding:9px; gap:8px; }
+            .preview-modes { gap:5px; }
+            .preview-modes button, #swapStartEnd { min-width:0; padding:6px; font-size:.8rem; }
+            #timeline { gap:6px; }
+            #guide { font-size:.8rem; }
+            .row { flex-wrap:wrap; }
+        }
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Morph Studio</h2>
-
-        <div class="group">
-            <h4>1. Images</h4>
-            <label>Image 1 (Start)</label>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="img1Input" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="openMediaLibrary('img', 'img1')" style="margin: 0;">Browse Lib</button>
+    <aside class="sidebar">
+        <h2>Morph Studio</h2>
+        <div class="group images" id="imageGroup">
+            <div id="slot1">
+                <label id="label1" for="img1Input">Start image</label>
+                <input type="file" id="img1Input" accept="image/*">
+                <div class="row">
+                    <button type="button" onclick="openMediaLibrary('img','img1')">Library</button>
+                    <button type="button" class="secondary" onclick="document.getElementById('img1Input').click()">Import</button>
+                </div>
+                <div id="overrideContainer1"></div>
             </div>
-            <div id="overrideContainer1"></div>
-
-
-            <label style="margin-top:10px; color:#38bdf8;">Image 2 (End)</label>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="img2Input" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="openMediaLibrary('img', 'img2')" style="margin: 0;">Browse Lib</button>
+            <div id="slot2">
+                <label id="label2" for="img2Input">End image</label>
+                <input type="file" id="img2Input" accept="image/*">
+                <div class="row">
+                    <button type="button" onclick="openMediaLibrary('img','img2')">Library</button>
+                    <button type="button" class="secondary" onclick="document.getElementById('img2Input').click()">Import</button>
+                </div>
+                <div id="overrideContainer2"></div>
             </div>
-            <div id="overrideContainer2"></div>
-
         </div>
-
         <div class="group">
-            <button id="runBtn" class="run">▶ Play Morph</button>
+            <h4>Motion</h4>
+            <label for="method">Method</label>
+            <select id="method">
+                <option value="points">Matched points</option>
+                <option value="dissolve">Dissolve &amp; zoom</option>
+            </select>
+            <div id="pairControls">
+                <h4>Point pairs <span id="pairCount"></span></h4>
+                <div class="row">
+                    <button type="button" id="autoMatchBtn">Auto Match</button>
+                    <button type="button" id="adjustPoints" class="secondary">Adjust Points</button>
+                </div>
+                <div id="confirmMatch" hidden>
+                    <p class="hint" id="confirmText"></p>
+                    <div class="row">
+                        <button type="button" id="confirmAction"></button>
+                        <button type="button" class="secondary" id="cancelAction">Cancel</button>
+                    </div>
+                </div>
+                <p id="matchStatus" class="hint" role="status"></p>
+                <details id="facePicker" hidden>
+                    <summary>Choose faces</summary>
+                    <div id="faces"></div>
+                    <button type="button" id="useFaces">Match selected faces</button>
+                </details>
+                <div id="detail" hidden>
+                    <canvas id="closeUp" width="456" height="160" aria-label="Selected feature in Start and End"></canvas>
+                    <div><span>Start</span><span>End</span></div>
+                </div>
+                <p class="hint" id="tips">Drag a number in Start or End to adjust it. Click the same feature in both images to add a pair.</p>
+                <label id="followLabel"><input type="checkbox" id="n-followPoints" checked>Move nearby points gently</label>
+                <canvas id="reference" hidden aria-label="Previous image with the first point marked"></canvas>
+                <div id="pairList" role="group" aria-label="Select a point pair"></div>
+                <div class="row">
+                    <button id="addPair" type="button">Add pair</button>
+                    <button id="removePair" type="button" class="secondary">Remove</button>
+                </div>
+                <button type="button" id="clearPoints">Clear Points</button>
+            </div>
+            <div id="depth" hidden>
+                <label for="zoomAmount">Depth / zoom <span id="val-zoomAmount" class="val"></span></label>
+                <input type="range" id="zoomAmount" min="0" max="0.5" step="0.01" value="0.1">
+                <p class="hint">Set zoom to zero for a simple dissolve.</p>
+            </div>
+            <p id="notice" role="alert"></p>
         </div>
-
         <div class="group">
-            <h4>2. Timing</h4>
-            <label>Duration (Sec) <span id="val-duration"></span></label>
-            <input type="range" id="duration" min="0.5" max="10.0" step="0.5" value="3.0">
-
-            <label>Start Delay (Sec) <span id="val-startDelay"></span></label>
-            <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.0">
+            <h4>Animation</h4>
+            <label for="duration">Duration (seconds)</label>
+            <input type="number" id="duration" min="0.1" max="86400" step="any" value="3">
+            <label for="startDelay">Delay (seconds) <span id="val-startDelay" class="val"></span></label>
+            <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0">
+            <label for="easing">Easing</label>
+            <select id="easing"><option value="smooth">Smooth</option><option value="linear">Linear</option></select>
         </div>
-
+        <details class="group" id="advanced">
+            <summary>Advanced</summary>
+            <div id="shapeControls">
+                <label for="morphStrength">Morph strength <span class="val" id="val-morphStrength"></span></label>
+                <input id="morphStrength" type="range" min="0" max="1" step=".01" value="1">
+                <label><input type="checkbox" id="protectBackground">Protect background</label>
+                <p class="hint">Keep the area around the matched points steady as they move.</p>
+            </div>
+            <h4>Image blend</h4>
+            <label for="blendStart">Start blending <span class="val" id="val-blendStart"></span></label>
+            <input id="blendStart" type="range" min="0" max=".99" step=".01" value="0">
+            <label for="blendEnd">Finish blending <span class="val" id="val-blendEnd"></span></label>
+            <input id="blendEnd" type="range" min=".01" max="1" step=".01" value="1">
+            <p class="hint">A shorter blend near the middle can reduce double images.</p>
+            <h4>Animation zoom &amp; pan</h4>
+            <div class="row">
+                <button type="button" id="cameraStart">Start</button>
+                <button type="button" id="cameraEnd">End</button>
+            </div>
+            <div id="controlsStart">
+                <label for="zoomStart">Zoom <span class="val" id="val-zoomStart"></span></label>
+                <input id="zoomStart" type="range" min="1" max="5" step=".05" value="1">
+                <label for="xStart">Pan X <span class="val" id="val-xStart"></span></label>
+                <input id="xStart" type="range" min="0" max="1" step=".01" value=".5">
+                <label for="yStart">Pan Y <span class="val" id="val-yStart"></span></label>
+                <input id="yStart" type="range" min="0" max="1" step=".01" value=".5">
+            </div>
+            <div id="controlsEnd">
+                <label for="zoomEnd">Zoom <span class="val" id="val-zoomEnd"></span></label>
+                <input id="zoomEnd" type="range" min="1" max="5" step=".05" value="1">
+                <label for="xEnd">Pan X <span class="val" id="val-xEnd"></span></label>
+                <input id="xEnd" type="range" min="0" max="1" step=".01" value=".5">
+                <label for="yEnd">Pan Y <span class="val" id="val-yEnd"></span></label>
+                <input id="yEnd" type="range" min="0" max="1" step=".01" value=".5">
+            </div>
+            <button type="button" id="resetCamera" class="secondary">Reset zoom &amp; pan</button>
+            <p class="hint">Use zoom above 100% to pan. The − and + buttons above the preview only magnify the editor.</p>
+        </details>
         <div class="group">
-            <h4>3. Style</h4>
-            <label>Depth / Zoom <span id="val-zoomAmount"></span></label>
-            <div style="font-size:0.75rem; color:#64748b; margin-bottom:4px;">0 = Simple Fade, 0.5 = High Motion</div>
-            <input type="range" id="zoomAmount" min="0" max="0.5" step="0.01" value="0.1">
-        </div>
-
-        <div class="group">
-            <h4>4. Export</h4>
+            <label for="filename">File name</label>
             <input type="text" id="filename" value="morph-effect.json">
-            <button id="downloadBtn">Download Effect</button>
+            <button id="downloadBtn" type="button">Download Effect</button>
         </div>
-    </div>
+    </aside>
 
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+    <main class="preview" id="stage">
+        <div class="preview-modes" role="group" aria-label="Morph preview controls">
+            <button id="startBtn" type="button" aria-pressed="true">Start</button>
+            <button id="endBtn" type="button" aria-pressed="false">End</button>
+            <button id="swapStartEnd" type="button" title="Reverse the images and all point pairs">Reverse ⇄</button>
+            <button id="runBtn" type="button" aria-pressed="false">Play Animation</button>
+        </div>
+        <div id="editBar" role="group" aria-label="Editing tools">
+            <button id="undo" type="button" title="Undo (Ctrl+Z)">↶ Undo</button>
+            <button id="redo" type="button" title="Redo (Ctrl+Y)">↷ Redo</button>
+            <span class="separator"></span>
+            <button id="togglePoints" type="button">Hide points</button>
+            <button id="compare" type="button" aria-pressed="false">Side by side</button>
+            <span class="separator"></span>
+            <button type="button" id="viewOut" aria-label="Zoom out in editor">−</button>
+            <button type="button" id="viewReset" title="Fit images to editor">100%</button>
+            <button type="button" id="viewIn" aria-label="Zoom in for editing only">+</button>
+        </div>
+        <p id="guide" role="status"></p>
+        <div id="viewport">
+            <div id="mainPane" class="pane">
+                <p class="caption" id="mainCaption" hidden></p>
+                <div class="scroll">
+                    <div id="picture" class="picture" hidden>
+                        <canvas id="cvs" aria-label="Morph preview"></canvas>
+                        <div id="pins" class="pins" hidden></div>
+                    </div>
+                </div>
+            </div>
+            <div id="otherPane" class="pane" hidden>
+                <p class="caption" id="otherCaption"></p>
+                <div class="scroll">
+                    <div id="otherPicture" class="picture">
+                        <canvas id="otherCanvas" aria-label="Other endpoint"></canvas>
+                        <div id="otherPins" class="pins" hidden></div>
+                    </div>
+                </div>
+            </div>
+            <p id="empty">Choose a Start image and an End image.</p>
+            <p id="limitHint" role="status" hidden>Movement limit reached. Drag back or sideways.</p>
+        </div>
+        <div id="timeline">
+            <label for="n-scrub">Preview</label>
+            <input id="n-scrub" type="range" min="0" max="100" value="0" step="1">
+            <output id="progress" for="n-scrub">0%</output>
+            <button type="button" id="half">Halfway</button>
+        </div>
+    </main>
     <script type="module">
-        // ENGINE PATH
-        const ENGINE_PATH = '/effects/morph-engine.js';
+        import { mount, morphSettings, morphMesh, morphFaceSupport, morphCamera, MAX_PAIRS } from '/effects/morph-engine.js';
+        import { matchMorphImages, createMorphDrag } from '/studio/maker/morph-match.js';
+        import { detectFaces, facePairs, faceThumbnail, landmarkLabel, closeMorphDetector } from '/studio/maker/morph-faces.js';
+
         const ENGINE = 'morph';
-        import { mount } from '/effects/morph-engine.js'; // Relative for local preview
+        const el = id => document.getElementById(id);
+        const canvas = el('cvs'), pins = el('pins'), other = el('otherPins');
+        let cfg = morphSettings({method:'points', easing:'smooth'});
+        cfg.autoMatch = true;
+        let sources = null, pendingMatch = true, matchStatus = '', action = null;
+        let job = null, aspects;
+        let loading, loaded;
+        let imageA, imageB;
+        let controller, lastA, lastB, timer, disposed = false;
+        let t = 0, selected = -1, halfPair = null, drag = null, available = [false,false];
+        const both = () => available[0] && available[1];
+        let compare=false, visible=true, viewZoom=1, cameraEnd=false;
+        let groups=null, choice=[0,0], shownGroups, shownReverse;
+        const endpoint = () => t===0 || t===1;
+        const split = () => compare && endpoint() && both() && cfg.method==='points';
+        const side = (layer=pins) => Number(((t === 1) !== cfg.reverse) !== (layer===other));
+        const keys = (layer=pins) => side(layer) ? ['u','v'] : ['x','y'];
+        const undo=[], redo=[];
+        let changing=null;
+        const snapshot=()=>({cfg:structuredClone(cfg),selected,matchStatus});
+        function remember(field=null) {
+            if (field && changing===field) return;
+            changing=field;
+            undo.push(snapshot());
+            if (undo.length>60) undo.shift();
+            redo.length=0;
+            historyButtons();
+        }
+        function historyButtons() {
+            el('undo').disabled=!undo.length || !!job || !!drag;
+            el('redo').disabled=!redo.length || !!job || !!drag;
+        }
+        function restore(from,to) {
+            if (!from.length || job || drag) return;
+            to.push(snapshot());
+            ({cfg,selected,matchStatus}=from.pop());
+            choice=cfg.faceChoice?.slice() || [0,0];
+            pendingMatch=false;
+            changing=null;
+            labels();
+            show(t===null?0:t);
+            pins.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        function resetEdits() {
+            undo.length=redo.length=0;
+            changing=groups=shownGroups=null;
+            choice=cfg.faceChoice?.slice() || [0,0];
+            el('faces').replaceChildren();
+            el('facePicker').open=false;
+        }
 
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanup = null;
-
-        const cfg = { duration: 3.0, startDelay: 0.0, zoomAmount: 0.1 };
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
+        function layout() {
+            const w=canvas.width, h=canvas.height;
+            for (const layer of split() ? [pins,other] : [pins]) {
+                const picture=layer.parentElement, area=picture.parentElement;
+                const scale=Math.max(0,Math.min((area.offsetWidth-28)/w,(area.offsetHeight-28)/h))*(endpoint()?viewZoom:1);
+                Object.assign(picture.style,{width:w*scale+'px',height:h*scale+'px',
+                    left:Math.max(14,(area.offsetWidth-w*scale)/2)+'px',top:Math.max(14,(area.offsetHeight-h*scale)/2)+'px'});
+                const {zoom,left,top}=morphCamera(cfg,side(layer));
+                picture.classList.toggle('cropped', zoom>1);
+                Object.assign(layer.style,{width:zoom*100+'%',height:zoom*100+'%',left:left*100+'%',top:top*100+'%'});
+            }
+        }
+        function centerView() {
+            for (const layer of split()?[pins,other]:[pins]) {
+                const area=layer.parentElement.parentElement;
+                const point=cfg.pairs[selected], [x,y]=keys(layer);
+                const cam=morphCamera(cfg,side(layer));
+                const cx=point ? cam.left+cam.zoom*point[x] : .5;
+                const cy=point ? cam.top+cam.zoom*point[y] : .5;
+                area.scrollLeft=layer.parentElement.offsetLeft+cx*layer.parentElement.offsetWidth-area.clientWidth/2;
+                area.scrollTop=layer.parentElement.offsetTop+cy*layer.parentElement.offsetHeight-area.clientHeight/2;
+            }
+        }
+        function view(value) {
+            viewZoom=Math.min(6,Math.max(1,value));
+            sync();
+            centerView();
+        }
+        function views() {
+            const dual=split();
+            el('viewport').classList.toggle('dual',dual && viewZoom===1);
+            el('otherPane').hidden=el('mainCaption').hidden=!dual;
+            el('mainPane').style.order=dual && t===1 ? 1 : 0;
+            if (dual) {
+                el('mainCaption').textContent=t?'End':'Start';
+                el('otherCaption').textContent=t?'Start':'End';
+                const image=sources[side(other)], c=el('otherCanvas');
+                if (c.width!==image.width || c.height!==image.height) { c.width=image.width; c.height=image.height; }
+                const {zoom,left,top}=morphCamera(cfg,side(other)), g=c.getContext('2d');
+                g.clearRect(0,0,c.width,c.height);
+                g.drawImage(image,left*c.width,top*c.height,c.width*zoom,c.height*zoom);
+            }
+            el('compare').setAttribute('aria-pressed',String(dual));
+            el('compare').disabled=!both() || !!halfPair || cfg.method!=='points';
+            el('togglePoints').disabled=!both() || !endpoint() || !!halfPair || cfg.method!=='points';
+            el('togglePoints').textContent=visible?'Hide points':'Show points';
+            el('viewReset').textContent=Math.round(100*(endpoint()?viewZoom:1))+'%';
+            el('viewReset').disabled=!endpoint() || viewZoom===1;
+            el('viewOut').disabled=!endpoint() || viewZoom===1;
+            el('viewIn').disabled=!endpoint() || !both() || viewZoom>=6;
+            for(const label of ['Start','End']){
+                const active=(label==='End')===cameraEnd;
+                el('controls'+label).hidden=!active;
+                el('camera'+label).setAttribute('aria-pressed',String(active));
+            }
+            layout();
+        }
+        function progress(value) {
+            const n = Math.round(100*value);
+            el('n-scrub').value = n;
+            el('progress').textContent = n+'%';
+        }
+        function media(a,b,first,second,ratios) {
+            loaded?.();
+            loading = loaded = null;
+            available = [a,b];
+            aspects = ratios;
+            sources = both() ? [first,second] : null;
+            el('picture').hidden = !a && !b;
+            el('empty').hidden = a || b;
+            el('empty').textContent = lastA || lastB ? 'Could not load the images. Choose them again.' : 'Choose a Start image and an End image.';
+            layout();
+            sync();
+            scheduleMatch();
+        }
+        function scheduleMatch() {
+            if (sources && pendingMatch && cfg.autoMatch && cfg.method === 'points') applyMatch();
+            else if (sources && cfg.faceChoice && !groups && cfg.method==='points') applyMatch(true);
+        }
+        function facePicker() {
+            const multi=groups?.some(group=>group.length>1);
+            el('facePicker').hidden=!multi;
+            if (!multi) return;
+            if (shownGroups!==groups || shownReverse!==cfg.reverse) {
+                shownGroups=groups; shownReverse=cfg.reverse;
+                const container=el('faces');
+                container.replaceChildren();
+                for (const end of [false,true]) {
+                    const source=Number(end!==cfg.reverse);
+                    const row=document.createElement('div'), label=document.createElement('p');
+                    label.className='hint';
+                    label.textContent=end?'End face':'Start face';
+                    row.className='faces';
+                    container.append(label,row);
+                    groups[source].forEach((points,i)=>{
+                        const b=document.createElement('button');
+                        b.type='button';
+                        b.dataset.source=source; b.dataset.face=i;
+                        b.setAttribute('aria-label',label.textContent+' '+(i+1));
+                        b.append(faceThumbnail(sources[source],points));
+                        b.onclick=()=>{choice[source]=i;action=null;sync();};
+                        row.append(b);
+                    });
+                }
+            }
+            for (const b of el('faces').querySelectorAll('button')) {
+                b.setAttribute('aria-pressed',String(choice[b.dataset.source]===Number(b.dataset.face)));
+                b.disabled=!!job || !!halfPair;
+            }
+            el('useFaces').disabled=!!job || !!halfPair;
+        }
+        function chosenFaces() {
+            return groups && facePairs(...groups,morphMesh,morphFaceSupport,choice);
+        }
+        function useFaces() {
+            const face=chosenFaces();
+            action=null;
+            if (!face) {
+                matchStatus='These faces could not be aligned safely. Try another pair or adjust points manually.';
+                sync();
+            } else finishMatch(face,false,true);
+        }
+        function applyMatch(scanOnly=false,explicit=false) {
+            if (job || !sources || halfPair || drag) return;
+            // Preloaded media may settle during mount or Planner hydration.
+            // Only the latest request may update the visible or exported pairs.
+            const request = Promise.resolve().then(async () => {
+                const active = () => !disposed && job === request;
+                if (!active()) return;
+                let detected, unavailable = false;
+                try { detected = groups || await detectFaces(sources,aspects,active); }
+                catch { unavailable = true; }
+                if (!active()) return;
+                job = null;
+                groups=detected || null;
+                if (groups) choice=groups.map((group,i)=>group[choice[i]]?choice[i]:0);
+                if (scanOnly) { sync(); return; }
+                if (groups?.some(group=>group.length>1)) el('facePicker').open=true;
+                finishMatch(chosenFaces(),unavailable,explicit);
             });
-            cleanup = mount(canvas, ctx, {
-                ...cfg,
-                imgSrc: img1Data,
-                imgSrc2: img2Data
+            job = request;
+            action = null;
+            sync();
+        }
+        function finishMatch(face,unavailable,explicit) {
+            pendingMatch = false;
+            let pairs = face?.pairs;
+            try { pairs ??= matchMorphImages(...sources,morphMesh); }
+            catch { pairs = null; }
+            const warning = unavailable ? 'Face detection unavailable. ' : '';
+            if (!pairs?.length) {
+                matchStatus = warning + (pairs ? 'No reliable matches found.' : 'Could not read the images for matching.') +
+                    (cfg.pairs.length ? ' Your points are unchanged.' : ' Preview will dissolve until you add point pairs.');
+                sync();
+                return;
+            }
+            if (explicit) remember();
+            if (face?.multiple) cfg.faceChoice=choice.slice();
+            else delete cfg.faceChoice;
+            cfg.pairs = pairs;
+            cfg.faceSupport = face?.faceSupport || [];
+            cfg.autoMatch = true;
+            selected = -1;
+            matchStatus = face
+                ? (face.multiple ? 'Check the selected faces below. ' : '')+'Matched '+pairs.length+' facial features offline. Check Halfway to review.'
+                : warning+'Matched '+pairs.length+(pairs.length === 1 ? ' pair' : ' pairs')+' offline. Check Halfway to review.';
+            render();
+            pins.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        function render() {
+            clearTimeout(timer);
+            timer = null;
+            if (disposed) return;
+            const imgSrc = window.img1Data || '', imgSrc2 = window.img2Data || '';
+            if (imgSrc !== lastA || imgSrc2 !== lastB) {
+                loaded?.();
+                loading = imgSrc && imgSrc2 ? new Promise(resolve=>{ loaded = resolve; }) : null;
+                // A temporary object URL may become a data URL for the same file.
+                const a = window.name1 || imgSrc, b = window.name2 || imgSrc2;
+                if (imageA !== a || imageB !== b) {
+                    imageA = a; imageB = b;
+                    delete cfg.faceChoice;
+                    resetEdits();
+                    matchStatus = cfg.pairs.length && !cfg.autoMatch ? 'Image changed. Review your manual points or choose Auto Match.' : '';
+                    pendingMatch = cfg.autoMatch;
+                    if (pendingMatch) { cfg.pairs = []; cfg.faceSupport = []; selected = -1; }
+                }
+                sources = action = job = null;
+                halfPair = drag = null;
+                available = [false,false];
+                lastA = imgSrc; lastB = imgSrc2;
+                el('picture').hidden = true;
+                el('empty').hidden = false;
+                el('empty').textContent = imgSrc || imgSrc2 ? 'Loading images…' : 'Choose a Start image and an End image.';
+            }
+            sync();
+            if (!controller && !imgSrc && !imgSrc2) return;
+            const config = { ...cfg, imgSrc, imgSrc2, onMedia:media, onProgress:progress, onResize:layout,
+                preloadedImages:window.PlannerEffectImages };
+            if (!controller) controller = mount(canvas,canvas.getContext('2d'),config);
+            if (t === null) controller.restart(config);
+            else controller.showState(t,config);
+        }
+        function show(value) {
+            t = value;
+            if (endpoint()) cameraEnd=!!t;
+            action = null;
+            halfPair = drag = null;
+            el('notice').textContent = '';
+            render();
+        }
+        function sync() {
+            el('limitHint').hidden = true;
+            const matching = cfg.method === 'points', endpoint = t === 0 || t === 1;
+            const full = cfg.pairs.length >= MAX_PAIRS;
+            el('depth').hidden = matching;
+            el('shapeControls').hidden = !matching;
+            el('pairControls').hidden = !matching;
+            el('pairCount').textContent = cfg.pairs.length+' / '+MAX_PAIRS;
+            el('autoMatchBtn').disabled = el('adjustPoints').disabled = !both() || !!halfPair || !!job;
+            el('clearPoints').disabled = !cfg.pairs.length || !!halfPair || !!job;
+            el('confirmMatch').hidden = !action;
+            el('matchStatus').textContent = job ? 'Looking for faces and matching features offline…'
+                : !both() ? 'Choose two images for offline face and feature matching.'
+                : !matchStatus && cfg.pairs.some(landmarkLabel) ? 'Facial points loaded. Select a number to check its position.'
+                : matchStatus || (cfg.pairs.length ? 'Review the matched points in Start and End.'
+                : pendingMatch ? 'Matching features…' : 'Use Auto Match or add pairs by hand.');
+            el('removePair').disabled = !!job || (selected < 0 && !halfPair);
+            el('removePair').textContent = halfPair ? 'Cancel' : 'Remove';
+            el('reference').hidden = !halfPair;
+            el('tips').hidden = !!halfPair;
+            el('followLabel').hidden = !!halfPair || cfg.pairs.length < 2;
+            el('addPair').disabled = !both() || full || !!halfPair || !!job;
+            el('label1').textContent = cfg.reverse ? 'End image' : 'Start image';
+            el('label2').textContent = cfg.reverse ? 'Start image' : 'End image';
+            el('slot1').style.order = cfg.reverse ? 1 : 0;
+            for (const [id,value] of [['startBtn',0],['endBtn',1],['runBtn',null]]) {
+                el(id).setAttribute('aria-pressed', String(t === value));
+            }
+            historyButtons();
+            views();
+            facePicker();
+            pins.hidden = !both() || !matching || !endpoint || !!job || !visible;
+            other.hidden = pins.hidden || !split();
+            closeUp(cfg.pairs[selected]);
+            const feature = landmarkLabel(cfg.pairs[selected]);
+            el('guide').textContent = job ? 'Matching images offline…'
+                : !both() ? 'Choose two images to match their features.'
+                : !matching ? 'Dissolve blends the two images with an optional zoom.'
+                : halfPair ? 'Click the matching feature in '+(t === 1 ? 'End' : 'Start')+' to complete pair '+(cfg.pairs.length+1)+'.'
+                : !endpoint ? (cfg.pairs.length ? 'Choose Start or End to adjust the points.' : 'No points yet. This preview is a crossfade.')
+                : !visible ? 'Points are hidden. Choose Show points to edit.'
+                : split() ? 'Drag a point in either image, or click the same feature on both sides to add a pair.'
+                : selected >= 0 ? (feature ? feature+' · ' : '')+'Drag point '+(selected+1)+' or use the arrow keys. Switch to '+(t === 1 ? 'Start' : 'End')+' to check its match.'
+                : cfg.pairs.length ? 'Drag a numbered point to adjust it. Choose Halfway to check the result.'
+                : 'Click a feature in '+(t === 1 ? 'End' : 'Start')+' to begin pair '+(cfg.pairs.length+1)+'.';
+            const list = el('pairList');
+            list.replaceChildren();
+            pins.replaceChildren();
+            other.replaceChildren();
+            cfg.pairs.forEach((pair,i) => {
+                const make = () => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = i+1;
+                    b.title = 'Point pair '+(i+1)+(landmarkLabel(pair) ? ' · '+landmarkLabel(pair) : '');
+                    b.setAttribute('aria-label',b.title);
+                    b.disabled = !!job;
+                    b.setAttribute('aria-pressed',String(selected === i));
+                    return b;
+                };
+                const button = make();
+                button.onclick = () => { visible=true; selected = i; show(endpoint ? t : 0); centerView(); };
+                list.append(button);
+                if (pins.hidden) return;
+                for (const layer of split()?[pins,other]:[pins]) {
+                    const pin = make();
+                    pin.className = 'pin';
+                    pin.dataset.index = i;
+                    place(pin,pair,layer);
+                    layer.append(pin);
+                }
+            });
+            if (t !== null) progress(t);
+        }
+        function place(pin,pair,layer=pins) {
+            const [x,y] = keys(layer);
+            pin.style.left = pair[x]*100+'%';
+            pin.style.top = pair[y]*100+'%';
+        }
+        // The numbered handles cover small features. Show both unobstructed
+        // crops in playback order and keep the reticles aligned while dragging.
+        function closeUp(pair) {
+            el('detail').hidden = !pair || pins.hidden || !sources;
+            if (el('detail').hidden) return;
+            const g = el('closeUp').getContext('2d');
+            g.fillStyle = '#020617';
+            g.fillRect(0,0,456,160);
+            for (const end of [0,1]) {
+                const second = !!end !== cfg.reverse, image = sources[Number(second)];
+                const x = (second ? pair.u : pair.x)*image.width;
+                const y = (second ? pair.v : pair.y)*image.height;
+                const size = Math.min(image.width,image.height)*.14;
+                const left = end*232;
+                g.drawImage(image,x-.7*size,y-.5*size,1.4*size,size,left,0,224,160);
+                g.beginPath();
+                g.arc(left+112,80,12,0,Math.PI*2);
+                g.lineWidth=6; g.strokeStyle='#020617'; g.stroke();
+                const activeEnd=drag?.layer===other?1-t:t;
+                g.lineWidth=3; g.strokeStyle=end===activeEnd ? '#fbbf24' : '#fff'; g.stroke();
+            }
+        }
+        function coordinates(e,rect,layer) {
+            const [x,y] = keys(layer);
+            const limit = n => Math.max(.005,Math.min(.995,n));
+            return { [x]:limit((e.clientX-rect.left)/rect.width), [y]:limit((e.clientY-rect.top)/rect.height) };
+        }
+        function commit(pairs,support=cfg.faceSupport) {
+            if (!morphMesh(pairs)) {
+                el('notice').textContent = 'These points would fold the image. Move the point away from its neighbours or match a different feature.';
+                sync();
+                return false;
+            }
+            remember();
+            cfg.faceSupport = morphFaceSupport(pairs,support);
+            cfg.pairs = pairs;
+            pendingMatch = cfg.autoMatch = false;
+            matchStatus = pairs.length ? 'Manual points are in use. Auto Match will ask before replacing them.' : 'Add pairs by hand or choose Auto Match.';
+            action = null;
+            el('notice').textContent = '';
+            return true;
+        }
+        function addPoint(e) {
+            const layer=e.currentTarget;
+            if (e.target !== layer || layer.hidden || cfg.pairs.length >= MAX_PAIRS || (halfPair && layer===other)) return;
+            action = null;
+            const p = coordinates(e,layer.getBoundingClientRect(),layer);
+            if (!halfPair) {
+                const ref = el('reference'), g = ref.getContext('2d'), [x,y] = keys(layer);
+                const scale = Math.min(420/canvas.width,280/canvas.height);
+                ref.width = Math.max(1,Math.round(scale*canvas.width));
+                ref.height = Math.max(1,Math.round(scale*canvas.height));
+                g.drawImage(sources[side(layer)],0,0,ref.width,ref.height);
+                g.beginPath(); g.arc(p[x]*ref.width,p[y]*ref.height,10,0,2*Math.PI);
+                g.strokeStyle = '#111827'; g.lineWidth = 8; g.stroke();
+                g.strokeStyle = '#fbbf24'; g.lineWidth = 4; g.stroke();
+                halfPair = p;
+                selected = -1;
+                if (layer===pins) t = 1-t;
+            } else {
+                if (!commit([...cfg.pairs,{...halfPair,...p}])) return;
+                selected = cfg.pairs.length-1;
+                halfPair = null;
+                t = 0;
+            }
+            cameraEnd=!!t;
+            render();
+        }
+        function showLimit(limited,layer=pins) {
+            pins.children[selected]?.classList.toggle('limited',limited && layer===pins);
+            other.children[selected]?.classList.toggle('limited',limited && layer===other);
+            el('pairList').children[selected]?.classList.toggle('limited',limited);
+            el('limitHint').hidden = !limited;
+        }
+        function previewDrag(d) {
+            if (drag !== d) return;
+            d.frame = null;
+            const dx = d.clientX-d.x, dy = d.clientY-d.y;
+            if (!d.result && Math.hypot(dx,dy)<=2) return;
+            d.result = d.move(dx/d.rect.width,dy/d.rect.height);
+            d.result.pairs.forEach((p,i) => place(d.layer.children[i],p,d.layer));
+            closeUp(d.result.pairs[selected]);
+            showLimit(d.result.limited,d.layer);
+        }
+        function finishMove(result,layer) {
+            if (!result) { sync(); return; }
+            const p = result.pairs[selected], before = cfg.pairs[selected], [x,y] = keys(layer);
+            const changed = p[x] !== before[x] || p[y] !== before[y];
+            if (changed) {
+                if (!commit(result.pairs,result.faceSupport)) return;
+                render();
+                pins.dispatchEvent(new Event('change',{bubbles:true}));
+            } else sync();
+            showLimit(result.limited,layer);
+        }
+        function cancelDrag() {
+            if (!drag) return;
+            if (drag.frame != null) cancelAnimationFrame(drag.frame);
+            drag = null;
+            sync();
+        }
+        for (const layer of [pins,other]) {
+            layer.addEventListener('click',addPoint);
+            layer.addEventListener('pointerdown', e => {
+                if (e.button !== 0 || drag || !e.target.matches('.pin')) return;
+                clearTimeout(timer);
+                timer = null;
+                showLimit(false);
+                selected = Number(e.target.dataset.index);
+                for (const list of [pins,other,el('pairList')]) {
+                    Array.from(list.children).forEach((pin,i)=>pin.setAttribute('aria-pressed',String(i===selected)));
+                }
+                const rect = layer.getBoundingClientRect();
+                drag = {id:e.pointerId, rect, layer, x:e.clientX, y:e.clientY,
+                    move:createMorphDrag(cfg,selected,keys(layer),rect,el('n-followPoints').checked,morphMesh)};
+                historyButtons();
+                closeUp(cfg.pairs[selected]);
+                e.target.setPointerCapture(e.pointerId);
+            });
+            layer.addEventListener('pointermove', e => {
+                if (drag?.id !== e.pointerId) return;
+                const d = drag;
+                d.clientX = e.clientX; d.clientY = e.clientY;
+                if (d.frame == null) d.frame = requestAnimationFrame(()=>previewDrag(d));
+            });
+            layer.addEventListener('pointerup', e => {
+                if (drag?.id !== e.pointerId) return;
+                const d = drag;
+                if (d.frame != null) cancelAnimationFrame(d.frame);
+                if (d.frame != null || d.clientX !== e.clientX || d.clientY !== e.clientY) {
+                    d.clientX = e.clientX; d.clientY = e.clientY;
+                    previewDrag(d);
+                }
+                drag = null;
+                finishMove(d.result,layer);
+            });
+            for (const type of ['pointercancel','lostpointercapture']) {
+                layer.addEventListener(type,e=>{ if (drag?.id === e.pointerId) cancelDrag(); });
+            }
+            layer.addEventListener('keydown', e => {
+                if (drag || !e.target.matches('.pin')) return;
+                selected = Number(e.target.dataset.index);
+                const delta = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+                if (delta) {
+                    e.preventDefault();
+                    const step = e.shiftKey ? 10 : 1;
+                    const move = createMorphDrag(cfg,selected,keys(layer),layer.getBoundingClientRect(),false,morphMesh);
+                    finishMove(move(step*delta[0]/canvas.width,step*delta[1]/canvas.height),layer);
+                    layer.children[selected]?.focus();
+                }
             });
         }
 
-
-
-
-
-        const bind = (id, k) => {
-            document.getElementById(id).addEventListener('input', e => {
-                cfg[k] = parseFloat(e.target.value);
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
-            });
+        el('undo').onclick=()=>restore(undo,redo);
+        el('redo').onclick=()=>restore(redo,undo);
+        el('togglePoints').onclick=()=>{visible=!visible;sync();};
+        el('compare').onclick=()=>{compare=!split();show(endpoint()?t:0);centerView();};
+        el('viewIn').onclick=()=>view(viewZoom+.5);
+        el('viewOut').onclick=()=>view(viewZoom-.5);
+        el('viewReset').onclick=()=>view(1);
+        el('cameraStart').onclick=()=>show(0);
+        el('cameraEnd').onclick=()=>show(1);
+        el('resetCamera').onclick=()=>{
+            remember();
+            cfg.zoomStart=cfg.zoomEnd=1;
+            cfg.xStart=cfg.xEnd=cfg.yStart=cfg.yEnd=.5;
+            labels();render();
         };
-
-        bind('duration', 'duration');
-        bind('startDelay', 'startDelay');
-        bind('zoomAmount', 'zoomAmount');
-
-        document.getElementById('runBtn').addEventListener('click', run);
-
-        // Rename the download button if running inside the Hub Iframe
-
-
-
-
-
+        el('startBtn').onclick = () => show(0);
+        el('endBtn').onclick = () => show(1);
+        el('runBtn').onclick = () => show(null);
+        el('half').onclick = () => show(.5);
+        el('swapStartEnd').onclick = () => { remember(); cfg.reverse = !cfg.reverse; labels(); show(0); };
+        el('adjustPoints').onclick = () => {
+            visible=true;
+            if (selected < 0 && cfg.pairs.length) selected = 0;
+            show(t === 1 ? 1 : 0);
+            pins.children[selected]?.focus();
+        };
+        function confirmAction(next) {
+            action = next;
+            el('confirmText').textContent = next === 'clear' ? 'Clear all point pairs?' : 'Replace your points with automatic matches?';
+            el('confirmAction').textContent = next === 'clear' ? 'Clear' : 'Replace';
+            sync();
+            el('cancelAction').focus();
+        }
+        el('autoMatchBtn').onclick = () => {
+            if (cfg.pairs.length && !cfg.autoMatch) confirmAction('replace');
+            else applyMatch(false,true);
+        };
+        el('useFaces').onclick=()=>{
+            if (cfg.pairs.length && !cfg.autoMatch) confirmAction('faces');
+            else useFaces();
+        };
+        el('clearPoints').onclick = () => confirmAction('clear');
+        el('cancelAction').onclick = () => { action = null; sync(); };
+        el('confirmAction').onclick = () => {
+            const next = action;
+            action = null;
+            if (next === 'replace' && sources) applyMatch(false,true);
+            if (next === 'faces' && sources) useFaces();
+            if (next === 'clear') { commit([]); selected = -1; show(0); }
+        };
+        el('addPair').onclick = () => {
+            visible=true;
+            selected = -1; show(0);
+            el('guide').textContent = 'Click the Start image to mark the first point of pair '+(cfg.pairs.length+1)+'.';
+        };
+        el('removePair').onclick = () => {
+            if (!halfPair && selected >= 0) {
+                const next = cfg.pairs.filter((p,i) => i !== selected);
+                if (!commit(next)) return;
+                selected = Math.min(selected,next.length-1);
+            }
+            show(0);
+        };
+        document.addEventListener('keydown', e => {
+            const key=e.key.toLowerCase();
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && (key==='z'||key==='y') &&
+                !e.target.closest?.('input[type=text],input[type=number],textarea,[contenteditable]')) {
+                e.preventDefault();
+                if (key==='y' || e.shiftKey) restore(redo,undo);
+                else if (halfPair) show(0);
+                else restore(undo,redo);
+            }
+            if (e.key === 'Escape') cancelDrag();
+            if (e.key === 'Escape' && action) { action = null; sync(); }
+            if (e.key === 'Escape' && halfPair) show(0);
+        });
+        el('n-scrub').oninput = e => {
+            halfPair = null;
+            t = e.target.valueAsNumber/100;
+            if (endpoint()) cameraEnd=!!t;
+            progress(t);
+            if (timer === null) timer = setTimeout(render,34);
+        };
+        const cameraFields=['zoomStart','xStart','yStart','zoomEnd','xEnd','yEnd'];
+        const fields = ['duration','startDelay','zoomAmount','method','easing','protectBackground',
+            'morphStrength','blendStart','blendEnd',...cameraFields];
+        function physical(key) {
+            if (!cfg.reverse || !/^(blend|zoom|x|y)(Start|End)$/.test(key)) return key;
+            return key.endsWith('Start') ? key.slice(0,-5)+'End' : key.slice(0,-3)+'Start';
+        }
+        function shown(key) {
+            const n=cfg[physical(key)];
+            return cfg.reverse && key.startsWith('blend') ? Math.round((1-n)*1e6)/1e6 : n;
+        }
+        function labels(skip) {
+            for (const key of fields) {
+                const input=el(key), n=shown(key);
+                if (key==='protectBackground') input.checked=n;
+                else if (key!==skip) input.value=n;
+                const output=el('val-'+key);
+                if (output) output.textContent=Math.round(n*100)+'%';
+            }
+            for (const state of ['Start','End']) {
+                const zoom=shown('zoom'+state);
+                for (const axis of ['x','y']) el(axis+state).disabled=zoom===1;
+            }
+            el('val-startDelay').textContent = cfg.startDelay.toFixed(1);
+        }
+        for (const key of fields) {
+            const input = el(key);
+            input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
+                if (!input.value) return;
+                const target=physical(key);
+                let value=input.type==='checkbox'?input.checked:input.value;
+                if (key.startsWith('blend')) {
+                    if (cfg.reverse) value=Math.round((1-Number(value))*100)/100;
+                    value=target==='blendStart'?Math.min(value,cfg.blendEnd-.01):Math.max(value,cfg.blendStart+.01);
+                }
+                const next=morphSettings({ ...cfg, [target]:value })[target];
+                if (cfg[target]!==next) { remember(key); cfg[target]=next; }
+                labels(key==='duration'?key:null);
+                if (key === 'method') { job = action = null; show(0); scheduleMatch(); return; }
+                if (cameraFields.includes(key)) {
+                    const state=key.endsWith('End')?1:0;
+                    if (t!==state) show(state);
+                }
+                clearTimeout(timer);
+                timer = setTimeout(render,cameraFields.includes(key)?16:80);
+            });
+            input.addEventListener('change', () => { changing=null; labels(); });
+        }
+        const observer = new ResizeObserver(layout);
+        observer.observe(el('viewport'));
+        window.run = render;
         window.MakerAPI = {
-            onImageLoaded: () => { if(typeof run === 'function') run(); },
-            run: () => { if(typeof run === 'function') run(); },
+            run: () => show(null),
+            whenMatched: async () => { while (loading || job) await (loading || job); },
+            loadEditConfig(input) {
+                job = null;
+                cfg = morphSettings(input);
+                if (!morphMesh(cfg.pairs)) cfg.pairs = [];
+                cfg.faceSupport = morphFaceSupport(cfg.pairs,cfg.faceSupport);
+                cfg.autoMatch = input.autoMatch === true || (input.autoMatch == null && cfg.method === 'points' && !input.pairs);
+                if (Array.isArray(input.faceChoice) && input.faceChoice.length===2 &&
+                    input.faceChoice.every(n=>Number.isInteger(n) && n>=0 && n<4)) cfg.faceChoice=input.faceChoice.slice();
+                resetEdits();
+                visible=true; viewZoom=1; compare=false;
+                pendingMatch = cfg.autoMatch && !cfg.pairs.length;
+                matchStatus = '';
+                action = null;
+                imageA = window.name1 || window.img1Data || '';
+                imageB = window.name2 || window.img2Data || '';
+                selected = -1;
+                labels();
+                show(0);
+                scheduleMatch();
+            },
             getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.name1}`,
-                    imgSrc2: `img/${window.name2}`,
-                    duration: cfg.duration,
-                    startDelay: cfg.startDelay,
-                    zoomAmount: cfg.zoomAmount
+                const config = { ...cfg,
+                    imgSrc: window.name1 ? 'img/' + window.name1 : '',
+                    imgSrc2: window.name2 ? 'img/' + window.name2 : ''
                 };
-                return { engine: ENGINE, config: configObj };
+                return { engine: ENGINE, config };
             }
         };
+        window.addEventListener('pagehide', () => {
+            disposed = true;
+            if (drag?.frame != null) cancelAnimationFrame(drag.frame);
+            drag = null;
+            loaded?.();
+            loading = null;
+            job = null;
+            closeMorphDetector();
+            sources = null;
+            observer.disconnect();
+            clearTimeout(timer);
+            controller?.();
+        }, {once:true});
+        labels();
+        render();
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>

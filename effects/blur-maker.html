@@ -5,130 +5,276 @@
     <meta charset="UTF-8">
     <base href="../">
     <title>Blur Maker</title>
-<meta name="robots" content="noindex, nofollow">
-    <!-- GLOBAL THEME -->
+    <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <link rel="stylesheet" href="studio/maker/zoom-preview.css">
+    <style>
+        #stage { padding: 16px; gap: 12px; }
+        #swapStartEnd { display: inline-flex; align-items: center; gap: 6px; }
+        .preview-modes button span { font-size: .8rem; opacity: .85; margin-left: 4px; }
+        .focus-control { display: flex; align-items: center; gap: 16px; width: min(100%, 540px); box-sizing: border-box;
+            background: #1e293b; border: 1px solid #475569; border-radius: 10px; padding: 8px 14px; }
+        .focus-control label { align-items: center; gap: 8px; margin: 0; font-weight: bold; color: #f8fafc; }
+        #editingState { color: #93c5fd; font-size: .8rem; }
+        #blurIntensity { flex: 1; min-width: 50px; margin: 0; accent-color: #60a5fa; }
+        #n-blurIntensity, #duration { background: #0f172a; color: white; border: 1px solid #64748b;
+            border-radius: 5px; font: inherit; padding: 6px; width: 4em; font-variant-numeric: tabular-nums; }
+        #duration { width: 100%; box-sizing: border-box; }
+        #imgInput { margin: 0; }
+        #imageGroup button { margin-top: 8px; }
+        @media (max-width: 900px) {
+            body { grid-template-columns: min(250px, 39vw) minmax(0,1fr); }
+            .sidebar { padding: 10px; }
+            #stage { padding: 8px; gap: 8px; }
+            .preview-modes, .focus-control { gap: 6px; }
+            .focus-control { padding: 6px; }
+            .preview-modes button { min-width: auto; }
+            .preview-modes button span { display: none; }
+        }
+        @media (max-height: 430px) {
+            #stage { gap: 5px; padding: 6px; }
+            #preview-help { display: none; }
+        }
+        @media (max-width: 650px) {
+            #stage { gap: 6px; }
+            .focus-control { display: grid; grid-template-columns: 1fr auto; }
+            .focus-control label:first-child { justify-content: flex-start; }
+            #blurIntensity { grid-row: 2; grid-column: 1 / -1; }
+            .preview-help { font-size: .78rem; }
+            .preview-modes button { padding: 6px; font-size: .8rem; }
+            #preview-help { display: none; }
+        }
+    </style>
 </head>
 
 <body>
-
     <div class="sidebar">
         <h2 style="margin-top:0">Blur Studio</h2>
 
-        <div class="group">
-            <h4>1. Image</h4>
-            <label>Target Image</label>
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="img1Input" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
-            </div>
+        <div class="group" id="imageGroup">
+            <h4>Image</h4>
+            <input type="file" id="imgInput" accept="image/*" aria-label="Choose image">
+            <button type="button" onclick="window.openMediaLibrary('img')">Browse project images</button>
             <div id="overrideContainer"></div>
         </div>
 
-        <div class="group">
-            <button id="runBtn" class="run">▶ Play Effect</button>
+        <details class="group" id="preciseAdjustments">
+            <summary>Precise adjustments <span class="adjustments-action"></span><span class="adjustments-description">Zoom and position</span></summary>
+            <p class="adjustments-help">Choose Start or End above the preview to adjust that state's settings.</p>
+        <div class="group" id="startControls">
+            <h4>Start state</h4>
+
+            <div class="row"><label>Zoom <span id="val-zoomStart" class="val"></span></label></div>
+            <input type="range" id="zoomStart" min="0.1" max="5.0" step="0.1" value="1.0">
+
+            <div class="row"><label>Pan X <span id="val-xStart" class="val"></span></label></div>
+            <input type="range" id="xStart" min="0" max="1" step="0.01" value="0.5">
+
+            <div class="row"><label>Pan Y <span id="val-yStart" class="val"></span></label></div>
+            <input type="range" id="yStart" min="0" max="1" step="0.01" value="0.5">
+
         </div>
 
-        <div class="group">
-            <h4>2. Timing</h4>
-            <label>Duration (Sec) <span id="val-duration"></span></label>
-            <input type="range" id="duration" min="0.5" max="10.0" step="0.5" value="3.0">
+        <div class="group" id="endControls">
+            <h4>End state</h4>
 
-            <label>Start Delay (Sec) <span id="val-startDelay"></span></label>
+            <div class="row"><label>Zoom <span id="val-zoomEnd" class="val"></span></label></div>
+            <input type="range" id="zoomEnd" min="0.1" max="5.0" step="0.1" value="1.0">
+
+            <div class="row"><label>Pan X <span id="val-xEnd" class="val"></span></label></div>
+            <input type="range" id="xEnd" min="0" max="1" step="0.01" value="0.5">
+
+            <div class="row"><label>Pan Y <span id="val-yEnd" class="val"></span></label></div>
+            <input type="range" id="yEnd" min="0" max="1" step="0.01" value="0.5">
+
+        </div>
+        </details>
+
+        <div class="group">
+            <h4>Animation</h4>
+            <div class="row"><label>Duration (Sec) <span id="val-duration" class="val"></span></label></div>
+            <input type="number" id="duration" min="0.1" max="86400" step="any" value="3.0" aria-label="Duration in seconds">
+
+            <div class="row"><label>Delay (Sec) <span id="val-startDelay" class="val"></span></label></div>
             <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.0">
-        </div>
 
-        <div class="group">
-            <h4>3. Style</h4>
-            <label>Mode <span id="val-mode"></span></label>
-            <select id="modeSelect">
-                <option value="in">Blur In (Blurry -> Sharp)</option>
-                <option value="out">Blur Out (Sharp -> Blurry)</option>
+            <label style="margin-top:8px">Easing</label>
+            <select id="easing">
+                <option value="smooth">Smooth (Cinematic)</option>
+                <option value="linear" selected>Linear</option>
             </select>
-
-            <label style="margin-top: 15px;">Max Blur Intensity <span id="val-blurIntensity"></span></label>
-            <div style="font-size:0.75rem; color:#64748b; margin-bottom:4px;">In Pixels (0px to 50px)</div>
-            <input type="range" id="blurIntensity" min="0" max="50" step="1" value="20">
+            <button id="copyStartToEnd" type="button" title="Copy all Start settings to End">Copy Start to End</button>
         </div>
 
         <div class="group">
-            <h4>4. Export</h4>
+            <h4>Export</h4>
             <input type="text" id="filename" value="blur-effect.json">
-            <button id="downloadBtn">Download Effect</button>
+            <button id="downloadBtn" type="button">Download Effect</button>
         </div>
     </div>
 
     <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
+        <div class="preview-modes" role="group" aria-label="Blur preview controls">
+            <button id="startBtn" type="button" aria-pressed="true">Start <span id="startValue">20 px</span></button>
+            <button id="endBtn" type="button" aria-pressed="false">End <span id="endValue">0 px</span></button>
+            <button id="swapStartEnd" type="button" title="Reverse animation: swap Start and End" aria-label="Reverse animation">
+                Reverse <svg width="18" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg>
+            </button>
+            <button id="runBtn" type="button" aria-pressed="false">Play Animation</button>
+        </div>
+        <div class="focus-control">
+            <label for="blurIntensity">Fuzziness <span id="editingState">Start</span></label>
+            <input type="range" id="blurIntensity" min="0" max="50" step="1" value="20">
+            <label class="amount"><input id="n-blurIntensity" aria-label="Fuzziness in pixels" type="number" min="0" max="50" step="1" value="20"> px</label>
+        </div>
+        <div id="preview-area">
+            <div id="composition">
+                <div id="background-layer"></div>
+                <div id="image-stage">
+                    <canvas id="cvs" width="1920" height="1080"></canvas>
+                    <svg id="selection" aria-hidden="true"><polygon id="image-outline"></polygon></svg>
+                    <button class="resize-handle" data-corner="0" aria-label="Resize top left corner" hidden></button>
+                    <button class="resize-handle" data-corner="1" aria-label="Resize top right corner" hidden></button>
+                    <button class="resize-handle" data-corner="2" aria-label="Resize bottom right corner" hidden></button>
+                    <button class="resize-handle" data-corner="3" aria-label="Resize bottom left corner" hidden></button>
+                </div>
+            </div>
+        </div>
+        <p class="preview-help" id="preview-help">Drag a corner to zoom. Drag the image to position it. Set fuzziness to 0 for a sharp image.</p>
+        <p class="preview-help" id="preview-status" role="status">Choose an image to start.</p>
     </div>
 
-    <!-- MAKER API CONFIGURATION -->
     <script type="module">
-        const ENGINE_PATH = '/effects/blur-engine.js';
+        import { mount, normalizeConfig } from '/effects/blur-engine.js';
+        import { createZoomPreview } from '/studio/maker/zoom-preview.js';
+
         const ENGINE = 'blur';
-        import { mount } from '/effects/blur-engine.js';
+        const el = id => document.getElementById(id);
+        const cfg = normalizeConfig({});
+        const params = new URLSearchParams(window.location.search);
+        const seconds = Number(params.get('soundSeconds'));
+        if (params.get('mode') !== 'edit' && Number.isFinite(seconds) && seconds > 0) {
+            cfg.duration = normalizeConfig({ duration: (seconds + 2).toFixed(1) }).duration;
+        }
+        const keys = Object.keys(cfg);
+        const pairs = ['blur', 'zoom', 'x', 'y'];
+        let mode = 'start', editing = 'start', savedImage = '', pending = null;
+        const preview = createZoomPreview(el('cvs'), cfg, changes => {
+            Object.assign(cfg, changes);
+            sync();
+            renderSoon();
+        }, mount);
 
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanup = null;
+        function render() {
+            clearTimeout(pending);
+            pending = null;
+            preview.render(window.imgData || savedImage, mode);
+        }
 
-        const cfg = { duration: 3.0, startDelay: 0.0, blurIntensity: 20, mode: 'in' };
+        function renderSoon() {
+            // Keep showing changes during continuous drags. Debounce animation restarts.
+            if (mode !== 'play' && pending !== null) return;
+            clearTimeout(pending);
+            pending = setTimeout(render, mode === 'play' ? 140 : 34);
+        }
 
-        window.run = function() {
-            if (cleanup) cleanup();
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
-            });
-            cleanup = mount(canvas, ctx, {
-                ...cfg,
-                imgSrc: window.img1Data
-            });
-        };
-
-        // Bind HTML Inputs to CFG reactively
-        Object.keys(cfg).forEach(id => {
-            const el = document.getElementById(id === 'mode' ? 'modeSelect' : id);
-            if (el) {
-                const isNum = typeof cfg[id] === 'number';
-                const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
-                el.addEventListener(eventName, e => {
-                    cfg[id] = isNum ? parseFloat(e.target.value) : e.target.value;
-                    if (typeof window.run === 'function') window.run();
-                });
+        function sync() {
+            for (const key of keys) {
+                const control = el(key);
+                if (control && control !== document.activeElement) control.value = cfg[key];
+                const label = el('val-' + key);
+                if (label) label.textContent = cfg[key].toFixed(2);
             }
+            el('startValue').textContent = cfg.blurStart + ' px';
+            el('endValue').textContent = cfg.blurEnd + ' px';
+            el('editingState').textContent = editing === 'start' ? 'Start' : 'End';
+            const radius = editing === 'start' ? cfg.blurStart : cfg.blurEnd;
+            el('blurIntensity').value = radius;
+            if (el('n-blurIntensity') !== document.activeElement) el('n-blurIntensity').value = radius;
+        }
+
+        function select(next) {
+            mode = next;
+            if (mode === 'play') el('preciseAdjustments').open = false;
+            else editing = mode;
+            el('startControls').hidden = mode !== 'start';
+            el('endControls').hidden = mode !== 'end';
+            for (const [id, value] of [['startBtn', 'start'], ['endBtn', 'end'], ['runBtn', 'play']]) {
+                el(id).setAttribute('aria-pressed', mode === value);
+            }
+            el('preview-help').style.visibility = mode === 'play' ? 'hidden' : 'visible';
+            sync();
+            render();
+        }
+
+        for (const key of keys) {
+            const control = el(key);
+            if (!control) continue;
+            if (/^(zoom|x|y)/.test(key)) control.step = 'any';
+            control.addEventListener(key === 'easing' ? 'change' : 'input', () => {
+                if (control.value === '') return;
+                cfg[key] = normalizeConfig({ ...cfg, [key]: control.value })[key];
+                sync();
+                renderSoon();
+            });
+            control.addEventListener('change', () => { control.value = cfg[key]; });
+            control.addEventListener('blur', () => { control.value = cfg[key]; });
+        }
+        for (const id of ['blurIntensity', 'n-blurIntensity']) {
+            const control = el(id);
+            control.addEventListener('input', () => {
+                if (control.value === '') return;
+                const key = editing === 'start' ? 'blurStart' : 'blurEnd';
+                cfg[key] = Math.max(0, Math.min(50, Math.round(control.valueAsNumber)));
+                if (mode === 'play') select(editing);
+                else { sync(); renderSoon(); }
+            });
+            control.addEventListener('change', () => { control.value = el('blurIntensity').value; });
+            control.addEventListener('blur', () => { control.value = el('blurIntensity').value; });
+        }
+        el('startBtn').onclick = () => select('start');
+        el('endBtn').onclick = () => select('end');
+        el('runBtn').onclick = () => select('play');
+        el('preciseAdjustments').addEventListener('toggle', event => {
+            if (event.target.open && mode === 'play') select(editing);
         });
-
-        const runBtn = document.getElementById('runBtn');
-        if (runBtn) runBtn.addEventListener('click', window.run);
-
-        // Required API for maker-engine.js to interface with this file
+        el('copyStartToEnd').onclick = () => {
+            for (const key of pairs) cfg[key + 'End'] = cfg[key + 'Start'];
+            select('end');
+        };
+        el('swapStartEnd').onclick = () => {
+            for (const key of pairs) {
+                const a = key + 'Start', b = key + 'End';
+                [cfg[a], cfg[b]] = [cfg[b], cfg[a]];
+            }
+            select('start');
+        };
+        window.run = render;
         window.MakerAPI = {
-            onImageLoaded: () => { window.run(); },
-            run: () => { window.run(); },
-            loadEditConfig: (c) => {
-                if (c.duration !== undefined) { cfg.duration = c.duration; document.getElementById('duration').value = c.duration; }
-                if (c.startDelay !== undefined) { cfg.startDelay = c.startDelay; document.getElementById('startDelay').value = c.startDelay; }
-                if (c.blurIntensity !== undefined) { cfg.blurIntensity = c.blurIntensity; document.getElementById('blurIntensity').value = c.blurIntensity; }
-                if (c.mode !== undefined) { cfg.mode = c.mode; document.getElementById('modeSelect').value = c.mode; }
+            run: () => select('play'),
+            onImageLoaded: render,
+            loadEditConfig(input) {
+                const values = normalizeConfig(input);
+                for (const key of keys) cfg[key] = values[key];
+                savedImage = /^img\//.test(input.imgSrc) ? input.imgSrc : '';
+                select('start');
             },
             getExportJSON: () => {
-                const path1 = window.name1 ? `img/${window.name1}` : '';
-                const configObj = {
-                    imgSrc: path1,
-                    duration: cfg.duration,
-                    startDelay: cfg.startDelay,
-                    blurIntensity: cfg.blurIntensity,
-                    mode: cfg.mode
-                };
-                return { engine: ENGINE, config: configObj };
+                const imgSrc = window.name1 ? 'img/' + window.name1 : savedImage;
+                const config = { imgSrc, ...cfg };
+                if (cfg.blurStart !== undefined) {
+                    config.blurIntensity = Math.max(cfg.blurStart, cfg.blurEnd);
+                    config.mode = cfg.blurStart >= cfg.blurEnd ? 'in' : 'out';
+                }
+                return { engine: ENGINE, config };
             }
         };
-
+        window.addEventListener('pagehide', () => {
+            clearTimeout(pending);
+            preview.dispose();
+        }, { once: true });
+        select('start');
     </script>
-
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
-
 </body>
 </html>

@@ -27,10 +27,10 @@ test('development router denies physical aliases without changing controller acc
   const write = (name, content) => {
     const file = path.join(doc, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content);
   };
-  for (const file of ['router.php', 'media.php', 'player.php', '404.php', 'not-found.php',
+  for (const file of ['router.php', 'media.php', 'server/core/player-image.php', 'player.php', '404.php', 'not-found.php',
     'server/core/web-session.php', 'server/core/config-loader.php', 'server/core/project-paths.php',
     'server/core/response.php', 'templates/player/player-page-template.php',
-    'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
+    'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development';");
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other' }));
   write('sessions/sess_routerowner', sessionData('owner', 1));

@@ -63,7 +63,8 @@ test('effect makers contain no dynamic code evaluators', () => {
 test('frame names render as text and the remove control still removes the selected frame', () => {
   const source = fs.readFileSync(path.join(root, 'effects/frame-animation-maker.html'), 'utf8');
   const start = source.indexOf('        function renderFramesList() {');
-  const end = source.indexOf('\n        async function uploadSingleFile', start);
+  const end = source.indexOf('\n        async function ', start);
+  assert.ok(start >= 0 && end > start, 'Frame-list renderer must be isolated from the import functions');
   function element() {
     return { children: [], dataset: {},
       append(...children) { this.children.push(...children); },

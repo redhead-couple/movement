@@ -1,196 +1,933 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <title>Affection Flow v2</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Magic &amp; Celebration</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        #types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:11px}
+        #types button{display:grid;place-items:center;gap:3px;padding:7px 0;font-size:12px}
+        #types svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+        #types button[aria-pressed=true] svg{color:#69e5cc}
+        #preset{font-size:14px}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #endpoints button{padding:7px 2px}
+        #intensityLabel{font-size:15px;font-weight:600;margin-top:0}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #duration:disabled{color:#a9bbcf;background:#142338;cursor:default}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        #volumeRow{margin-top:6px}
+        #color{width:55px;height:29px;cursor:pointer;background:none;border:0}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:#0a1220}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:linear-gradient(160deg,#345172,#122036);cursor:crosshair;touch-action:none}
+        #reference:not([hidden])+#cvs{background:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        .pair label{display:block}
+        .hint{margin:6px 0}
+        #importClip{margin-top:7px}
+        #export{display:grid;gap:8px}
+        #types{grid-template-columns:repeat(4,1fr)}
+        #types button{min-width:0;font-size:11px}
+        #types svg{color:#ffc474}
+        #direction{margin-top:10px}
+        #guide{max-width:97%;max-height:97%}
+        #tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+        #tools button{width:auto}
+        #modes button{padding:8px 3px}
+        #modeTitle{font-size:15px}
+        #customPanel{border-top:1px solid #324964;padding-top:8px;margin-top:10px}
+        #particlePreview{display:block;max-width:90px;max-height:68px;margin:auto}
+        #overrideContainer2{overflow-wrap:anywhere}
+        #level,#amount{color:#8ef4df}
+        #timingHint,#cueNote{font-size:12px}
+        #extras,#marks{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+        #extras button,#marks button{display:flex;align-items:center;gap:4px;width:auto;padding:4px}
+        #extras img{width:36px;height:36px;object-fit:contain}
+        #speech{width:100%;height:38px;margin:8px 0}
+        #advanced details{border-top:1px solid #324964;padding-top:10px;margin-top:10px}
+        #advanced .hint,#customPanel .hint{margin:6px 0}
+        #advanced .row label{display:block}
+        #protect,#target,#trace,#extraImport{margin-top:7px}
+        #cueNote{color:#ffd18b}
+        #marks button{color:#9af0e2}
+        #mark{margin-bottom:6px}
+        @media(max-width:890px){#types button{font-size:10px}}
+        @media(max-width:890px){body{grid-template-columns:264px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:49vh;gap:5px}#help{display:none}}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2>Affection Flow v2</h2>
-
+    <input type="file" id="img2Input" accept="image/*" hidden>
+    <input id="audioFile" type="file" accept=".mp3,.wav,.ogg,.aac,.m4a,.flac" hidden>
+    <aside class="sidebar">
+        <h2>Magic &amp; Celebration</h2>
         <div class="group">
-            <h4>1. Target Image</h4>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+            <div id="types" role="group" aria-label="Particle style"></div>
+            <label for="preset">Preset</label>
+            <select id="preset"><option value="" disabled>Custom settings</option></select>
+            <div id="customPanel" hidden>
+                <img id="particlePreview" alt="Custom particle" hidden>
+                <p id="customHint" class="hint">Choose a picture. A transparent PNG works well for letters and numbers.</p>
+                <div class="row" id="customButtons"><button id="customChoose">Choose picture</button><button id="customLibrary">Library</button></div>
+                <div id="overrideContainer2"></div>
+                <div id="mix" hidden>
+                    <label for="extraSelect">Mix in more pictures</label>
+                    <select id="extraSelect"><option value="">+ Add from project</option></select>
+                    <button id="extraImport">Add picture from device</button>
+                    <input type="file" id="extraFile" accept="image/*" multiple hidden>
+                    <div id="extras"></div>
+                    <p class="hint" id="mixHint"></p>
+                </div>
             </div>
-            <div id="overrideContainer"></div>
-
         </div>
-
         <div class="group">
-            <h4>2. Settings</h4>
-            <label>Color</label> <input type="color" id="color" value="#ffb6c1">
-
-            <label>Shape</label>
-            <select id="shape">
-                <option value="orb">Orbs</option>
-                <option value="heart">Hearts</option>
+            <label id="intensityLabel" for="intensity"><span id="level">Intensity</span><output id="amount"></output></label>
+            <input type="range" id="intensity" min="0" max="100">
+            <label for="speed">Speed <output id="speedValue"></output></label>
+            <input type="range" id="speed" min="10" max="300">
+            <label for="direction">Direction</label>
+            <select id="direction">
+                <option value="up">Up</option><option value="down">Down</option>
+                <option value="left">Left</option><option value="right">Right</option>
+                <option value="points">From a point</option><option value="path">Along a path</option>
+                <option value="collect">Collect at a point</option><option value="shape">Follow a shape</option>
             </select>
-
-            <label>Size</label> <input type="range" id="size" min="5" max="50" value="15">
-            <label>Speed</label> <input type="range" id="speed" min="0.1" max="3.0" step="0.1" value="1.0">
-            <label>Density</label> <input type="range" id="flowRate" min="1" max="10" value="5">
-            <label>Curve Arch</label> <input type="range" id="curveHeight" min="-300" max="300" step="10" value="-100">
-            <label>Scatter</label> <input type="range" id="spread" min="0" max="100" value="20">
+            <div id="shapeRow" hidden>
+                <label for="outline">Shape</label>
+                <select id="outline"><option value="heart">Heart</option><option value="star">Star</option><option value="circle">Circle</option><option value="drawn">Draw my own</option></select>
+                <button id="trace" hidden>Draw shape</button>
+            </div>
+            <button id="target" hidden>Move target</button>
         </div>
-
         <div class="group">
-            <h4>3. Export</h4>
-            <input type="text" id="filename" value="affection-1.json">
-            <button id="downloadBtn">Download Effect</button>
+            <div id="modes" class="row"><button id="continuous">Continuous</button><button id="burst">One burst</button></div>
+            <label class="check" id="keepRow"><input type="checkbox" id="keepUntilSlideEnd" checked>Keep playing until slide ends</label>
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input id="delay" type="number" min="0" max="86400" step="any"></label>
+                <label>Duration (s)<input id="duration" type="number" min=".1" max="86400" step="any"></label>
+            </div>
+            <div class="bar"><label class="check"><input type="checkbox" id="linked">Steady intensity</label>
+                <button class="small" id="fit">Fit to slide</button></div>
+            <p id="timingHint" class="hint"></p><p id="status" role="status"></p>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <div id="m-start" class="marker">A</div>
-        <div id="m-end" class="marker">B</div>
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+        <div class="group">
+            <label for="sound" style="margin-top:0">Sound</label>
+            <select id="sound">
+                <option value="off">Off</option><option value="match">Match celebration</option>
+                <option value="applause">Applause</option><option value="cheer">Cheering</option>
+                <option value="chime">Magic chimes</option><option value="pop">Pops</option>
+                <option value="recording">My recording</option>
+            </select>
+            <div id="clips" hidden>
+                <label for="clip">Project audio</label>
+                <select id="clip"><option value="">Choose a recording</option></select>
+                <button id="importClip">Import recording</button>
+            </div>
+            <div id="volumeRow" hidden><label for="volume">Volume <output id="volumeValue"></output></label>
+                <input type="range" min="0" max="100" id="volume">
+                <label class="check"><input type="checkbox" id="duck">Lower during narration</label>
+            </div>
+            <p id="warning" role="status"></p>
+        </div>
+        <details class="group" id="advanced">
+            <summary>Advanced settings</summary>
+            <label for="ending">Ending</label>
+            <select id="ending"><option value="stop">Stop on time</option><option value="fade">Fade out</option><option value="finish">Let particles finish</option></select>
+            <label for="magic">Slide picture</label>
+            <select id="magic"><option value="none">Stay visible</option><option value="appear">Appear in sparkles</option><option value="hide">Disappear in sparkles</option></select>
+            <button id="protect">Protect areas</button>
+            <div id="brushRow" hidden>
+                <label for="brush">Brush size</label>
+                <input type="range" id="brush" min="2" max="55" value="12">
+                <p class="hint">Paint over text or faces. Use Undo or Reset, then Done.</p>
+            </div>
+            <details id="burstTools">
+                <summary>Repeat bursts &amp; sync to speech</summary>
+                <div class="row" id="repeatRow">
+                    <label>Bursts<input type="number" id="repeats" min="1" max="32" step="1"></label>
+                    <label>Interval (s)<input type="number" id="interval" min=".1" max="86400" step="any"></label>
+                </div>
+                <p class="hint">Repeats fit inside Duration. Marking speech uses the full slide and replaces regular repeats.</p>
+                <audio id="speech" controls preload="none" hidden></audio>
+                <button id="chooseSpeech" class="small">Choose speech for timing</button>
+                <input id="speechFile" type="file" accept="audio/*" hidden>
+                <p id="speechHint" class="hint"></p>
+                <button id="mark" class="run">Mark burst now</button>
+                <div id="marks"></div>
+                <button id="clearMarks" class="small" hidden>Clear marks</button>
+                <p id="cueNote" role="status"></p>
+            </details>
+            <label for="size">Size <output id="sizeValue"></output></label>
+            <input type="range" id="size" min="4" max="120">
+            <label for="spread">Spread <output id="spreadValue"></output></label>
+            <input type="range" id="spread" min="0" max="100">
+            <label for="opacity">Opacity <output id="opacityValue"></output></label>
+            <input type="range" id="opacity" min="0" max="1" step=".01">
+            <div id="paletteRow"><label for="palette">Colors</label><select id="palette">
+                <option value="rose">Rose</option><option value="candy">Candy</option>
+                <option value="bright">Bright</option><option value="pastel">Pastel</option>
+                <option value="gold">Gold</option><option value="single">One color</option></select>
+                <label id="colorRow" for="color">Color <input type="color" id="color"></label></div>
+            <div id="curveRow">
+                <label for="curveHeight">Curve <output id="curveHeightValue"></output></label>
+                <input type="range" id="curveHeight" min="-300" max="300">
+            </div>
+            <button id="shuffle">New pattern</button>
+        </details>
+        <div class="group">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
+        </div>
+        <div class="group" id="export"><input id="filename" aria-label="Filename" type="text" value="celebration.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <span id="modeTitle"></span>
+            <div id="tools">
+                <button class="small" id="draw">Draw path</button>
+                <button class="small" id="place">Place bursts</button>
+                <button class="small" id="undo" hidden>Undo</button>
+                <button class="small" id="clear" hidden>Reset</button>
+                <button class="small run" id="done" hidden>Done</button>
+            </div>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" hidden aria-label="Edit movement"></canvas>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="row" id="endpoints">
+            <button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
+        </div>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        const ENGINE_PATH = '/effects/affection-engine.js';
-        const ENGINE = 'affection';
-        import { runAffection } from '/effects/affection-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanupFunc = null;
-
-        const config = {
-            startX: 0.2, startY: 0.6,
-            endX: 0.8, endY: 0.6,
-            shape: 'orb', color: '#ffb6c1', size: 15,
-            speed: 1.0, flowRate: 5, spread: 20, curveHeight: -100
+        import { mount, celebrationSettings, celebrationPreset, celebrationRoute, KINDS, PRESETS, MAX_CENTERS, MAX_PATH_POINTS, MAX_BURSTS, MAX_EXTRAS, MAX_STROKES, paintProtection } from './effects/affection-engine.js';
+        const ENGINE='affection';
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.plannerDuration)||slideSeconds;
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        const planner=window.PlannerEffectEngine===ENGINE;
+        if(planner){
+            $('customButtons').hidden=true;
+            $('customHint').textContent='Choose the second picture above the preview.';
+            $('sound').querySelector('[value="recording"]').hidden=true;
+        }
+        const guide=$('guide'),pen=guide.getContext('2d');
+        const defaults=mode=>Math.max(.1,mode==='burst'?Math.min(2.5,slideLength()||2.5):slideLength()||5);
+        let cfg=celebrationSettings({duration:defaults('continuous'),keepUntilSlideEnd:true});
+        let manualDuration=null;
+        const continuousLength=()=>Number(window.PlannerCelebrationLength)||slideLength();
+        function fitContinuous(){
+            if(cfg.keepUntilSlideEnd&&continuousLength()>0){
+                cfg.duration=Math.max(.1,Number((continuousLength()-cfg.delay).toFixed(6)));
+            }
+        }
+        let src=null,particle='',saved='',savedParticle='',renderer=null,disposed=false,ready=false,queued=null;
+        let time=0,playing=false,endpoint='',linked=true,soundEnabled=false;
+        let tool='',pointer=null,handle=-1,draft=[],guideFrame=null;
+        const history=[];
+        const total=()=>cfg.delay+cfg.duration;
+        const fieldsList=['speed','delay','duration','size','spread','opacity','curveHeight','palette','color','sound','volume','duck','ending','magic','repeats','interval','outline'];
+        const icons={
+            hearts:'M12 21L3.7 13A5.7 5.7 0 0 1 12 5.2 5.7 5.7 0 0 1 20.3 13Z',
+            confetti:'M3 21L7 8L16 17Z M6 13l5 5 M11 8Q15 7 14 2M16 12Q21 7 22 11M18 5l2-2M20 16h1M5 4h1',
+            sparkles:'M9 2Q10 10 2 11Q10 12 9 21Q11 12 17 11Q11 10 9 2M18 2v6m-3-3h6m-2 10v6m-3-3h6',
+            fireworks:'M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M5 19l4-4m6-6 4-4M11 12h2',
+            trail:'M2 21Q4 10 14 9M6 21q3-7 10-8M17 1l2 4 4 2-4 1-2 5-2-5-4-1 4-2zM4 4h2m12 14h2',
+            balloons:'M12 16C3 11 5 2 12 2S21 11 12 16ZM10 17h4m-2 0q5 2 0 5M9 7l1-2',
+            custom:'M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5M14 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
+            orb:'M11 14a4 4 0 1 1-8 0a4 4 0 1 1 8 0M20 6a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0'
+        };
+        function select(key){
+            const def=celebrationPreset(key);
+            const useMarks=cfg.mode==='burst'&&(cfg.cues.length||cfg.repeats>1);
+            if(useMarks)def.mode='burst';
+            const duration=def.mode===cfg.mode?cfg.duration:defaults(def.mode);
+            const keep=cfg.motion==='path'&&def.motion==='path';
+            const keepUntilSlideEnd=cfg.mode==='burst'||cfg.keepUntilSlideEnd;
+            cfg=celebrationSettings({...def,duration,keepUntilSlideEnd,delay:cfg.delay,sound:cfg.sound,recording:cfg.recording,
+                volume:cfg.volume,duck:cfg.duck,strokes:cfg.strokes,ending:cfg.ending,magic:cfg.magic,
+                interval:cfg.interval,repeats:cfg.repeats,cues:cfg.cues,...(keep?geometry():{})});
+            history.length=0;tool=endpoint='';linked=true;refresh();play(0);
+        }
+        for(const [key,label] of Object.entries(KINDS)){
+            const b=document.createElement('button');
+            b.dataset.kind=key;
+            b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+label;
+            b.onclick=()=>select(Object.keys(PRESETS).find(k=>PRESETS[k][1]===key));
+            $('types').append(b);
+        }
+        for(const [key,[label]] of Object.entries(PRESETS))$('preset').add(new Option(label,key));
+        $('preset').onchange=()=>select($('preset').value);
+        const localClips=new Map();
+        const audioRef=name=>typeof name==='string' && /^audio\/[^\\/?:#]+\.(mp3|wav|ogg|aac|m4a|flac)$/i.test(name)?name:'';
+        function resolveRecording(key){
+            if(planner)return '';
+            if(!audioRef(key))return '';
+            return localClips.get(key)||window.top?.resolveMakerMediaUrl?.('audio',key.slice(6))||key;
+        }
+        function addClip(key){
+            if(!audioRef(key))return;
+            if(!Array.from($('clip').options).some(opt=>opt.value===key))$('clip').add(new Option(key.slice(6),key));
+        }
+        function showClip(){
+            if(planner||cfg.sound!=='recording')return;
+            addClip(cfg.recording);$('clip').value=cfg.recording;
+        }
+        async function loadClips(){
+            if(planner||!window.top?.getMakerMediaList)return;
+            try{
+                const names=await window.top.getMakerMediaList('audio');
+                if(disposed)return;
+                for(const name of names)addClip('audio/'+name);
+                showClip();
+            }catch{$('warning').textContent='Could not open project audio. You can still import a recording.';}
+        }
+        function chooseClip(key){
+            if(!audioRef(key))return;
+            cfg.recording=key;cfg.sound='recording';soundEnabled=true;$('warning').textContent='';
+            addClip(key);refresh();play(0);
+        }
+        $('clip').onchange=()=>{if($('clip').value)chooseClip($('clip').value);else showClip();};
+        async function importAudio(file){
+            const host=window.top;
+            $('importClip').disabled=true;
+            try{
+                let name;
+                if(!file){
+                    const result=await host.importDesktopMediaForMaker('audio');
+                    if(!result||result.cancelled)return;
+                    name=result.filename;
+                }else if(host.postUploadWithConfirmation){
+                    const {res,data,cancelled}=await host.postUploadWithConfirmation(file,false,'audio');
+                    if(cancelled)return;
+                    if(!res.ok||data.status!=='success')throw Error(data.message||'Could not import recording.');
+                    name=data.filename||file.name;
+                }else{
+                    name=file.name;
+                    const key='audio/'+name;
+                    if(!audioRef(key))throw Error('Choose a local audio file such as MP3 or WAV.');
+                    if(localClips.has(key))URL.revokeObjectURL(localClips.get(key));
+                    localClips.set(key,URL.createObjectURL(file));
+                }
+                if(!audioRef('audio/'+name))throw Error('Choose an MP3 or WAV file with a simple filename.');
+                if(!disposed)chooseClip('audio/'+name);
+            }catch(error){$('warning').textContent=error.message||'Could not import recording.';}
+            finally{$('importClip').disabled=false;}
+        }
+        $('importClip').onclick=()=>{
+            if(window.top?.PROJECT_CONTEXT?.desktopMode&&window.top.importDesktopMediaForMaker)importAudio();
+            else $('audioFile').click();
+        };
+        $('audioFile').onchange=()=>{
+            const file=$('audioFile').files[0];$('audioFile').value='';
+            if(file)importAudio(file);
         };
 
-        // --- 1. Marker Dragging Logic ---
-        const markers = { start: document.getElementById('m-start'), end: document.getElementById('m-end') };
-        let isDragging = null;
-        let activePoint = 'start';
-
-        function updateMarkerVis() {
-            // Markers move based on % of canvas size
-            const w = canvas.offsetWidth || 800;
-            const h = canvas.offsetHeight || 600;
-
-            // Canvas position relative to stage
-            const rect = canvas.getBoundingClientRect();
-            const stage = document.getElementById('stage').getBoundingClientRect();
-            const offX = rect.left - stage.left;
-            const offY = rect.top - stage.top;
-
-            markers.start.style.left = (offX + config.startX * w) + 'px';
-            markers.start.style.top = (offY + config.startY * h) + 'px';
-            markers.end.style.left = (offX + config.endX * w) + 'px';
-            markers.end.style.top = (offY + config.endY * h) + 'px';
-        }
-
-        // Mouse Listeners
-        ['start', 'end'].forEach((k) => markers[k].addEventListener('mousedown', (e) => {
-            activePoint = k;
-            isDragging = k;
-            e.preventDefault();
-        }));
-
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            let x = (e.clientX - rect.left) / rect.width;
-            let y = (e.clientY - rect.top) / rect.height;
-            x = Math.max(0, Math.min(1, x));
-            y = Math.max(0, Math.min(1, y));
-
-            if (activePoint === 'start') {
-                config.startX = x;
-                config.startY = y;
-                activePoint = 'end';
-            } else {
-                config.endX = x;
-                config.endY = y;
-                activePoint = 'start';
-            }
-
-            updateMarkerVis();
-            runPreview();
-        });
-
-        document.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            const rect = canvas.getBoundingClientRect();
-            let x = (e.clientX - rect.left) / rect.width;
-            let y = (e.clientY - rect.top) / rect.height;
-            x = Math.max(0, Math.min(1, x)); y = Math.max(0, Math.min(1, y)); // Clamp
-
-            if (isDragging === 'start') { config.startX = x; config.startY = y; }
-            else { config.endX = x; config.endY = y; }
-
-            updateMarkerVis();
-        });
-
-        document.addEventListener('mouseup', () => {
-            if (isDragging) { isDragging = null; runPreview(); }
-        });
-
-        // --- 2. Preview Logic ---
-        window.runPreview = runPreview;
-        function runPreview() {
-            if (cleanupFunc) cleanupFunc();
-            cleanupFunc = runAffection(canvas, ctx, {
-                ...config,
-                imgSrc: window.imgData,
-                onResize: () => setTimeout(updateMarkerVis, 10)
-            });
-            setTimeout(updateMarkerVis, 50);
-        }
-
-        // --- 3. Inputs ---
-        // Image preloading and upload wiring are handled centrally by maker-engine.js.
-        document.getElementById('color').addEventListener('input', (e) => {
-            config.color = e.target.value;
-            runPreview();
-        });
-
-        document.getElementById('shape').addEventListener('change', (e) => {
-            config.shape = e.target.value;
-            runPreview();
-        });
-
-        ['size', 'speed', 'flowRate', 'curveHeight', 'spread'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('input', (e) => {
-                config[id] = parseFloat(e.target.value);
-                runPreview();
-            });
-        });
-
-        runPreview();
-        window.MakerAPI = {
-            onImageLoaded: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); }},
-            run: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); } },
-            getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.imgName}`,
-                    startX: Number(config.startX.toFixed(3)), startY: Number(config.startY.toFixed(3)),
-                    endX: Number(config.endX.toFixed(3)), endY: Number(config.endY.toFixed(3)),
-                    shape: config.shape, color: config.color,
-                    size: config.size, speed: config.speed,
-                    flowRate: config.flowRate, spread: config.spread,
-                    curveHeight: config.curveHeight
+        // Keep filenames in the project and resolved URLs only in the preview.
+        const imageUrls=new Map();
+        const imageRef=key=>typeof key==='string' && /^img\/(?:[^\\/:?#]+\/)*[^\\/:?#]+\.(png|jpe?g|gif|webp|avif)$/i.test(key)
+            &&!key.split('/').some(p=>p==='.'||p==='..');
+        let extras=[],loadedMix='',libraryReady=false;
+        const imageURL=key=>imageUrls.get(key)||(!planner&&window.top?.resolveMakerMediaUrl?.('img',key.slice(4)))||'';
+        function mixList(){
+            $('extraSelect').replaceChildren(new Option('+ Add from project',''));
+            const primary='img/'+(window.name2||'');
+            for(const [key] of imageUrls)if(key!==primary&&!extras.includes(key))
+                $('extraSelect').add(new Option(key.slice(4),key));
+            $('extraSelect').hidden=$('extraSelect').options.length<2;
+            $('extraSelect').disabled=$('extraImport').disabled=extras.length>=MAX_EXTRAS;
+            $('extraImport').hidden=planner;
+            $('extras').replaceChildren();
+            for(const key of extras){
+                const button=document.createElement('button'),img=new Image();
+                button.title='Remove '+key.slice(4);img.alt=key.slice(4);
+                const url=imageURL(key);if(url)img.src=url;
+                button.append(img,'×');button.onclick=()=>{
+                    extras=extras.filter(k=>k!==key);mixList();run();
                 };
-                return { engine: ENGINE, config: configObj };
+                $('extras').append(button);
+            }
+            $('mixHint').textContent=extras.length?(extras.length+1)+' of 8 pictures. Click a thumbnail to remove it.':'Mix up to eight pictures.';
+        }
+        async function loadMix(){
+            if(libraryReady)return;
+            libraryReady=true;
+            try{
+                if(planner){
+                    for(const {src,url} of window.PlannerCelebrationImages||[])if(imageRef(src))imageUrls.set(src,url);
+                }else if(window.top?.getMakerMediaList){
+                    const names=await window.top.getMakerMediaList('img');
+                    for(const name of names){
+                        const key='img/'+name;
+                        if(imageRef(key)&&!imageUrls.has(key))imageUrls.set(key,imageURL(key));
+                    }
+                }
+            }catch{libraryReady=false;}
+            if(!disposed)mixList();
+        }
+        function addExtra(key,url){
+            if(!imageRef(key)||!url||extras.length>=MAX_EXTRAS||key==='img/'+window.name2||extras.includes(key)){
+                $('mixHint').textContent='Choose a different PNG, JPG, GIF or WebP picture.';return;
+            }
+            imageUrls.set(key,url);extras.push(key);mixList();run();
+        }
+        $('extraSelect').onchange=e=>{if(e.target.value)addExtra(e.target.value,imageURL(e.target.value));};
+        $('extraImport').onclick=async()=>{
+            try{
+                if(!window.top?.PROJECT_CONTEXT?.desktopMode){$('extraFile').click();return;}
+                const item=await window.top.importDesktopMediaForMaker('img');
+                if(item&&!item.cancelled&&!disposed)addExtra('img/'+item.filename,item.url);
+            }catch{$('mixHint').textContent='Could not import this picture.';}
+        };
+        $('extraFile').onchange=async e=>{
+            const files=Array.from(e.target.files).slice(0,MAX_EXTRAS-extras.length);e.target.value='';
+            try{
+                for(const file of files){
+                    if(window.top?.postUploadWithConfirmation){
+                        const {res,data,cancelled}=await window.top.postUploadWithConfirmation(file,false,'img');
+                        if(cancelled)continue;
+                        if(!res.ok||data.status!=='success')throw Error();
+                        const key='img/'+(data.filename||file.name);
+                        addExtra(key,imageURL(key));
+                    }else{
+                        const url=URL.createObjectURL(file);ownedUrls.push(url);addExtra('img/'+file.name,url);
+                    }
+                }
+            }catch{$('mixHint').textContent='Could not import this picture.';}
+        };
+
+        const speech=$('speech'),ownedUrls=[];
+        function setSpeech(url,local=false){
+            if(url&&speech.getAttribute('src')!==url){speech.pause();speech.src=url;}
+            speech.hidden=!url;
+            $('speechHint').textContent=url?(local?'Timing guide only. Only the marks are saved.':'Play the slide speech and mark the words you want to celebrate.'):
+                'Mark the preview time, or choose a recording to listen along. Only marks are saved.';
+        }
+        function loadSpeech(){
+            setSpeech(planner?window.PlannerCelebrationSpeech:window.top?.getMakerNarration?.());
+        }
+        $('chooseSpeech').onclick=()=>$('speechFile').click();
+        $('speechFile').onchange=e=>{
+            const file=e.target.files[0];e.target.value='';
+            if(file){const url=URL.createObjectURL(file);ownedUrls.push(url);setSpeech(url,true);}
+        };
+        speech.onerror=()=>{setSpeech('');$('speechHint').textContent='Could not play the speech. Choose a local recording or mark the preview time.';};
+        let listening=false;
+        function stopListening(){
+            listening=false;
+            if(!speech.paused)speech.pause();
+        }
+        function followSpeech(){
+            if(!ready)return;
+            endpoint=tool='';fields();flush();
+            listening=!speech.paused;
+            if(!listening||reduced.matches)renderer.seek(speech.currentTime);
+            else renderer.play(speech.currentTime,false);
+        }
+        speech.onplaying=speech.onseeked=followSpeech;
+        speech.onpause=()=>{
+            if(listening&&!speech.ended)renderer.pause();
+            listening=false;
+        };
+        $('mark').onclick=()=>{
+            const at=Math.round((speech.hidden?time:speech.currentTime)*100)/100;
+            if(cfg.cues.length>=MAX_BURSTS||cfg.cues.some(t=>Math.abs(t-at)<.099)){
+                $('cueNote').textContent='Use up to 32 marks at least 0.1 seconds apart.';return;
+            }
+            const end=slideLength()||Math.max(total(),(Number.isFinite(speech.duration)?speech.duration:0)+2,at+1);
+            if(at>=end){$('cueNote').textContent='Choose a moment before the slide ends.';return;}
+            const first=!cfg.cues.length;
+            cfg.mode='burst';cfg.magicVersion=2;
+            if(first||at<cfg.delay||at>=total()){cfg.delay=0;cfg.duration=end;}
+            cfg.cues.push(at);refresh();flush();
+            if(!speech.hidden)followSpeech();
+            else if(!playing)play(at);
+        };
+        $('clearMarks').onclick=()=>{cfg.cues=[];refresh();play(0);};
+        function burstFields(burst){
+            const marked=burst&&cfg.cues.length>0;
+            const count=marked?cfg.cues.length:cfg.repeats;
+            const events=cfg.cues.length||cfg.repeats;
+            $('burst').textContent=events>1?events+' bursts':'One burst';
+            $('burst').title=marked?'Using speech marks':'Burst mode';
+            $('repeatRow').hidden=!!cfg.cues.length;
+            $('clearMarks').hidden=!cfg.cues.length;
+            $('marks').replaceChildren();
+            for(const cue of cfg.cues){
+                const button=document.createElement('button');
+                button.title='Remove mark at '+cue+' seconds';button.textContent=cue+' s ×';
+                button.onclick=()=>{cfg.cues=cfg.cues.filter(t=>t!==cue);refresh();flush();};
+                $('marks').append(button);
+            }
+            const outside=marked?cfg.cues.some(t=>t<cfg.delay||t>=total()):(count-1)*cfg.interval>=cfg.duration;
+            $('cueNote').textContent=!burst&&cfg.cues.length?'Select burst mode to use your marks.':
+                burst&&outside?'Some bursts fall outside Duration. Adjust timing or use Fit to slide.':'';
+        }
+
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;showGuide();
+            }
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+total().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
+        }
+        function timingHint(delay,duration,legacy){
+            const slide=cfg.keepUntilSlideEnd?continuousLength():slideLength();
+            const seconds=v=>Number(v.toFixed(3))+' s';
+            if(cfg.keepUntilSlideEnd){
+                $('timingHint').textContent=slide>0?'Continuous motion from '+seconds(delay)+' to the slide end at '+seconds(slide)+'.':
+                    'Playback follows the slide. Preview length is '+seconds(delay+duration)+'.';
+                $('status').textContent=slide>0&&delay>=slide?'Shorten Delay so the effect starts before the slide ends.':'';
+                return;
+            }
+            $('timingHint').textContent=legacy?
+                'This saved effect continues until the slide ends. Edit Duration to set a stop time.':
+                (cfg.mode==='burst'?$('burst').textContent:'Continuous motion')+' from '+seconds(delay)+' to '+seconds(delay+duration)+'.';
+            $('status').textContent=slide>0&&delay+duration>slide+.001?
+                'The slide ends at '+seconds(slide)+'. Use Fit to slide to shorten the effect.':'';
+        }
+        function fields(){
+            const points=cfg.motion==='points',path=cfg.motion==='path',burst=cfg.mode==='burst';
+            burstFields(burst);
+            $('modeTitle').textContent=KINDS[cfg.kind]+' · '+(burst?$('burst').textContent:'Continuous');
+            $('preset').value=Object.keys(PRESETS).find(key=>Object.entries(celebrationPreset(key)).every(([k,v])=>cfg[k]===v))||'';
+            for(const b of $('types').children)b.setAttribute('aria-pressed',cfg.kind===b.dataset.kind);
+            for(const id of ['burst','continuous'])$(id).setAttribute('aria-pressed',id===cfg.mode);
+            $('direction').value=cfg.motion;
+            for(const option of $('direction').options)option.disabled=cfg.kind==='trail'&&!['path','shape','collect'].includes(option.value);
+            $('direction').querySelector('[value=collect]').textContent=cfg.motion==='collect'&&cfg.inward?'Scatter from a point':'Collect at a point';
+            $('target').hidden=cfg.motion!=='collect'||!!tool;
+            $('shapeRow').hidden=cfg.motion!=='shape';
+            $('trace').hidden=cfg.outline!=='drawn'||!!tool;
+            $('protect').textContent=cfg.strokes.length?'Edit protected areas ('+cfg.strokes.length+')':'Protect areas';
+            $('brushRow').hidden=tool!=='protect';
+            $('mix').hidden=!particle;
+            if(cfg.kind==='custom'&&particle)loadMix();
+            $('customPanel').hidden=cfg.kind!=='custom';
+            $('particlePreview').hidden=!particle;$('customHint').hidden=!!particle;
+            $('paletteRow').hidden=cfg.kind==='custom';
+            $('colorRow').hidden=cfg.palette!=='single';
+            $('curveRow').hidden=!path||!!cfg.path.length;
+            $('clips').hidden=planner||cfg.sound!=='recording';
+            $('volumeRow').hidden=cfg.sound==='off';
+            $('linked').checked=linked;showClip();
+            for(const key of fieldsList){
+                if($(key).type==='checkbox')$(key).checked=cfg[key];
+                else $(key).value=cfg[key];
+                const out=$(key+'Value');
+                if(out)out.textContent=key==='opacity'?Math.round(cfg[key]*100)+'%':cfg[key]+(['speed','volume'].includes(key)?'%':'');
+            }
+            for(const id of ['start','end']){
+                $(id).setAttribute('aria-pressed',endpoint===id);
+                $(id).textContent=(id==='start'?'Start':'End')+' · '+cfg[id+'Intensity']+'%';
+            }
+            const active=endpoint||'end',value=cfg[active+'Intensity'];
+            $('level').textContent=linked?'Intensity':active==='start'?'Start intensity':'End intensity';
+            $('amount').textContent=value+'%';$('intensity').value=value;
+            $('keepRow').hidden=burst;
+            $('keepUntilSlideEnd').checked=cfg.keepUntilSlideEnd;
+            $('duration').disabled=cfg.keepUntilSlideEnd;
+            $('timeline').max=total();$('fit').hidden=cfg.keepUntilSlideEnd||!(slideLength()>0);
+            timingHint(cfg.delay,cfg.duration,cfg.magicVersion===1&&!burst&&cfg.endIntensity>0&&cfg.ending==='stop'&&cfg.magic==='none');
+            $('draw').hidden=!!tool;$('place').hidden=!!tool||cfg.kind==='trail';
+            $('done').hidden=$('undo').hidden=$('clear').hidden=!tool;
+            $('undo').disabled=!history.length;
+            $('help').textContent=tool==='protect'?'Paint where particles should stay out. Choose Done to play.':
+                tool==='collect'?'Click or drag to place the target. Choose Done to play.':
+                tool==='shape'?'Draw your shape in one stroke. Choose Done to play.':
+                tool==='path'?'Draw across the picture or drag A and B. Choose Done to play.':
+                tool==='points'?'Click to add up to six burst points. Drag a point to move it.':
+                endpoint?'Adjust intensity for this point, then press Play.':
+                cfg.motion==='collect'?'Click the picture to move the target. Reverse switches between collecting and scattering.':
+                cfg.motion==='shape'?'Choose a shape or draw your own. Reverse switches direction.':
+                points?'Click to position one burst, or choose Place bursts to add more.':
+                path?'Choose Draw path to trace a route or move its ends.':'Choose a direction or draw your own path on the picture.';
+            showGuide();
+        }
+        function flush(){
+            if(queued===null)return;
+            cancelAnimationFrame(queued);queued=null;
+            renderer?.update(cfg);
+            // Show the final intensity just before timed particles clear.
+            const last=cfg.mode==='continuous'?total()-.001:total();
+            if(endpoint)renderer?.seek(endpoint==='start'?cfg.delay:last);
+            else if(!playing&&time>total())renderer?.seek(total());
+        }
+        function refresh(){
+            cfg=celebrationSettings(cfg);fitContinuous();fields();
+            if(queued===null)queued=requestAnimationFrame(flush);
+        }
+        function play(offset){
+            stopListening();
+            endpoint=tool='';fields();flush();
+            if(!ready)return;
+            if(reduced.matches&&!soundEnabled){renderer.seek(cfg.delay+cfg.duration*.4);return;}
+            renderer.play(offset,soundEnabled);
+        }
+        function run(){
+            fitContinuous();
+            const next=window.img1Data||window.imgData||'',other=window.img2Data||'';
+            if(other!==particle){
+                extras=extras.filter(key=>key!=='img/'+window.name2);
+                mixList();
+            }
+            const images=extras.map(imageURL).filter(Boolean);
+            const mix=JSON.stringify(images);
+            if(disposed||next===src&&other===particle&&mix===loadedMix)return;
+            loadedMix=mix;
+            renderer?.();ready=false;src=next;particle=other;
+            if(other)$('particlePreview').src=other;
+            else $('particlePreview').removeAttribute('src');
+            renderer=mount(canvas,ctx,{...cfg,celebrationPreview:true,imgSrc:src,imgSrc2:other,images,resolveRecording,
+                onCelebrationTime:display,onResize:layout,
+                onError(custom){$('warning').textContent=custom?'Picture unavailable. Showing sparkles.':'Slide image unavailable. Choose another image.';},
+                onSoundBlocked(){$('warning').textContent='Sound unavailable. Check the selected recording.';},
+                onReady(){ready=true;queueMicrotask(()=>{if(!disposed&&ready)play(0);});}
+            });
+        }
+        $('keepUntilSlideEnd').onchange=()=>{
+            const checked=$('keepUntilSlideEnd').checked;
+            if(checked)manualDuration=cfg.duration;
+            else if(manualDuration!==null)cfg.duration=manualDuration;
+            cfg.keepUntilSlideEnd=checked;cfg.magicVersion=2;
+            refresh();play(0);
+        };
+        for(const key of fieldsList){
+            const field=$(key);
+            const timing=key==='duration'||key==='delay';
+            if(timing){
+                field.onkeydown=e=>{if(e.key==='Enter')field.blur();};
+                field.oninput=()=>{
+                    if($('duration').valueAsNumber>=.1 && $('delay').valueAsNumber>=0)
+                        timingHint($('delay').valueAsNumber,$('duration').valueAsNumber,false);
+                };
+            }
+            field.addEventListener(['range','color'].includes(field.type)?'input':'change',e=>{
+                if(field.disabled)return;
+                cfg[key]=field.type==='checkbox'?field.checked:field.value;
+                if(['duration','ending','magic'].includes(key))cfg.magicVersion=2;
+                if(key==='interval'||key==='repeats'){
+                    if(cfg.mode!=='burst'){cfg.mode='burst';cfg.duration=slideLength()?Math.max(.1,slideLength()-cfg.delay):cfg.duration;}
+                    cfg.magicVersion=2;
+                }
+                if(key==='sound'){
+                    $('warning').textContent='';
+                    if(cfg.sound==='recording')loadClips();
+                    if(e.isTrusted)soundEnabled=true;
+                }
+                refresh();
+                if(key==='outline'&&cfg.outline==='drawn'){openTool('shape');return;}
+                if(timing||['outline','interval','repeats','magic','ending'].includes(key))play(0);
+                if(key==='sound'&&e.isTrusted&&cfg.sound!=='off')play(0);
+            });
+        }
+        $('intensity').oninput=()=>{
+            const v=Number($('intensity').value);
+            if(linked)cfg.startIntensity=cfg.endIntensity=v;
+            else cfg[(endpoint||'end')+'Intensity']=v;
+            refresh();
+        };
+        $('linked').onchange=()=>{
+            linked=$('linked').checked;
+            if(linked)cfg.startIntensity=cfg.endIntensity=cfg[(endpoint||'end')+'Intensity'];
+            refresh();
+        };
+        for(const id of ['start','end'])$(id).onclick=()=>{
+            stopListening();tool='';endpoint=id;linked=false;renderer.pause();refresh();
+        };
+        $('direction').onchange=()=>{
+            tool='';cfg.motion=$('direction').value;cfg.inward=false;
+            if(cfg.motion==='collect'){openTool('collect');return;}
+            refresh();play(0);
+        };
+        for(const id of ['burst','continuous'])$(id).onclick=()=>{
+            if(cfg.mode!==id){
+                cfg.mode=id;cfg.magicVersion=2;cfg.keepUntilSlideEnd=id==='continuous';
+                if(id==='burst'&&(cfg.repeats>1||cfg.cues.length))cfg.duration=Math.max(.1,(slideLength()||total())-cfg.delay);
+                else cfg.duration=defaults(id);
+                if(!['path','points','collect','shape'].includes(cfg.motion)&&id==='burst')cfg.motion='points';
+            }
+            refresh();play(0);
+        };
+        $('reverse').onclick=()=>{
+            [cfg.startIntensity,cfg.endIntensity]=[cfg.endIntensity,cfg.startIntensity];
+            if(cfg.motion==='path'){
+                [cfg.startX,cfg.endX]=[cfg.endX,cfg.startX];
+                [cfg.startY,cfg.endY]=[cfg.endY,cfg.startY];
+                const path=[];
+                for(let i=cfg.path.length-2;i>=0;i-=2)path.push(cfg.path[i],cfg.path[i+1]);
+                cfg.path=path;
+            }else if(['points','collect','shape'].includes(cfg.motion))cfg.inward=!cfg.inward;
+            else cfg.motion={up:'down',down:'up',left:'right',right:'left'}[cfg.motion];
+            refresh();play(0);
+        };
+        $('fit').onclick=()=>{
+            const slide=slideLength();
+            if(slide-cfg.delay<.1){$('status').textContent='Shorten the delay first.';return;}
+            cfg.magicVersion=2;cfg.duration=slide-cfg.delay;refresh();play(0);
+        };
+        $('shuffle').onclick=()=>{cfg.seed=1+Math.floor(Math.random()*2147483646);refresh();};
+        $('timeline').oninput=()=>{
+            const t=Number($('timeline').value);
+            stopListening();endpoint='';flush();renderer.seek(t);fields();
+        };
+        $('runBtn').onclick=()=>{
+            if(playing){stopListening();renderer.pause();return;}
+            soundEnabled=true;play(endpoint||time>=total()?0:time);
+        };
+        $('restart').onclick=()=>{soundEnabled=true;play(0);};
+
+        function geometry(){
+            const {startX,startY,endX,endY,path,centers,curveHeight,motion,targetX,targetY,outline,strokes}=cfg;
+            return {startX,startY,endX,endY,path,centers,curveHeight,motion,targetX,targetY,outline,strokes};
+        }
+        function remember(){
+            history.push(geometry());if(history.length>30)history.shift();
+        }
+        function endpoints(){
+            const a=cfg.path;
+            return a.length?[a[0],a[1],a[a.length-2],a[a.length-1]]:[cfg.startX,cfg.startY,cfg.endX,cfg.endY];
+        }
+        function showGuide(){
+            guide.hidden=!tool;
+            if(!tool)return;
+            const w=guide.width,h=guide.height;
+            pen.clearRect(0,0,w,h);
+            const r=Math.min(w/9,13*w/Math.max(1,guide.clientWidth));
+            function mark(x,y,text){
+                pen.beginPath();pen.arc(x*w,y*h,r,0,Math.PI*2);
+                pen.fillStyle='#112039';pen.fill();pen.strokeStyle='#69ffdf';pen.lineWidth=r*.14;pen.stroke();
+                pen.fillStyle='#fff';pen.font='bold '+r+'px sans-serif';pen.textAlign='center';pen.textBaseline='middle';pen.fillText(text,x*w,y*h);
+            }
+            if(tool==='protect'){
+                pen.globalAlpha=.48;
+                const strokes=draft.length?[...cfg.strokes,{points:draft,width:+$('brush').value/100}]:cfg.strokes;
+                paintProtection(pen,strokes,w,h);
+                pen.globalCompositeOperation='source-in';pen.fillStyle='#37f6d4';pen.fillRect(0,0,w,h);
+                pen.globalCompositeOperation='source-over';pen.globalAlpha=1;
+            }else if(tool==='collect'){
+                mark(draft[0]??cfg.targetX,draft[1]??cfg.targetY,'+');
+            }else if(tool==='points'){
+                const centers=draft.length?draft:cfg.centers;
+                for(let i=0;i<centers.length;i+=2)mark(centers[i],centers[i+1],i/2+1);
+            }else{
+                const route=celebrationRoute(draft.length>=4?{...cfg,path:draft}:cfg,w,h,Math.min(w/960,h/540));
+                pen.beginPath();pen.moveTo(route[0],route[1]);
+                for(let i=2;i<route.length;i+=2)pen.lineTo(route[i],route[i+1]);
+                pen.lineWidth=.35*r;pen.strokeStyle='#101f3cbf';pen.stroke();
+                pen.lineWidth=.19*r;pen.strokeStyle='#74fce1';pen.stroke();
+                mark(route[0]/w,route[1]/h,'A');mark(route[512]/w,route[513]/h,'B');
+            }
+        }
+        function openTool(next){
+            stopListening();
+            history.length=0;endpoint='';tool=next;draft=[];
+            if(tool!=='protect')cfg.motion=tool;
+            renderer.pause();refresh();flush();renderer.seek(cfg.delay+cfg.duration*.4);
+        }
+        $('protect').onclick=()=>openTool('protect');
+        $('target').onclick=()=>openTool('collect');
+        $('trace').onclick=()=>openTool('shape');
+        $('draw').onclick=()=>openTool('path');
+        $('place').onclick=()=>openTool('points');
+        $('done').onclick=()=>play(0);
+        $('undo').onclick=()=>{
+            if(!history.length)return;
+            Object.assign(cfg,history.pop());refresh();
+        };
+        $('clear').onclick=()=>{
+            remember();
+            if(tool==='protect')cfg.strokes=[];
+            else if(tool==='collect')cfg.targetX=cfg.targetY=.5;
+            else if(tool==='points')cfg.centers=[.5,.5];
+            else Object.assign(cfg,{path:[],startX:.14,startY:.68,endX:.86,endY:.32,curveHeight:-100});
+            refresh();
+        };
+        function position(e){
+            const rect=canvas.getBoundingClientRect();
+            const coord=v=>Math.round(Math.max(0,Math.min(1,v))*10000)/10000;
+            return [coord((e.clientX-rect.left)/rect.width),coord((e.clientY-rect.top)/rect.height)];
+        }
+        canvas.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            if(cfg.motion==='collect'){[cfg.targetX,cfg.targetY]=position(e);refresh();play(0);return;}
+            if(cfg.motion!=='points')return;
+            remember();cfg.centers=position(e);refresh();play(0);
+        };
+        guide.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            if(tool==='protect'&&cfg.strokes.length>=MAX_STROKES){
+                $('help').textContent='Brush limit reached. Undo a stroke or use Reset.';return;
+            }
+            const [x,y]=position(e),a=tool==='points'?cfg.centers:tool==='path'?endpoints():[];
+            handle=-1;
+            for(let i=0;i<a.length;i+=2){
+                if(Math.hypot((a[i]-x)*guide.clientWidth,(a[i+1]-y)*guide.clientHeight)<19){handle=i;break;}
+            }
+            if(tool==='points'&&handle<0&&a.length>=2*MAX_CENTERS){
+                $('help').textContent='Six points placed. Drag a point to move it, or reset to one.';return;
+            }
+            pointer=e.pointerId;guide.setPointerCapture(pointer);
+            if(tool==='collect'){draft=[];handle=0;}
+            else if(tool==='points'){
+                draft=a.slice();if(handle<0)handle=draft.length;
+            }else if(handle>=0){
+                draft=cfg.path.length?cfg.path.slice():a.slice();
+                if(handle===2)handle=draft.length-2;
+            }else draft=[];
+            move(e);
+        };
+        function move(e){
+            if(pointer!==e.pointerId)return;
+            const [x,y]=position(e);
+            if(handle>=0){draft[handle]=x;draft[handle+1]=y;}
+            else{
+                const n=draft.length;
+                if(n&&Math.hypot(draft[n-2]-x,draft[n-1]-y)<.004)return;
+                if(n>=MAX_PATH_POINTS*2)draft=draft.filter((v,i)=>i%4<2);
+                draft.push(x,y);
+            }
+            if(guideFrame===null)guideFrame=requestAnimationFrame(()=>{guideFrame=null;showGuide();});
+        }
+        guide.onpointermove=move;
+        guide.onpointerup=e=>{
+            if(e.pointerId!==pointer)return;
+            move(e);pointer=null;
+            if(tool==='protect'&&draft.length){
+                remember();cfg.strokes=[...cfg.strokes,{points:draft,width:+$('brush').value/100}];
+            }else if(tool==='collect'){remember();[cfg.targetX,cfg.targetY]=draft;}
+            else if(tool==='points'){remember();cfg.centers=draft;}
+            else if(draft.length>=4){
+                remember();
+                if(handle<0||cfg.path.length)cfg.path=draft;
+                [cfg.startX,cfg.startY]=draft;
+                [cfg.endX,cfg.endY]=draft.slice(-2);
+            }
+            draft=[];refresh();
+            if(planner)guide.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        guide.onlostpointercapture=()=>{pointer=null;draft=[];showGuide();};
+        $('customChoose').onclick=()=>$('img2Input').click();
+        $('customLibrary').onclick=()=>window.openMediaLibrary('img','img2');
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        window.MakerAPI={
+            run,onImageLoaded:run,optionalConfigKeys:['imgSrc2','images'],
+            loadEditConfig(input){
+                saved=input?.imgSrc||'';savedParticle=input?.imgSrc2||'';
+                history.length=0;tool=endpoint='';soundEnabled=false;
+                extras=Array.isArray(input.images)?input.images.filter(imageRef).slice(0,MAX_EXTRAS):[];
+                if(planner){libraryReady=false;imageUrls.clear();loadMix();}
+                else extras.forEach((key,i)=>{if(input.preloadedImages?.[i])imageUrls.set(key,input.preloadedImages[i]);});
+                loadSpeech();mixList();
+                cfg=celebrationSettings(input);cfg.recording=audioRef(cfg.recording);
+                manualDuration=null;fitContinuous();
+                if(cfg.sound==='recording')loadClips();
+                linked=cfg.startIntensity===cfg.endIntensity;
+                run();refresh();play(0);
+            },
+            getExportJSON: () => {
+                const ref=value=>{
+                    const name=String(value||'').replace(/^img\//,'');
+                    return name&&!/[\\/:]/.test(name)&&name!=='.'&&name!=='..'?'img/'+name:'';
+                };
+                const imgSrc=ref(window.name1||window.imgName||saved);
+                const data={...cfg,imgSrc};
+                for(const key of ['startX','startY','endX','endY'])data[key]=Number(cfg[key].toFixed(3));
+                if(!cfg.magicVersion)return {engine:ENGINE,config:data};
+                if(cfg.kind==='custom'){
+                    data.imgSrc2=ref(window.name2||savedParticle);
+                    if(extras.length)data.images=extras.slice();
+                }
+                if(cfg.sound!=='recording')data.recording='';
+                return {enabled:true,name:'Magic & Celebration',engine:ENGINE,maker:'effects/affection-maker.html',config:data};
             }
         };
+        window.run=window.runPreview=run;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;observer.disconnect();
+            speech.pause();speech.removeAttribute('src');speech.load();
+            for(const url of ownedUrls)URL.revokeObjectURL(url);
+            for(const url of localClips.values())URL.revokeObjectURL(url);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            if(queued!==null)cancelAnimationFrame(queued);
+            renderer?.();
+        },{once:true});
+        loadSpeech();
+        fields();run();
     </script>
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

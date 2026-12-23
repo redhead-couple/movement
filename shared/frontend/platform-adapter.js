@@ -25,7 +25,7 @@
       listProjects: workspaceId => desktop.listProjects(workspaceId),
       selectWorkspace: workspaceId => desktop.selectWorkspace(workspaceId),
       createWorkspace: name => desktop.createWorkspace(name),
-      createProject: (workspaceId, title) => desktop.createProject(workspaceId, title),
+      createProject: (workspaceId, title, cover) => desktop.createProject(workspaceId, title, cover),
       loadProjectFlow: (workspaceId, projectId) => (
         desktop.loadProjectFlow(workspaceId, projectId)
       ),

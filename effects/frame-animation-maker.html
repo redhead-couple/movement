@@ -8,341 +8,617 @@
 <meta name="robots" content="noindex, nofollow">
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
-        .inline-actions {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .frame-actions {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .frame-actions input[type="file"] {
-            grid-column: 1 / -1;
-            min-width: 0;
-            width: 100%;
-        }
-
-        .inline-actions .small {
-            margin: 0;
-            width: auto;
-            white-space: nowrap;
-            flex: 0 0 auto;
-            padding-left: 12px;
-            padding-right: 12px;
-        }
-
-        .frame-actions .small {
-            width: 100%;
-        }
-
-        .mini-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .point-grid {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            gap: 8px;
-            align-items: end;
-        }
-
-        .point-grid button {
-            margin-top: 0;
-            white-space: nowrap;
-        }
-
-        .point-fields {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .img-list {
-            max-height: 180px;
-            overflow-y: auto;
-            border: 1px solid #334155;
-            border-radius: 6px;
-            background: rgba(15, 23, 42, 0.55);
-        }
-
-        .img-item {
-            display: flex;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 10px;
-            border-bottom: 1px solid rgba(51, 65, 85, 0.75);
-            font-size: 0.82rem;
-            color: #e2e8f0;
-        }
-
-        .img-item:last-child {
-            border-bottom: 0;
-        }
-
-        .img-item span:first-child {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .rm-btn {
-            color: #fda4af;
-            cursor: pointer;
-            font-weight: bold;
-            flex-shrink: 0;
-        }
-
-        .pick-btn.active {
-            background: #f59e0b;
-            color: #020617;
-        }
-
-        .point-hint {
-            margin-top: 6px;
-            font-size: 0.75rem;
-            color: #94a3b8;
-            line-height: 1.35;
-        }
-
-        #pathLine {
-            position: absolute;
-            height: 2px;
-            background: rgba(251, 191, 36, 0.9);
-            transform-origin: 0 50%;
-            pointer-events: none;
-            z-index: 2;
-            box-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
-        }
-
-        #m-start {
-            border-color: #22c55e;
-        }
-
-        #m-end {
-            border-color: #f97316;
-        }
+        * { box-sizing:border-box }
+        body { grid-template-columns:clamp(260px,28vw,342px) minmax(0,1fr); font:14px/1.4 "Segoe UI",sans-serif; color:#edf3ff; accent-color:#62d7c4 }
+        [hidden] { display:none!important }
+        .sidebar { padding:14px;gap:10px;min-width:0;background:#131f32;scrollbar-color:#435674 #131f32;scrollbar-width:thin }
+        h2 { margin:0;font-size:20px;letter-spacing:-.4px }
+        .group, details { background:#0e1829;padding:12px;border-radius:10px;border:1px solid #30415b }
+        summary { cursor:pointer;font-weight:650;color:#eeefff }
+        .row,.pair,.trio,.bar {display:flex;align-items:center;gap:7px}
+        .pair>*,.trio>*,.row>* { flex:1;min-width:0 }
+        .pair,.trio { align-items:end }
+        label {display:block;font-size:12px;margin:9px 0 4px;font-weight:500}
+        label.check {display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:7px 0}
+        input,button,select { font:inherit }
+        input[type=number],input[type=file],select {width:100%;min-width:0;border:1px solid #364960;border-radius:6px;background:#081221;color:white;padding:6px;margin:3px 0;font-size:13px}
+        input[type=range] { margin:5px 0 }
+        button {width:auto;padding:7px 10px;font-size:13px;background:#273a54;border:1px solid #405570;border-radius:7px;margin:0;font-weight:600;white-space:nowrap}
+        button:hover,.active {background:#235780;border-color:#67b8ff}
+        button:disabled {opacity:.45;cursor:default}
+        button.run,#downloadBtn {background:#50dbc0;color:#072822;border-color:#50dbc0}
+        button.run:hover,#downloadBtn:hover {background:#8cebd8}
+        #downloadBtn {margin-top:8px;width:100%}
+        .hint,output {font-size:12px;color:#adbed5;margin:6px 0 0}
+        output {float:right;color:#80ddce;margin:0}
+        .bar {flex-wrap:wrap}
+        .imports {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+        .imports button,#posePanel .bar button {font-size:12px;padding:6px 8px}
+        .imports button:first-of-type {background:#244568;border-color:#36618e}
+        #posePanel .bar button {flex:auto}
+        #frameName {margin:10px 0 6px}
+        main {min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;background:#101a2a}
+        main>.bar,footer {padding:10px 14px}
+        .spacer {flex:1}
+        #stage {background:#080e19 radial-gradient(#20314b 1px,transparent 1px) 0 0/16px 16px;touch-action:none;user-select:none}
+        #cvs {position:absolute;max-width:none;max-height:none;background:repeating-conic-gradient(#283548 0 25%,#223044 0 50%) 50%/20px 20px;cursor:crosshair;outline:1px solid #42546c}
+        svg,#nodes {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+        polyline {stroke:#73e9da;stroke-width:2;stroke-dasharray:6 4;fill:none;filter:drop-shadow(0 1px 2px #000)}
+        .marker {width:24px;height:24px;margin:-12px;border:2px solid #64dec9;background:#0d333c;pointer-events:auto;padding:0}
+        #m-end {border-color:#ffc277;background:#4e321e}
+        #nodes button {border-color:#aecbff;background:#283c68}
+        #nodes .active {outline:2px solid white}
+        #sprite {position:absolute;border:1px solid #bfe8ff;cursor:move;box-shadow:0 0 0 1px #182a4655;z-index:2}
+        #sprite i {position:absolute;width:12px;height:12px;margin:-6px;background:white;border:2px solid #3783cd;border-radius:3px;cursor:nwse-resize}
+        #sprite i:nth-child(even){cursor:nesw-resize}
+        #message {position:absolute;bottom:8px;pointer-events:none;background:#0b1627dd;border-radius:6px;padding:4px 10px;color:#c5d9f0;font-size:12px}
+        #message:empty {display:none}
+        #scrub {flex:1;width:50px}
+        #progress {width:40px;font-variant-numeric:tabular-nums}
+        footer {border-top:1px solid #2a3b53;min-width:0;background:#162337}
+        #framesList {display:flex;gap:8px;overflow:auto;min-height:72px;align-items:center;padding:6px 0}
+        .img-item {flex:none;position:relative;width:92px;cursor:grab;background:#0c1729;border-radius:8px;border:2px solid #34465f;padding:4px;display:flex;flex-direction:column}
+        .img-item.active {border-color:#56dfbe;background:#13393d}
+        .img-item img {width:100%;height:54px;object-fit:contain;order:-1;pointer-events:none}
+        .img-item span:first-child {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+        .rm-btn {position:absolute;top:1px;right:1px;padding:0 5px;background:#142437dd;cursor:pointer;border-radius:6px}
+        #frameName {overflow-wrap:anywhere;font-weight:600;color:#72dfcf}
+        @media(max-height:650px){main>.bar,footer{padding:5px 9px}.img-item img{height:37px}button{padding:5px 7px}}
+        details details {margin:8px 0;padding:8px;background:#152439;font-size:12px}
+        #presetRow select {flex:1;min-width:0}
+        #presetRow button {padding:6px 12px;flex:none}
+        #pointPanel {background:#192b46;padding:8px;border-radius:7px;margin:6px 0}
+        #pointPanel label {margin-top:3px}
+        #keyPanel input[type=color] {width:100%;height:32px;padding:0;background:none;border:0}
+        #timeline {overflow-x:auto;padding:6px 0}
+        #track {display:flex;position:relative}
+        #track .segment {position:relative;flex-shrink:0;border-left:1px solid #142338;background:#29486e}
+        #track .segment.active {background:#165f60}
+        #track button {width:100%;background:none;overflow:hidden;text-overflow:ellipsis;padding:6px 4px;border:0}
+        #track .divider {position:absolute;inset:0 -6px 0 auto;cursor:ew-resize;width:12px;z-index:2;touch-action:none}
+        #track .divider::before {content:"";display:block;width:4px;margin:4px;height:calc(100% - 8px);background:#95c4d9;border-radius:3px}
+        #track .divider:is(:focus,:hover)::before {background:#fff}
+        #timelineBtn {font-size:12px}
+        main.clean {position:fixed;inset:0;display:block;z-index:2000;background:black}
+        main.clean #stage {width:100%;height:100%;background:black}
+        main.clean #cvs {outline:none;box-shadow:none;background:black;pointer-events:none}
+        main.clean > :not(#stage,#transport),main.clean #stage > :not(canvas) {display:none}
+        #transport {position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#0a1424dc;border-radius:10px;padding:8px;transition:opacity .2s}
+        #transport.idle:not(:hover) {opacity:0}
+        #transport select {width:auto;margin:0}
+        #savePanel {padding-top:6px}
+        #savePanel input {margin-bottom:6px}
+        #presetNotice {font-size:12px;color:#8cebd8;overflow-wrap:anywhere}
+        #timelineHint {margin:0}
+        @media(max-width:970px){main>.bar,footer{gap:5px;padding:6px}main button{font-size:12px;padding:6px}footer .hint:not(#timelineHint){display:none}}
+        @media(max-height:450px){footer {max-height:32vh;overflow:auto}#framesList{min-height:0}.img-item img{height:26px}main .check{margin:0}main button{padding:3px 6px}}
     </style>
 </head>
-
 <body>
-
     <div class="sidebar">
-        <h2 style="margin-top:0">Frame Animation</h2>
-
+        <h2>Frame Animation</h2>
         <div class="group">
-            <h4>1. Background</h4>
-            <div class="inline-actions">
-                <input type="file" id="img1Input" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+            <label for="preset" style="margin-top:0">Movement preset</label>
+            <div class="row" id="presetRow"><select id="preset"><option>Custom</option><option>Walk</option><option>Run</option><option>Fly</option><option>Swim</option><option>Jump</option><option>Float</option><option>Bounce</option><option>Orbit</option></select>
+                <button id="savePreset" title="Save these movement settings on this device">Save</button>
             </div>
-            <div id="overrideContainer"></div>
-        </div>
-
-        <div class="group">
-            <h4>2. Frames</h4>
-            <div class="frame-actions" style="margin-bottom: 8px;">
-                <input type="file" id="framesInput" accept="image/*" multiple>
-                <button class="small" type="button" onclick="window.openMediaLibrary('img', 'frames')" style="margin: 0;">Browse Lib</button>
-                <button class="small" id="clearFramesBtn" style="margin: 0; width: auto;">Clear</button>
+            <div id="savePanel" hidden>
+                <input id="presetName" type="text" maxlength="60" placeholder="Name this movement" aria-label="Preset name">
+                <div class="bar"><button id="storePreset">Save preset</button><button id="cancelPreset">Cancel</button></div>
+                <p class="hint">Reuse movement and camera settings here with different frames. The slide keeps its own duration.</p>
             </div>
-            <div class="img-list" id="framesList">
-                <div style="color:#64748b; font-size:0.8rem; padding:8px 10px;">No frames selected</div>
-            </div>
-            <div class="point-hint">The order you select the files becomes the animation order.</div>
-        </div>
-
-        <div class="group">
-            <button id="runBtn" class="run">▶ Play Preview</button>
-        </div>
-
-        <div class="group">
-            <h4>3. Timing</h4>
-            <label>Travel Time (Sec) <span id="val-travelDuration"></span></label>
-            <input type="range" id="travelDuration" min="0.5" max="12" step="0.1" value="4">
-
-            <label>Start Delay (Sec) <span id="val-startDelay"></span></label>
-            <input type="range" id="startDelay" min="0" max="8" step="0.1" value="0">
-
-            <label>Image Sequence Time (Sec) <span id="val-sequenceDuration"></span></label>
-            <input type="range" id="sequenceDuration" min="0.1" max="12" step="0.1" value="1">
-
-            <label>Loops (0 = Infinite) <span id="val-loops"></span></label>
-            <input type="range" id="loops" min="0" max="20" step="1" value="1">
-
-            <div class="point-hint">Travel Time controls how long it takes to move from start to end. Image Sequence Time controls how long it takes to play through the frame images once.</div>
-        </div>
-
-        <div class="group">
-            <h4>4. Position</h4>
-
-            <div class="point-grid">
-                <div>
-                    <label>Start Point</label>
-                    <div class="point-fields">
-                        <input type="number" id="startXInput" min="0" max="100" step="0.1" value="50" title="Start X percent">
-                        <input type="number" id="startYInput" min="0" max="100" step="0.1" value="50" title="Start Y percent">
-                    </div>
-                </div>
-                <button type="button" id="pickStartBtn" class="pick-btn">Pick Start</button>
-            </div>
-
-            <div class="point-grid" style="margin-top: 10px;">
-                <div>
-                    <label>End Point</label>
-                    <div class="point-fields">
-                        <input type="number" id="endXInput" min="0" max="100" step="0.1" value="50" title="End X percent">
-                        <input type="number" id="endYInput" min="0" max="100" step="0.1" value="50" title="End Y percent">
-                    </div>
-                </div>
-                <button type="button" id="pickEndBtn" class="pick-btn">Pick End</button>
-            </div>
-
-            <div class="point-hint">Click a pick button, then click the preview. You can also drag the markers or type the coordinates directly.</div>
-        </div>
-
-        <div class="group">
-            <h4>5. Size & Opacity</h4>
-
-            <div class="mini-grid">
-                <div>
-                    <label>Start Size <span id="val-startSizePct"></span></label>
-                    <input type="range" id="startSizePct" min="2" max="100" step="1" value="25">
-                </div>
-                <div>
-                    <label>End Size <span id="val-endSizePct"></span></label>
-                    <input type="range" id="endSizePct" min="2" max="100" step="1" value="25">
-                </div>
-            </div>
-
-            <div class="mini-grid">
-                <div>
-                    <label>Start Opacity <span id="val-startOpacity"></span></label>
-                    <input type="range" id="startOpacity" min="0" max="1" step="0.05" value="1">
-                </div>
-                <div>
-                    <label>End Opacity <span id="val-endOpacity"></span></label>
-                    <input type="range" id="endOpacity" min="0" max="1" step="0.05" value="1">
-                </div>
+            <div id="presetNotice" role="status"></div>
+            <div id="gaitPanel" hidden>
+                <label class="check"><input type="checkbox" id="syncSteps">Match footsteps to movement</label>
+                <label id="strideLabel">Stride in character widths<input type="number" min=".1" max="10" step=".1" id="stride"></label>
+                <p class="hint" id="strideHelp">One frame cycle covers this distance. Increase it if the legs move too fast.</p>
             </div>
         </div>
-
+        <details open>
+            <summary>Frames</summary>
+            <div class="group" style="border:0;padding:0">
+                <input type="file" id="img1Input" accept="image/*" hidden>
+                <div class="imports" style="margin-top:10px">
+                    <button id="pickBackground">Choose background</button>
+                    <button onclick="window.openMediaLibrary('img')">Library</button>
+                </div>
+                <div id="overrideContainer"></div>
+                <p class="hint" id="referenceHint" hidden></p>
+                <input type="file" id="framesInput" accept="image/*" multiple hidden>
+                <div class="imports" style="margin-top:6px">
+                    <button id="pickFrames">+ Add frames</button>
+                    <button onclick="window.openMediaLibrary('img', 'frames')">Library</button>
+                </div>
+            </div>
+            <div id="posePanel" hidden>
+                <p id="frameName"></p>
+                <div class="bar"><button id="earlier" title="Move earlier">←</button><button id="later" title="Move later">→</button><button id="duplicate">Duplicate</button><button id="replace">Replace</button><button id="remove">Remove</button></div>
+                <div class="pair">
+                    <label>Hold (sec)<input type="number" id="hold" min="0.01" step="0.05"></label>
+                    <label>Scale (%)<input type="number" id="scale" min="1" max="2000" step="1"></label>
+                </div>
+                <div class="pair">
+                    <label>Offset X (%)<input type="number" id="offsetX" step="1"></label>
+                    <label>Offset Y (%)<input type="number" id="offsetY" step="1"></label>
+                </div>
+                <div class="pair">
+                    <label>Anchor<select id="anchor"><option value="center">Center</option><option value="feet">Feet</option><option value="head">Head</option></select></label>
+                    <button id="align">Auto-align</button>
+                </div>
+                <p class="hint" id="alignment" role="status">Align all frames offline using visible outlines. Transparent backgrounds work best.</p>
+                <label class="check"><input type="checkbox" id="removeBackground">Remove solid background</label>
+                <div id="keyPanel" hidden>
+                    <div class="pair"><label>Color<input type="color" id="keyColor"></label><button id="detectColor">Use corner</button></div>
+                    <label>Tolerance<input id="tolerance" type="range" min="0" max="255"></label>
+                    <label>Edge softness<input id="softness" type="range" min="0" max="128"></label>
+                    <p class="hint" id="keyHelp">Affects matching colors in all frames, including the character. Original files stay intact.</p>
+                </div>
+                <div class="bar"><button id="resetPose">Reset pose</button><button id="clearFramesBtn">Clear all</button></div>
+            </div>
+        </details>
+        <details open id="movement">
+            <summary>Movement</summary>
+            <label>Path<select id="shape"><option value="straight">Straight</option><option value="curve">Curve</option><option value="arc">Arc</option><option value="wave">Wave</option><option value="circle">Circle</option><option value="custom">Custom</option></select></label>
+            <div class="bar"><button id="addPoint">+ Point</button><button id="draw">Draw path</button></div>
+            <label class="check"><input type="checkbox" id="smoothPath" checked>Smooth curves</label>
+            <div id="pointPanel" hidden>
+                <div class="pair"><label>Point<select id="pointIndex"></select></label><label>Pause (sec)<input type="number" min="0" step=".1" id="pause"></label></div>
+                <div class="pair">
+                    <label>Size (%)<input id="pointSize" type="number" min="1" max="2000" placeholder="Auto"></label>
+                    <label>Rotation (°)<input id="pointRotation" type="number" min="-3600" max="3600" placeholder="Auto"></label>
+                </div>
+                <div class="pair">
+                    <label>Opacity (%)<input id="pointOpacity" type="number" min="0" max="100" placeholder="Auto"></label>
+                    <label>Speed (×)<input id="pointSpeed" type="number" min=".1" max="5" step=".1" placeholder="1"></label>
+                </div>
+                <p class="hint">Leave a value blank for automatic motion. Speed is relative to the rest of the path.</p>
+                <div class="bar"><button id="resetPoint">Reset values</button><button id="deletePoint">Remove point</button></div>
+            </div>
+            <div class="pair">
+                <label>Enter from<select id="enterFrom"><option value="">Choose edge</option><option value="left">← Left</option><option value="right">→ Right</option><option value="top">↑ Top</option><option value="bottom">↓ Bottom</option></select></label>
+                <label>Exit to<select id="exitTo"><option value="">Choose edge</option><option value="left">← Left</option><option value="right">→ Right</option><option value="top">↑ Top</option><option value="bottom">↓ Bottom</option></select></label>
+            </div>
+            <p class="hint">Drag the character or resize it at Start and End. Select a numbered point to change the movement there.</p>
+            <details><summary>Start and end values</summary>
+            <div class="trio">
+                <label>Start X (%)<input id="startXInput" type="number" step="any"></label>
+                <label>Y (%)<input id="startYInput" type="number" step="any"></label>
+                <label>Size (%)<input id="startSizePct" type="number" min="1" step="1"></label>
+            </div>
+            <div class="pair">
+                <label>Opacity<input type="range" min="0" max="1" step=".01" id="startOpacity"></label>
+                <label>Rotation (°)<input type="number" step="1" id="startRotation"></label>
+            </div>
+            <div class="trio">
+                <label>End X (%)<input id="endXInput" type="number" step="any"></label>
+                <label>Y (%)<input id="endYInput" type="number" step="any"></label>
+                <label>Size (%)<input id="endSizePct" type="number" min="1" step="1"></label>
+            </div>
+            <div class="pair">
+                <label>Opacity<input type="range" min="0" max="1" step=".01" id="endOpacity"></label>
+                <label>Rotation (°)<input type="number" step="1" id="endRotation"></label>
+            </div>
+            </details>
+            <label class="check"><input id="groundShadow" type="checkbox">Ground shadow</label>
+            <details id="shadowPanel" hidden>
+                <summary>Shadow settings</summary>
+                <label>Ground height<input type="range" min="0" max="1" step=".01" id="groundY"></label>
+                <label>Horizontal offset<input type="range" min="-.5" max=".5" step=".01" id="shadowX"></label>
+                <label>Darkness<input type="range" min="0" max="1" step=".01" id="shadowDarkness"></label>
+                <label>Softness<input type="range" min="0" max="1" step=".01" id="shadowSoftness"></label>
+            </details>
+        </details>
+        <details open>
+            <summary>Timing</summary>
+            <div class="pair"><label>Travel Time (Sec)<input id="travelDuration" type="number" min=".5" step="any"></label>
+            <label>Start delay (sec)<input id="startDelay" type="number" min="0" step=".1"></label></div>
+            <p class="hint">Travel Time controls how long it takes to move from start to end.</p>
+            <label>Travel loops (0 for continuous)<input id="loops" type="number" min="0" step="1"></label>
+            <label class="check"><input type="checkbox" id="keepLastFrame" aria-describedby="keepLastHelp">Keep last frame until slide ends</label>
+            <p class="hint" id="keepLastHelp"></p>
+            <label>Speed<select id="easing"><option value="linear">Constant</option><option value="in">Accelerate</option><option value="out">Decelerate</option><option value="both">Ease in and out</option></select></label>
+            <label class="check"><input type="checkbox" id="alternate">Return on alternate loops</label>
+            <label class="check"><input type="checkbox" id="flipReturn">Flip on return</label>
+            <label>Frame playback<select id="sequencePlayback"><option value="loop">Loop</option><option value="once">Once and hold</option><option value="pingpong">Ping-pong</option><option value="reverse">Reverse</option><option value="random">Random</option></select></label>
+            <label>One pass through frames (sec)<input id="sequenceDuration" type="number" min=".1" step="any"></label>
+            <label>Between frames<select id="frameTransition"><option value="auto">Auto dissolve</option><option value="cut">Cut</option></select></label>
+            <p id="frameInterval" class="hint"></p>
+        </details>
+        <details>
+            <summary>Advanced</summary>
+            <label>Extra motion<select id="motion"><option value="none">None</option><option value="float">Float</option><option value="bounce">Bounce</option><option value="sway">Sway</option></select></label>
+            <label>Natural movement<select id="natural"><option value="none">None</option><option value="breathe">Breathing</option><option value="anticipate">Anticipation</option><option value="land">Landing</option><option value="bank">Banking</option><option value="wind">Wind</option><option value="elastic">Elastic</option></select></label>
+            <label class="check"><input type="checkbox" id="followPath">Rotate to follow path</label>
+            <label class="check"><input type="checkbox" id="flipX">Flip horizontally</label>
+            <label class="check"><input type="checkbox" id="flipY">Flip vertically</label>
+            <div id="backgroundCamera">
+            <h4>Background camera</h4>
+            <p class="hint">Zoom in to pan the background independently of the character.</p>
+            <label><output id="val-startZoom"></output>Start zoom<input type="range" id="startZoom" min="1" max="5" step=".01"></label>
+            <label><output id="val-startPanX"></output>Start pan X<input type="range" id="startPanX" min="0" max="1" step=".01"></label>
+            <label><output id="val-startPanY"></output>Start pan Y<input type="range" id="startPanY" min="0" max="1" step=".01"></label>
+            <label><output id="val-endZoom"></output>End zoom<input type="range" id="endZoom" min="1" max="5" step=".01"></label>
+            <label><output id="val-endPanX"></output>End pan X<input type="range" id="endPanX" min="0" max="1" step=".01"></label>
+            <label><output id="val-endPanY"></output>End pan Y<input type="range" id="endPanY" min="0" max="1" step=".01"></label>
+            </div>
+        </details>
         <div class="group">
-            <h4>6. Export</h4>
             <input type="text" id="filename" value="frame-animation.json">
             <button id="downloadBtn">Download Effect</button>
         </div>
     </div>
+    <main id="previewArea">
+        <div class="bar">
+            <button id="pickStartBtn">Start</button><button id="pickEndBtn">End</button>
+            <button id="reverse" title="Swap the movement endpoints and reverse the path">⇄ Reverse</button>
+            <button id="runBtn" class="run">▶ Play Animation</button>
+            <button id="fullscreen" aria-label="Full-screen preview" title="Full-screen preview">⛶ Full screen</button>
+            <span class="spacer"></span><button id="undo">Undo</button><button id="redo">Redo</button>
+        </div>
+        <div class="preview" id="stage">
+            <canvas id="cvs" width="1280" height="720"></canvas>
+            <svg><polyline id="pathLine"></polyline></svg>
+            <div id="sprite" hidden><i style="top:0;left:0"></i><i style="top:0;left:100%"></i><i style="top:100%;left:100%"></i><i style="top:100%;left:0"></i></div>
+            <div id="nodes"></div>
+            <div id="m-start" class="marker">S</div><div id="m-end" class="marker">E</div>
+            <div id="message"></div>
+        </div>
+        <div class="bar">
+            <button id="half">Halfway</button><input id="scrub" aria-label="Movement progress" type="range" min="0" max="1000" value="0"><span id="progress">0%</span>
+            <label class="check"><input type="checkbox" id="ghosts">Ghosts</label>
+            <label class="check"><input type="checkbox" id="showPath" checked>Show path</label>
+        </div>
+        <footer>
+            <div class="bar"><strong id="count">Frames</strong><button id="framesOnly">▶ Play frames</button><label class="check"><input type="checkbox" id="onion">Onion skin</label><button id="timelineBtn" aria-expanded="false">Timeline ▾</button><span class="hint">Drag to reorder</span></div>
+            <div id="framesList"></div>
+            <div id="timeline" hidden>
+                <div id="track"></div>
+                <p class="hint" id="timelineHint">Drag a divider to share time between neighboring frames.</p>
+            </div>
+        </footer>
+        <div class="row" id="transport" hidden>
+            <button id="replay">Replay</button><button id="pausePlay">Pause</button>
+            <select id="rate" aria-label="Preview speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+            <button id="exitPreview">Exit</button>
+        </div>
+    </main>
 
-    <div class="preview" id="stage">
-        <div id="pathLine"></div>
-        <div id="m-start" class="marker">S</div>
-        <div id="m-end" class="marker">E</div>
-        <canvas id="cvs"></canvas>
-    </div>
-
+    <template id="replaceTemplate"><dialog id="replaceDialog">
+        <form method="dialog">
+            <label>Replacement image<select id="replacement"></select></label>
+            <button id="confirmReplace">Replace</button> <button>Cancel</button>
+        </form>
+    </dialog></template>
     <script type="module">
         const ENGINE_PATH = '/effects/frame-animation-engine.js';
         const ENGINE = 'frame-animation';
-        import { mount } from '/effects/frame-animation-engine.js';
+        import { mount, normalizeFrameCoordinate, frameDissolveSeconds, frameIntervals, framePath } from '/effects/frame-animation-engine.js';
 
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        const stage = document.getElementById('stage');
-        const pathLine = document.getElementById('pathLine');
-        const markers = {
-            start: document.getElementById('m-start'),
-            end: document.getElementById('m-end')
+        const el = id => document.getElementById(id);
+        const canvas = el('cvs'), ctx = canvas.getContext('2d'), stage = el('stage');
+        // The slide image is a positioning guide, never a new asset in the effect.
+        let foregroundContext;
+        try { foregroundContext = window.top?.getMakerPreviewBackground?.(); } catch { /* Standalone maker. */ }
+        const slideReference = foregroundContext?.effect?.config?.imgSrc || foregroundContext?.src;
+        if (foregroundContext) {
+            el('backgroundCamera').hidden = true;
+            el('referenceHint').hidden = false;
+            el('referenceHint').textContent = slideReference
+                ? 'Use the slide background to position your animation. Only the frames and shadow play on this layer.'
+                : 'A reference image helps you position the frames. It stays hidden during playback.';
+            el('pickBackground').textContent = 'Choose reference';
+            el('pickBackground').closest('.imports').hidden = !!slideReference;
+            el('overrideContainer').hidden = !!slideReference;
+        }
+        const markers = {start:el('m-start'), end:el('m-end')};
+        const num = normalizeFrameCoordinate;
+        const round = n => Number(n.toFixed(6));
+        const params = new URLSearchParams(window.location.search);
+        const seconds = Number(params.get('soundSeconds'));
+        const base = {
+            travelDuration: params.get('mode') !== 'edit' && seconds > 0 && Number.isFinite(seconds)
+                ? Number((seconds + 2).toFixed(6)) : 4,
+            startDelay:0, sequenceDuration:1, sequencePlayback:'loop', frameTransition:'auto', loops:1,
+            startX:.5, startY:.5, endX:.5, endY:.5, startSize:.25, endSize:.25, startOpacity:1, endOpacity:1
         };
-
-        let cleanup = null;
-        let pickMode = 'start';
-        let dragging = null;
-
-        window.frameDataUrls = [];
+        const extras = {
+            preset:'Custom', shape:'straight', smoothPath:true, easing:'linear', anchor:'center', motion:'none',
+            natural:'none', syncSteps:false, stride:1, groundShadow:false, groundY:.85, keepLastFrame:false,
+            shadowX:0, shadowDarkness:.38, shadowSoftness:.8,
+            removeBackground:false, keyColor:'#ffffff', tolerance:32, softness:18,
+            startRotation:0, endRotation:0, followPath:false, flipX:false, flipY:false, alternate:false, flipReturn:false,
+            startZoom:1, startPanX:.5, startPanY:.5, endZoom:1, endPanX:.5, endPanY:.5
+        };
+        const cfg = {...base, ...extras, pathPoints:[], frameEdits:[]};
         window.frameFileNames = [];
+        window.frameDataUrls = [];
+        const count = () => window.frameFileNames.length;
+        const undo = [], redo = [];
+        let pickMode = 'start', mode = 'still', progress = 0, selected = 0, node = -1;
+        let cleanup, sources, background, images = [], dragging, drawing = false, stroke, lastInput;
+        let pinned = true, playingIndex = -1, currentPose;
+        const holds = () => frameIntervals(cfg, count());
+        const edits = () => cfg.frameEdits[selected] ||= {};
+        const clone = value => JSON.parse(JSON.stringify(value));
 
-        const cfg = {
-            travelDuration: 4,
-            startDelay: 0,
-            sequenceDuration: 1,
-            loops: 1,
-            startX: 0.5,
-            startY: 0.5,
-            endX: 0.5,
-            endY: 0.5,
-            startSize: 0.25,
-            endSize: 0.25,
-            startOpacity: 1,
-            endOpacity: 1
-        };
+        let full = false, paused = false, finished = false, idleTimer;
+        let showPoint = false, timelineDrag = null, timelineKey = '';
+        const controls = {size:'pointSize',rotation:'pointRotation',opacity:'pointOpacity',speed:'pointSpeed'};
+        const layout = () => framePath(cfg,canvas.width,canvas.height,
+            window.PlannerEffectTiming?.plannerDuration / Math.max(1,cfg.loops) || cfg.travelDuration);
 
-        function clamp(value, min, max) {
-            return Math.max(min, Math.min(max, value));
+        function snapshot() {
+            return {settings:clone(cfg), names:window.frameFileNames.slice(), urls:window.frameDataUrls.slice(),
+                selected, node, pickMode, progress};
         }
 
-        function setValueLabel(id, value, suffix = '') {
-            const el = document.getElementById('val-' + id);
-            if (el) el.textContent = `${value}${suffix}`;
+        function remember(input) {
+            if (input && input === lastInput) return;
+            lastInput = input;
+            undo.push(snapshot());
+            if (undo.length > 50) undo.shift();
+            redo.length = 0;
         }
 
-        function syncLabels() {
-            setValueLabel('travelDuration', cfg.travelDuration);
-            setValueLabel('startDelay', cfg.startDelay);
-            setValueLabel('sequenceDuration', cfg.sequenceDuration);
-            setValueLabel('loops', cfg.loops === 0 ? 'Infinite' : cfg.loops);
-            setValueLabel('startSizePct', Math.round(cfg.startSize * 100), '%');
-            setValueLabel('endSizePct', Math.round(cfg.endSize * 100), '%');
-            setValueLabel('startOpacity', cfg.startOpacity);
-            setValueLabel('endOpacity', cfg.endOpacity);
+        function restore(from, to) {
+            if (!from.length) return;
+            lastInput = null;
+            to.push(snapshot());
+            const s = from.pop();
+            Object.assign(cfg, s.settings);
+            window.frameFileNames = s.names;
+            window.frameDataUrls = s.urls;
+            ({selected, node, pickMode, progress} = s);
+            pinned = true;
+            renderFramesList();
+            run();
         }
 
-        function syncPointInputs() {
-            document.getElementById('startXInput').value = (cfg.startX * 100).toFixed(1);
-            document.getElementById('startYInput').value = (cfg.startY * 100).toFixed(1);
-            document.getElementById('endXInput').value = (cfg.endX * 100).toFixed(1);
-            document.getElementById('endYInput').value = (cfg.endY * 100).toFixed(1);
+        function syncPointInputs(force = false) {
+            for (const key of ['startX', 'startY', 'endX', 'endY']) {
+                const input = el(key + 'Input');
+                if (force || document.activeElement !== input) input.value = (cfg[key] * 100).toFixed(1);
+            }
         }
 
-        function setPickMode(mode) {
-            pickMode = mode;
-            document.getElementById('pickStartBtn').classList.toggle('active', mode === 'start');
-            document.getElementById('pickEndBtn').classList.toggle('active', mode === 'end');
+        function syncControls() {
+            for (const [key, value] of Object.entries(cfg)) {
+                if (/^(start|end)[XY]$/.test(key) || Array.isArray(value)) continue;
+                const input = el(key.endsWith('Size') ? key + 'Pct' : key);
+                if (typeof value === 'boolean') input.checked = value;
+                else if (input !== document.activeElement) input.value = key.endsWith('Size') ? round(value * 100) : value;
+                if (/Zoom|Pan/.test(key)) el('val-' + key).textContent = Math.round(value * 100) + '%';
+            }
+            syncPointInputs();
+            const n = count(), durations = holds(), interval = durations[selected] || 0;
+            const fade = frameDissolveSeconds(interval * n, n);
+            const sec = v => Number(v.toFixed(3));
+            const timing = fade && sec(interval) === .5 ? 'Over 0.5' : sec(interval);
+            el('frameInterval').textContent = n < 2 ? 'Choose at least two frames. Auto dissolve applies above 0.5 s per frame.'
+                : (durations.some(d => d !== interval) ? 'Selected frame · ' + timing + ' s' : timing + ' s per frame') +
+                    ' · ' + (cfg.frameTransition === 'cut' ? 'Cut' : fade ? sec(fade) + ' s dissolve' : 'Cut. Auto dissolve applies above 0.5 s per frame.');
+            el('posePanel').hidden = !n;
+            el('frameName').textContent = n ? (selected + 1) + ' / ' + n + ' · ' + window.frameFileNames[selected] : '';
+            el('earlier').disabled = !selected;
+            el('later').disabled = selected >= n - 1;
+            el('duplicate').disabled = n >= 500;
+            el('count').textContent = 'Frames · ' + n;
+            el('framesOnly').disabled = el('runBtn').disabled = !n;
+            el('framesOnly').textContent = mode === 'frames' ? '■ Stop frames' : '▶ Play frames';
+            el('runBtn').textContent = mode === 'play' ? '■ Stop' : '▶ Play Animation';
+            el('undo').disabled = !undo.length;
+            el('redo').disabled = !redo.length;
+            el('pickStartBtn').classList.toggle('active', mode === 'still' && progress === 0);
+            el('pickEndBtn').classList.toggle('active', mode === 'still' && progress === 1);
+            el('draw').classList.toggle('active', drawing);
+            el('message').textContent = drawing ? 'Drag across the canvas to draw the path.' :
+                !n ? 'Choose frame images to start.' : mode === 'frames' ? 'Playing frames in place' : '';
+            const edit = cfg.frameEdits[selected] || {};
+            for (const [id, v] of Object.entries({hold:interval, scale:edit.scale ?? 1, offsetX:edit.offsetX || 0, offsetY:edit.offsetY || 0})) {
+                if (document.activeElement !== el(id)) el(id).value = id === 'hold' ? round(v) : Number((v * 100).toFixed(2));
+            }
+            el('pointPanel').hidden = !showPoint || !cfg.pathPoints.length;
+            el('fullscreen').disabled = !n;
+            el('timelineBtn').disabled = n<2;
+            el('shadowPanel').hidden = !cfg.groundShadow;
+            el('keepLastFrame').disabled = cfg.loops === 0;
+            el('keepLastHelp').textContent = cfg.loops === 0
+                ? 'Set Travel loops to 1 or more to hold the final frame.'
+                : 'Freezes the animation in place after the last trip.';
+            el('keyPanel').hidden = !cfg.removeBackground;
+            el('gaitPanel').hidden = !cfg.syncSteps && !['Walk','Run'].includes(cfg.preset);
+            el('strideLabel').hidden = el('strideHelp').hidden = !cfg.syncSteps;
+            if (cfg.syncSteps) el('frameInterval').textContent = 'Footsteps set the playback speed. Frame holds set the rhythm within a stride.';
+            updateTimeline(durations);
+            if (cfg.pathPoints.length) {
+                node = Math.max(0, Math.min(node, cfg.pathPoints.length - 1));
+                const list = el('pointIndex');
+                if (list.children.length !== cfg.pathPoints.length) {
+                    list.innerHTML = '';
+                    cfg.pathPoints.forEach((p, i) => {
+                        const item = document.createElement('option');
+                        item.value = i; item.textContent = i + 1;
+                        list.appendChild(item);
+                    });
+                }
+                list.value = node;
+                for (const [key,id] of Object.entries(controls)) {
+                    const value = cfg.pathPoints[node][key];
+                    if (document.activeElement !== el(id)) el(id).value = value == null ? '' : round(value * (key==='size'||key==='opacity' ? 100 : 1));
+                }
+                if (document.activeElement !== el('pause')) el('pause').value = cfg.pathPoints[node].pause || 0;
+            }
+            showProgress(progress);
+            highlight(selected);
         }
 
+        function showProgress(p) {
+            el('scrub').value = Math.round(p * 1000);
+            el('progress').textContent = Math.round(p * 100) + '%';
+        }
+
+        function highlight(i) {
+            const items = el('framesList').children;
+            items[playingIndex]?.classList.toggle('active', false);
+            items[i]?.classList.toggle('active', true);
+            playingIndex = i;
+        }
+
+        function onPose(pose, box, index, p) {
+            currentPose = {pose, box};
+            if (mode === 'still' && !pinned && index !== selected) {
+                selected = index;
+                syncControls();
+            }
+            if (mode !== 'still') {
+                progress = p;
+                showProgress(p);
+            }
+            if (index !== playingIndex) highlight(index);
+            const sprite = el('sprite');
+            sprite.hidden = mode !== 'still' || drawing || (p !== 0 && p !== 1);
+            if (sprite.hidden) return;
+            const rect = canvas.getBoundingClientRect(), outer = stage.getBoundingClientRect();
+            const width = rect.width * pose.size;
+            Object.assign(sprite.style, {
+                left: rect.left - outer.left + pose.x * rect.width + box.x * width + 'px',
+                top: rect.top - outer.top + pose.y * rect.height + box.y * width + 'px',
+                width:box.w * width + 'px', height:box.h * width + 'px',
+                transformOrigin:(-box.x * width) + 'px ' + (-box.y * width) + 'px',
+                transform:'rotate(' + pose.angle + 'rad) scale(' + (pose.flipX ? -1 : 1) + ',' + (pose.flipY ? -1 : 1) + ')'
+            });
+        }
+
+        function fitPreview(samples) {
+            if (dragging) return;
+            if (full) {
+                const rect=stage.getBoundingClientRect();
+                const scale = Math.min(rect.width/canvas.width,rect.height/canvas.height);
+                Object.assign(canvas.style,{width:canvas.width*scale+'px',height:canvas.height*scale+'px',
+                    left:(rect.width-canvas.width*scale)/2+'px',top:(rect.height-canvas.height*scale)/2+'px'});
+                return;
+            }
+            const rect = stage.getBoundingClientRect();
+            const xs = samples.map(p => p.x), ys = samples.map(p => p.y);
+            const minX = Math.min(-.03, ...xs), maxX = Math.max(1.03, ...xs);
+            const minY = Math.min(-.03, ...ys), maxY = Math.max(1.03, ...ys);
+            const width = canvas.width || 300;
+            const height = canvas.height || 150;
+            const scale = Math.min((rect.width - 48) / ((maxX - minX) * width),
+                (rect.height - 48) / ((maxY - minY) * height));
+            if (!Number.isFinite(scale) || scale <= 0) return;
+            const w = width * scale;
+            const h = height * scale;
+            canvas.style.width = w + 'px';
+            canvas.style.height = h + 'px';
+            canvas.style.left = ((rect.width - (maxX - minX) * w) / 2 - minX * w) + 'px';
+            canvas.style.top = ((rect.height - (maxY - minY) * h) / 2 - minY * h) + 'px';
+        }
         function updateMarkers() {
-            const rect = canvas.getBoundingClientRect();
-            const stageRect = stage.getBoundingClientRect();
-            const offX = rect.left - stageRect.left;
-            const offY = rect.top - stageRect.top;
-            const w = rect.width || canvas.width || 1;
-            const h = rect.height || canvas.height || 1;
-
-            const sx = offX + (cfg.startX * w);
-            const sy = offY + (cfg.startY * h);
-            const ex = offX + (cfg.endX * w);
-            const ey = offY + (cfg.endY * h);
-
-            markers.start.style.left = sx + 'px';
-            markers.start.style.top = sy + 'px';
-            markers.end.style.left = ex + 'px';
-            markers.end.style.top = ey + 'px';
-
-            const dx = ex - sx;
-            const dy = ey - sy;
-            const length = Math.sqrt((dx * dx) + (dy * dy));
-            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-            pathLine.style.left = sx + 'px';
-            pathLine.style.top = sy + 'px';
-            pathLine.style.width = length + 'px';
-            pathLine.style.transform = `rotate(${angle}deg)`;
+            const samples = framePath(cfg, canvas.width, canvas.height).samples;
+            fitPreview(samples);
+            const r = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect();
+            const x = p => r.left - s.left + p.x * r.width, y = p => r.top - s.top + p.y * r.height;
+            const hide = !el('showPath').checked || mode !== 'still' || drawing;
+            el('pathLine').setAttribute('points', hide ? '' : samples.map(p => x(p) + ',' + y(p)).join(' '));
+            const place = (m,p) => {
+                m.hidden = hide;
+                m.style.left = x(p) + 'px';
+                m.style.top = y(p) + 'px';
+            };
+            place(markers.start, samples[0]);
+            place(markers.end, samples[samples.length-1]);
+            markers.start.style.zIndex = pickMode === 'start' ? 5 : 3;
+            markers.end.style.zIndex = pickMode === 'end' ? 5 : 3;
+            const nodes = el('nodes');
+            nodes.innerHTML = '';
+            if (!hide) cfg.pathPoints.forEach((p, i) => {
+                const marker = document.createElement('button');
+                marker.className = 'marker' + (i === node ? ' active' : '');
+                marker.textContent = i + 1;
+                marker.onmousedown = e => {e.preventDefault(); dragging = {kind:'point'}; focusPoint(i);};
+                marker.onkeydown = e => {if (e.key==='Enter' || e.key===' ') focusPoint(i);};
+                place(marker, p);
+                nodes.appendChild(marker);
+            });
         }
+
+        function run(next = 'still') {
+            mode = next;
+            if (mode !== 'still') showPoint = false;
+            syncControls();
+            updateMarkers();
+            el('sprite').hidden = true;
+            const state = {mode, progress, index:pinned ? selected : null, onion:el('onion').checked && !full, ghosts:el('ghosts').checked && !full, rate:full ? Number(el('rate').value) : 1};
+            const bg = slideReference || window.img1Data || window.imgData || '';
+            const settings = foregroundContext ? {...cfg, startZoom:1, endZoom:1} : cfg;
+            if (cleanup?.preview && background === bg && sources.length === count() &&
+                sources.every((src,i) => src === window.frameDataUrls[i])) {
+                cleanup.preview(settings, state);
+                return;
+            }
+            cleanup?.();
+            sources = window.frameDataUrls.slice();
+            background = bg;
+            images = [];
+            cleanup = mount(canvas, ctx, {...settings, imgSrc:bg, frames:sources, editorPreview:true, previewState:state,
+                onKeyError:() => el('keyHelp').textContent='This file cannot be read for background removal. Try a local image.',
+                onPose, onMedia:loaded => images = loaded, onResize:updateMarkers, onFinish:() => {
+                    if (full) {
+                        finished = true;
+                        el('pausePlay').disabled = true;
+                        showTransport();
+                        return;
+                    }
+                    progress = cfg.alternate && cfg.loops % 2 === 0 ? 0 : 1;
+                    pickMode = progress ? 'end' : 'start';
+                    selected = Math.max(0, playingIndex);
+                    pinned = true;
+                    run();
+                }});
+        }
+
+        function select(i) {
+            selected = i;
+            pinned = true;
+            el('posePanel').closest?.('details').setAttribute('open', '');
+            run();
+            el('framesList').children[i]?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+        }
+
+        function setHolds(values) {
+            cfg.sequenceDuration = Math.max(.1, round(values.reduce((a,b) => a+b,0)));
+            values.forEach((v,i) => (cfg.frameEdits[i] ||= {}).duration = v);
+        }
+
+        function move(from, to, duplicate = false) {
+            if (from < 0 || from >= count() || to < 0 || to >= count() + Number(duplicate) || (duplicate && count() >= 500)) return;
+            remember();
+            const durations = holds();
+            cfg.frameEdits = window.frameFileNames.map((_, i) => cfg.frameEdits[i] || {});
+            for (const list of [window.frameFileNames, window.frameDataUrls, cfg.frameEdits, durations]) {
+                const value = duplicate ? list[from] : list.splice(from,1)[0];
+                list.splice(to, 0, typeof value === 'object' ? {...value} : value);
+            }
+            if (duplicate) setHolds(durations);
+            renderFramesList();
+            select(to);
+        }
+
+        window.beforeFrameChange = (operation, i) => {
+            remember();
+            if (operation === 'remove') {
+                const values = holds();
+                values.splice(i,1);
+                cfg.frameEdits.splice(i,1);
+                if (values.length) setHolds(values);
+                selected = Math.max(0, Math.min(selected - Number(i < selected), count()-2));
+            } else if (operation === 'replace') {
+                cfg.frameEdits = [];
+                selected = 0;
+            }
+            pinned = true;
+        };
 
         function renderFramesList() {
             const list = document.getElementById('framesList');
@@ -361,13 +637,35 @@
                 remove.className = 'rm-btn';
                 remove.dataset.idx = String(index);
                 remove.textContent = '×';
-                item.append(label, remove);
+                const thumb = document.createElement('img');
+                thumb.src = window.frameDataUrls[index];
+                thumb.alt = '';
+                thumb.draggable = false;
+                item.append(label, remove, thumb);
+                item.draggable = true;
+                item.title = name;
+                item.tabIndex = 0;
+                item.onclick = e => { if (e.target !== remove) select(index); };
+                item.onkeydown = e => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(index); }
+                };
+                item.ondragstart = e => e.dataTransfer.setData('application/x-movement-frame', String(index));
+                item.ondragover = e => e.preventDefault();
+                item.ondrop = e => {
+                    e.preventDefault();
+                    const data = e.dataTransfer.getData('application/x-movement-frame');
+                    if (/^\d+$/.test(data)) {
+                        move(Number(data), index);
+                        document.dispatchEvent(new Event('change'));
+                    }
+                };
                 list.appendChild(item);
             });
 
             list.querySelectorAll('.rm-btn').forEach((btn) => {
                 btn.addEventListener('click', (e) => {
                     const idx = parseInt(e.target.dataset.idx, 10);
+                    window.beforeFrameChange?.('remove', idx);
                     window.frameFileNames.splice(idx, 1);
                     window.frameDataUrls.splice(idx, 1);
                     renderFramesList();
@@ -376,414 +674,810 @@
             });
         }
 
-        async function uploadSingleFile(file) {
-            const formData = new FormData();
-            formData.append('action', 'upload_media');
-            formData.append('file', file);
-            const endpoint = (window.top && window.top.MAKER_ENDPOINT) || '/json-maker.php';
-            const res = await fetch(endpoint, { method: 'POST', body: formData });
-            const data = await res.json();
-            if (data.status !== 'success') {
-                throw new Error(data.message || 'Upload failed');
-            }
-            return data.filename;
-        }
-
         async function listProjectImages() {
-            if (window.top && typeof window.top.getMakerMediaList === 'function') {
-                return window.top.getMakerMediaList('img');
-            }
-            const formData = new FormData();
-            formData.append('action', 'list_media');
-            const endpoint = (window.top && window.top.MAKER_ENDPOINT) || '/json-maker.php';
-            const res = await fetch(endpoint, { method: 'POST', body: formData });
-            const data = await res.json();
-            if (data.status !== 'success' || !data.media || !Array.isArray(data.media.img)) {
-                throw new Error('Failed to list project images');
-            }
-            return data.media.img;
+            if (window.top && typeof window.top.getMakerMediaList === 'function') return window.top.getMakerMediaList('img');
+            const data = new FormData(); data.append('action', 'list_media');
+            data.append('csrf_token', window.top?.PROJECT_CONTEXT?.csrfToken || '');
+            const response = await fetch(window.top?.MAKER_ENDPOINT || '/json-maker.php', { method: 'POST', body: data });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') throw Error(result.message || 'Could not list project images.');
+            return result.media.img;
         }
 
-        function escapeRegExp(text) {
-            return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        }
-
-        function detectSequencePattern(filename) {
-            const match = String(filename || '').match(/^(.*?)(\d+)(\.[^.]+)$/);
-            if (!match) return null;
-            return {
-                prefix: match[1],
-                digits: match[2],
-                suffix: match[3]
-            };
+        function frameUrl(filename) {
+            return window.top && typeof window.top.resolveMakerMediaUrl === 'function'
+                ? window.top.resolveMakerMediaUrl('img', filename)
+                : ((window.top && window.top.IMG_BASE_URL) || '/img/') + encodeURIComponent(filename);
         }
 
         async function loadFrameFromLibrary(filename) {
-            const fileUrl = window.top && typeof window.top.resolveMakerMediaUrl === 'function'
-                ? window.top.resolveMakerMediaUrl('img', filename)
-                : ((window.top && window.top.IMG_BASE_URL) || '/img/') + filename;
-            const res = await fetch(fileUrl);
-            const blob = await res.blob();
-            const dataUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (ev) => resolve(ev.target.result);
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
+            const response = await fetch(frameUrl(filename));
+            if (!response.ok) throw Error('Could not load frame: ' + filename);
+            const blob = await response.blob();
+            const data = await new Promise((resolve, reject) => {
+                const reader = new FileReader(); reader.onload = e => resolve(e.target.result);
+                reader.onerror = reject; reader.readAsDataURL(blob);
             });
-            return dataUrl;
+            await window.MovementImageImport.decode(data);
+            return data;
         }
 
-        function sortFilesByDetectedSequence(files) {
-            if (!files.length) return null;
-            const seedPattern = detectSequencePattern(files[0].name);
-            if (!seedPattern) return null;
-
-            const regex = new RegExp(`^${escapeRegExp(seedPattern.prefix)}(\\d+)${escapeRegExp(seedPattern.suffix)}$`);
-            const matches = files
-                .map((file) => {
-                    const found = String(file.name).match(regex);
-                    if (!found) return null;
-                    return {
-                        file,
-                        order: parseInt(found[1], 10)
-                    };
-                })
-                .filter(Boolean)
-                .sort((a, b) => a.order - b.order);
-
-            if (matches.length <= 1) return null;
-            return matches.map((item) => item.file);
-        }
-
-        async function expandDetectedSequence(seedFilename) {
-            const pattern = detectSequencePattern(seedFilename);
-            if (!pattern) return false;
-
-            let projectImages = [];
-            try {
-                projectImages = await listProjectImages();
-            } catch (err) {
-                console.error('Could not scan image sequence', err);
-                return false;
-            }
-
-            const regex = new RegExp(`^${escapeRegExp(pattern.prefix)}(\\d+)${escapeRegExp(pattern.suffix)}$`);
-            const matches = projectImages
-                .map((name) => {
-                    const found = String(name).match(regex);
-                    if (!found) return null;
-                    return {
-                        name,
-                        order: parseInt(found[1], 10)
-                    };
-                })
-                .filter(Boolean)
-                .sort((a, b) => a.order - b.order);
-
-            if (matches.length <= 1) return false;
-
-            const shouldUseSequence = window.confirm(`Detected ${matches.length} frames in the sequence. Use the full sequence for the animation?`);
-            if (!shouldUseSequence) return false;
-
-            const existingNames = new Set(window.frameFileNames);
-
-            for (const item of matches) {
-                if (existingNames.has(item.name)) continue;
-                try {
-                    const dataUrl = await loadFrameFromLibrary(item.name);
-                    window.frameFileNames.push(item.name);
-                    window.frameDataUrls.push(dataUrl);
-                } catch (err) {
-                    console.error('Failed loading sequence frame', item.name, err);
+        async function reviewFrames(items, prepared = null) {
+            const helper = window.MovementImageImport;
+            if (items.length === 1 && !items[0].error) {
+                const names = await listProjectImages();
+                for (const name of names) {
+                    if (name !== items[0].name && helper.sameSequence(items[0].name, name)) {
+                        items.push({ id: 'library:' + name, name, filename: name, url: frameUrl(name), suggested: true, library: true });
+                    }
                 }
             }
-
-            renderFramesList();
-            run();
-            return window.frameFileNames.length > 0;
-        }
-
-        async function addLibraryFrames(filenames) {
-            const existingNames = new Set(window.frameFileNames);
-            for (const filename of filenames) {
-                if (existingNames.has(filename)) continue;
-                try {
-                    const dataUrl = await loadFrameFromLibrary(filename);
-                    window.frameFileNames.push(filename);
-                    window.frameDataUrls.push(dataUrl);
-                    existingNames.add(filename);
-                } catch (err) {
-                    console.error('Failed loading library frame', filename, err);
-                }
+            const chosen = await helper.review(items, { frames: true, existing: window.frameFileNames.slice() });
+            if (!chosen) return;
+            if (!chosen.items.length) {
+                helper.showStatus(document.getElementById('framesList'), helper.resultMessage(items, 0, { frames: true }));
+                return;
             }
-            renderFramesList();
-            run();
+            const imports = chosen.items.filter(item => !item.library);
+            if (imports.length && prepared) {
+                const result = await prepared.commit(imports);
+                imports.forEach((item, index) => { item.filename = result.files[index].filename; });
+            }
+            // Decode the entire accepted list before changing the effect. No partial sequence.
+            const data = [];
+            for (const item of chosen.items) data.push(await loadFrameFromLibrary(item.filename));
+            const names = chosen.items.map(item => item.filename);
+            const append = chosen.mode === 'append';
+            window.beforeFrameChange?.(append ? 'append' : 'replace');
+            window.frameFileNames = (append ? window.frameFileNames : []).concat(names);
+            window.frameDataUrls = (append ? window.frameDataUrls : []).concat(data);
+            renderFramesList(); run();
+            helper.showStatus(document.getElementById('framesList'), helper.resultMessage(items, names.length, { frames: true, names: window.frameFileNames }));
         }
 
         window.handleFrameLibrarySelection = async function (filename) {
+            try { await reviewFrames([{ id: 'library:' + filename, name: filename, filename, url: frameUrl(filename), library: true }]); }
+            catch (error) { alert(error.message + ' The frame list was not changed.'); }
+        };
+
+        window.chooseFrameImages = async function (files) {
+            let prepared;
+            const input = document.getElementById('framesInput'); input.disabled = true;
             try {
-                const expanded = await expandDetectedSequence(filename);
-                if (!expanded) {
-                    await addLibraryFrames([filename]);
+                if (window.top?.PROJECT_CONTEXT?.desktopMode) {
+                    prepared = await window.top.prepareDesktopImagesForMaker();
+                } else {
+                    if (!files?.length) return;
+                    prepared = await window.MovementImageImport.prepareWeb(files, await listProjectImages());
+                    prepared.commit = items => window.MovementImageImport.commitWeb(items,
+                        window.top?.MAKER_ENDPOINT || '/json-maker.php', window.top?.PROJECT_CONTEXT?.csrfToken || '');
                 }
-            } catch (err) {
-                console.error('Failed handling library frame selection', err);
-                alert(`Failed to add frame: ${filename}`);
+                if (prepared) await reviewFrames(prepared.items, prepared);
+            } catch (error) {
+                alert(error.message + ' The frame list was not changed. Any completed imports remain in the project library.');
+            } finally {
+                if (prepared) await prepared.cancel();
+                input.disabled = false; input.value = '';
             }
         };
 
-        async function addFrameFiles(files) {
-            for (const file of files) {
-                try {
-                    const uploadedName = await uploadSingleFile(file);
-                    const dataUrl = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => resolve(ev.target.result);
-                        reader.onerror = reject;
-                        reader.readAsDataURL(file);
-                    });
-                    window.frameFileNames.push(uploadedName);
-                    window.frameDataUrls.push(dataUrl);
-                } catch (err) {
-                    console.error('Failed to add frame', err);
-                    alert(`Failed to add frame: ${file.name}`);
-                }
-            }
+        function replaceFrame(name, data) {
+            remember();
+            window.frameFileNames[selected] = name;
+            window.frameDataUrls[selected] = data;
+            const duration = edits().duration;
+            cfg.frameEdits[selected] = duration ? {duration} : {};
             renderFramesList();
-            run();
+            select(selected);
+            document.dispatchEvent(new Event('change'));
         }
 
-        function applyPointFromCanvas(clientX, clientY, targetKey) {
-            const rect = canvas.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const x = clamp((clientX - rect.left) / rect.width, 0, 1);
-            const y = clamp((clientY - rect.top) / rect.height, 0, 1);
-            if (targetKey === 'start') {
-                cfg.startX = x;
-                cfg.startY = y;
-            } else {
-                cfg.endX = x;
-                cfg.endY = y;
+        window.replaceLibraryFrame = async name => {
+            try { replaceFrame(name, await loadFrameFromLibrary(name)); }
+            catch { alert('Could not open the replacement frame. The original is unchanged.'); }
+        };
+
+        // Inspect a small local copy. Opaque photos need a consistent background
+        // around all four corners. Skip uncertain images without changing them.
+        function silhouette(image) {
+            const iw = image?.naturalWidth || image?.width, ih = image?.naturalHeight || image?.height;
+            if (!iw || !ih) return null;
+            const c = document.createElement('canvas');
+            const scale = 192 / Math.max(iw, ih);
+            const w = c.width = Math.max(1, Math.round(iw * scale));
+            const h = c.height = Math.max(1, Math.round(ih * scale));
+            const g = c.getContext('2d', {willReadFrequently:true});
+            g.drawImage(image, 0, 0, w, h);
+            const pixels = g.getImageData(0, 0, w, h).data;
+            const distance = i => Math.hypot(pixels[i]-pixels[0], pixels[i+1]-pixels[1], pixels[i+2]-pixels[2]);
+            const transparent = pixels.some((a,i) => i%4 === 3 && a < 40);
+            if (!transparent && [w-1,w*(h-1),w*h-1].some(i => distance(i*4) > 35)) return null;
+            let left = w, top = h, right = 0, bottom = 0, area = 0;
+            for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+                const i = (y*w+x)*4;
+                if (transparent ? pixels[i+3] < 48 : distance(i) < 45) continue;
+                area++;
+                left = Math.min(left,x); right = Math.max(right,x+1);
+                top = Math.min(top,y); bottom = Math.max(bottom,y+1);
             }
-            syncPointInputs();
-            updateMarkers();
-            run();
+            if (area < 12 || area > w*h*.94) return null;
+            return {x:(left+right)/(2*w), top:top/h, bottom:bottom/h, height:(bottom-top)/w, ratio:h/w};
         }
 
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-            syncLabels();
-            syncPointInputs();
-            cleanup = mount(canvas, ctx, {
-                ...cfg,
-                imgSrc: window.img1Data || window.imgData,
-                frames: window.frameDataUrls,
-                onResize: () => setTimeout(updateMarkers, 10)
+        function align() {
+            const boxes = window.frameFileNames.map((_,i) => {
+                try { return silhouette(cleanup?.frameImage?.(i) || images[i]); } catch { return null; }
             });
-            setTimeout(updateMarkers, 30);
-        }
-
-        ['travelDuration', 'startDelay', 'sequenceDuration', 'startOpacity', 'endOpacity'].forEach((id) => {
-            const el = document.getElementById(id);
-            el.addEventListener('input', (e) => {
-                cfg[id] = parseFloat(e.target.value);
-                run();
-            });
-        });
-
-        document.getElementById('loops').addEventListener('input', (e) => {
-            cfg.loops = parseInt(e.target.value, 10);
-            run();
-        });
-
-        ['startSizePct', 'endSizePct'].forEach((id) => {
-            const key = id === 'startSizePct' ? 'startSize' : 'endSize';
-            document.getElementById(id).addEventListener('input', (e) => {
-                cfg[key] = parseFloat(e.target.value) / 100;
-                run();
-            });
-        });
-
-        const pointBindings = [
-            ['startXInput', 'startX'],
-            ['startYInput', 'startY'],
-            ['endXInput', 'endX'],
-            ['endYInput', 'endY']
-        ];
-        pointBindings.forEach(([id, key]) => {
-            document.getElementById(id).addEventListener('input', (e) => {
-                const value = clamp(parseFloat(e.target.value || '0') / 100, 0, 1);
-                cfg[key] = value;
-                updateMarkers();
-                run();
-            });
-        });
-
-        document.getElementById('framesInput').addEventListener('change', async (e) => {
-            const files = Array.from(e.target.files || []);
-            if (!files.length) return;
-            const sortedSequenceFiles = sortFilesByDetectedSequence(files);
-            if (sortedSequenceFiles) {
-                const shouldUseLocalSequence = window.confirm(`Detected ${sortedSequenceFiles.length} local sequence frames. Use them in sequence order?`);
-                if (shouldUseLocalSequence) {
-                    await addFrameFiles(sortedSequenceFiles);
-                    e.target.value = '';
-                    return;
-                }
-            }
-            if (files.length === 1) {
-                try {
-                    const uploadedName = await uploadSingleFile(files[0]);
-                    const expanded = await expandDetectedSequence(uploadedName);
-                    if (!expanded) {
-                        const dataUrl = await new Promise((resolve, reject) => {
-                            const reader = new FileReader();
-                            reader.onload = (ev) => resolve(ev.target.result);
-                            reader.onerror = reject;
-                            reader.readAsDataURL(files[0]);
-                        });
-                        window.frameFileNames.push(uploadedName);
-                        window.frameDataUrls.push(dataUrl);
-                        renderFramesList();
-                        run();
-                    }
-                } catch (err) {
-                    console.error('Failed to add frame', err);
-                    alert(`Failed to add frame: ${files[0].name}`);
-                }
-                e.target.value = '';
+            const heights = boxes.filter(Boolean).map(b => b.height).sort((a,b) => a-b);
+            if (!heights.length) {
+                el('alignment').textContent = 'No clear outlines found. Try transparent frames or adjust offsets manually.';
                 return;
             }
-            await addFrameFiles(files);
-            e.target.value = '';
-        });
+            remember();
+            const height = heights[Math.floor(heights.length/2)];
+            const anchor = cfg.anchor === 'feet' ? 1 : cfg.anchor === 'head' ? 0 : .5;
+            boxes.forEach((box,i) => {
+                if (!box) return;
+                const scale = Math.max(.1, Math.min(10, height / box.height));
+                const y = box.top + (box.bottom-box.top)*anchor;
+                Object.assign(cfg.frameEdits[i] ||= {}, {scale:round(scale), offsetX:round((.5-box.x)*scale),
+                    offsetY:round((anchor-y)*box.ratio*scale)});
+            });
+            el('alignment').textContent = 'Aligned ' + heights.length + ' of ' + count() + ' frames. Check the result with Onion skin.';
+            pinned = true;
+            run();
+        }
 
-        document.getElementById('clearFramesBtn').addEventListener('click', () => {
+        const click = (id, fn) => el(id).addEventListener('click', fn);
+        click('pickBackground', () => el('img1Input').click());
+        click('pickFrames', () => el('framesInput').click());
+        click('align', align);
+        click('resetPose', () => {
+            remember();
+            const duration = edits().duration;
+            cfg.frameEdits[selected] = duration ? {duration} : {};
+            pinned = true;
+            run();
+        });
+        click('earlier', () => move(selected, selected-1));
+        click('later', () => move(selected, selected+1));
+        click('duplicate', () => move(selected, selected+1, true));
+        click('remove', () => el('framesList').children[selected].children[1].click());
+        click('replace', () => {
+            if (!window.PlannerFrameOptions) return window.openMediaLibrary('img', 'replaceFrame');
+            if (!el('replaceDialog')) document.body.append(el('replaceTemplate').content.cloneNode(true));
+            const dialog = el('replaceDialog'), list = el('replacement');
+            list.innerHTML = '';
+            window.PlannerFrameOptions.forEach((asset,i) => list.add(new Option(asset.label || asset.src, i)));
+            dialog.showModal();
+        });
+        document.addEventListener('click', e => {
+            if (e.target.id !== 'confirmReplace') return;
+            const item = window.PlannerFrameOptions[el('replacement').value];
+            if (item) replaceFrame(item.src.replace(/^img\//,''), item.url);
+        });
+        el('framesInput').addEventListener('change', e => window.chooseFrameImages(Array.from(e.target.files || [])));
+        click('clearFramesBtn', () => {
+            window.beforeFrameChange('replace');
             window.frameFileNames = [];
             window.frameDataUrls = [];
             renderFramesList();
             run();
         });
 
-        document.getElementById('pickStartBtn').addEventListener('click', () => setPickMode('start'));
-        document.getElementById('pickEndBtn').addEventListener('click', () => setPickMode('end'));
-
-        ['start', 'end'].forEach((key) => {
-            markers[key].addEventListener('mousedown', (e) => {
-                dragging = key;
-                setPickMode(key);
-                e.preventDefault();
-            });
-        });
-
-        canvas.addEventListener('click', (e) => {
-            applyPointFromCanvas(e.clientX, e.clientY, pickMode);
-        });
-
-        document.addEventListener('mousemove', (e) => {
-            if (!dragging) return;
-            applyPointFromCanvas(e.clientX, e.clientY, dragging);
-        });
-
-        document.addEventListener('mouseup', () => {
-            dragging = null;
-        });
-
-        document.getElementById('runBtn').addEventListener('click', run);
-        window.addEventListener('resize', updateMarkers);
-
-        syncLabels();
-        syncPointInputs();
-        setPickMode('start');
-        renderFramesList();
-
-        window.MakerAPI = {
-            onImageLoaded: () => { run(); },
-            run: () => { run(); },
-            loadEditConfig: (config) => {
-                if (!config) return;
-                if (config.travelDuration !== undefined || config.duration !== undefined) {
-                    cfg.travelDuration = parseFloat(config.travelDuration ?? config.duration);
-                    document.getElementById('travelDuration').value = cfg.travelDuration;
-                }
-                if (config.startDelay !== undefined) {
-                    cfg.startDelay = parseFloat(config.startDelay);
-                    document.getElementById('startDelay').value = cfg.startDelay;
-                }
-                if (config.sequenceDuration !== undefined) {
-                    cfg.sequenceDuration = parseFloat(config.sequenceDuration);
-                    document.getElementById('sequenceDuration').value = cfg.sequenceDuration;
-                } else if (config.frameRate !== undefined && Array.isArray(config.frames) && config.frames.length) {
-                    cfg.sequenceDuration = Math.max(0.1, config.frames.length / Math.max(1, parseFloat(config.frameRate)));
-                    document.getElementById('sequenceDuration').value = cfg.sequenceDuration;
-                }
-                if (config.loops !== undefined) {
-                    cfg.loops = parseInt(config.loops, 10);
-                    document.getElementById('loops').value = cfg.loops;
-                }
-                if (config.startX !== undefined) cfg.startX = parseFloat(config.startX);
-                if (config.startY !== undefined) cfg.startY = parseFloat(config.startY);
-                if (config.endX !== undefined) cfg.endX = parseFloat(config.endX);
-                if (config.endY !== undefined) cfg.endY = parseFloat(config.endY);
-                if (config.startSize !== undefined) {
-                    cfg.startSize = parseFloat(config.startSize);
-                    document.getElementById('startSizePct').value = Math.round(cfg.startSize * 100);
-                }
-                if (config.endSize !== undefined) {
-                    cfg.endSize = parseFloat(config.endSize);
-                    document.getElementById('endSizePct').value = Math.round(cfg.endSize * 100);
-                }
-                if (config.startOpacity !== undefined) {
-                    cfg.startOpacity = parseFloat(config.startOpacity);
-                    document.getElementById('startOpacity').value = cfg.startOpacity;
-                }
-                if (config.endOpacity !== undefined) {
-                    cfg.endOpacity = parseFloat(config.endOpacity);
-                    document.getElementById('endOpacity').value = cfg.endOpacity;
-                }
-
-                if (Array.isArray(config.frames)) {
-                    window.frameFileNames = config.frames.map((path) => String(path).replace(/^img\//, ''));
-                    if (Array.isArray(config.preloadedFrames) && config.preloadedFrames.length) {
-                        window.frameDataUrls = config.frames.map((path, index) => config.preloadedFrames[index] || path);
-                    } else {
-                        window.frameDataUrls = config.frames.slice();
-                    }
-                    renderFramesList();
-                }
-
-                syncLabels();
-                syncPointInputs();
-                updateMarkers();
-            },
-            getExportJSON: () => {
-                const jsonFrames = JSON.stringify(window.frameFileNames.map((name) => `img/${name}`));
-                return {
-                    engine: ENGINE,
-                    config: {
-                        imgSrc: window.name1 ? `img/${window.name1}` : '',
-                        frames: JSON.parse(jsonFrames),
-                        startDelay: cfg.startDelay,
-                        travelDuration: cfg.travelDuration,
-                        sequenceDuration: cfg.sequenceDuration,
-                        loops: cfg.loops,
-                        startX: parseFloat(cfg.startX.toFixed(4)),
-                        startY: parseFloat(cfg.startY.toFixed(4)),
-                        endX: parseFloat(cfg.endX.toFixed(4)),
-                        endY: parseFloat(cfg.endY.toFixed(4)),
-                        startSize: parseFloat(cfg.startSize.toFixed(4)),
-                        endSize: parseFloat(cfg.endSize.toFixed(4)),
-                        startOpacity: parseFloat(cfg.startOpacity.toFixed(3)),
-                        endOpacity: parseFloat(cfg.endOpacity.toFixed(3))
-                    }
-                };
+        function endpoint(key) {
+            showPoint = false;
+            pickMode = key;
+            progress = key === 'end' ? 1 : 0;
+            pinned = true;
+            drawing = false;
+            run();
+        }
+        click('pickStartBtn', () => endpoint('start'));
+        click('pickEndBtn', () => endpoint('end'));
+        click('undo', () => restore(undo,redo));
+        click('redo', () => restore(redo,undo));
+        click('reverse', () => {
+            remember();
+            for (const key of ['X','Y','Size','Opacity','Rotation','Zoom','PanX','PanY']) {
+                const a = 'start'+key, b = 'end'+key;
+                [cfg[a],cfg[b]] = [cfg[b],cfg[a]];
             }
+            cfg.pathPoints.reverse();
+            node = cfg.pathPoints.length - 1 - node;
+            endpoint('start');
+        });
+        function play(which) {
+            drawing = false;
+            pinned = false;
+            if (mode === which) {
+                selected = Math.max(0, playingIndex);
+                pinned = true;
+                run();
+            } else run(which);
+        }
+        click('runBtn', () => play('play'));
+        click('framesOnly', () => play('frames'));
+        function seek(p) {
+            progress = p;
+            pickMode = p < .5 ? 'start' : 'end';
+            pinned = false;
+            run();
+        }
+        click('half', () => seek(.5));
+        el('scrub').addEventListener('input', e => seek(Number(e.target.value)/1000));
+        el('showPath').addEventListener('change', updateMarkers);
+        el('onion').addEventListener('change', () => { pinned = true; run(); });
+
+        function setShape(shape) {
+            cfg.shape = shape;
+            cfg.smoothPath = true;
+            cfg.pathPoints = [];
+            if (shape === 'circle') {
+                const radius = .24 * canvas.height/canvas.width;
+                cfg.startX = cfg.endX = .5 + radius;
+                cfg.startY = cfg.endY = .5;
+                for (let i=1; i<8; i++) {
+                    const a = i*Math.PI/4;
+                    cfg.pathPoints.push({x:.5 + radius*Math.cos(a), y:.5 + .24*Math.sin(a)});
+                }
+            } else if (shape !== 'custom') {
+                if (cfg.startX === cfg.endX && cfg.startY === cfg.endY) {
+                    cfg.startX = .16; cfg.endX = .84;
+                }
+                const offsets = {straight:[], curve:[-.16,.16], arc:[-.18,-.25,-.18], wave:[-.14,0,.14,0,-.14,0,.14]}[shape];
+                // Bend perpendicular to travel, including vertical paths.
+                const dx = (cfg.endX-cfg.startX)*canvas.width, dy = (cfg.endY-cfg.startY)*canvas.height;
+                const length = Math.hypot(dx,dy) || 1;
+                cfg.pathPoints = offsets.map((offset,i) => {
+                    const t = (i+1)/(offsets.length+1);
+                    return {x:cfg.startX+(dx*t-offset*canvas.height*dy/length)/canvas.width,
+                        y:cfg.startY+dy*t/canvas.height+offset*dx/length};
+                });
+            }
+            node = cfg.pathPoints.length ? 0 : -1;
+        }
+        const presets = {
+            Walk:['straight',.70,'none',1], Run:['straight',.70,'none',.55],
+            Fly:['curve',.45,'float',1], Swim:['wave',.52,'sway',1.4],
+            Jump:['arc',.72,'none',1], Float:['straight',.45,'float',2],
+            Bounce:['straight',.68,'bounce',1], Orbit:['circle',.5,'none',1.6]
         };
+        el('preset').addEventListener('change', e => {
+            el('presetNotice').textContent='';
+            if (e.target.value.startsWith('saved-')) return applySaved(Number(e.target.value.slice(6)));
+            const preset = presets[e.target.value];
+            remember();
+            cfg.preset = e.target.value;
+            if (!preset) return run();
+            const [shape, y, motion, seconds] = preset;
+            Object.assign(cfg, {startX:.16,endX:.84,startY:y,endY:y,motion,sequenceDuration:seconds,
+                followPath:['Fly','Swim'].includes(e.target.value), easing:['Jump','Float'].includes(e.target.value) ? 'both' : 'linear'});
+            const gait = cfg.preset === 'Walk' || cfg.preset === 'Run';
+            cfg.syncSteps = gait;
+            cfg.stride = cfg.preset === 'Run' ? 1.65 : 1;
+            cfg.groundShadow = gait || ['Jump','Bounce'].includes(cfg.preset);
+            cfg.natural = {Fly:'bank',Float:'wind',Bounce:'elastic',Jump:'land',Swim:'bank',Walk:'breathe',Run:'anticipate'}[cfg.preset] || 'none';
+            if (cfg.groundShadow) cfg.groundY = groundLevel();
+            setShape(shape);
+            endpoint('start');
+        });
+        el('shape').addEventListener('change', e => {
+            remember(); cfg.preset = 'Custom';
+            setShape(e.target.value);
+            endpoint('start');
+        });
+        function custom() {
+            cfg.shape = 'custom';
+            cfg.preset = 'Custom';
+        }
+        click('addPoint', () => {
+            if (cfg.pathPoints.length >= 128) return;
+            remember();
+            custom();
+            const points = [{x:cfg.startX,y:cfg.startY}, ...cfg.pathPoints, {x:cfg.endX,y:cfg.endY}];
+            let longest = -1;
+            for (let i=1; i<points.length; i++) {
+                const length = Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y);
+                if (length > longest) { node = i-1; longest = length; }
+            }
+            const a = points[node], b = points[node+1];
+            cfg.pathPoints.splice(node,0,{x:(a.x+b.x)/2, y:(a.y+b.y)/2 - (longest ? 0 : .2)});
+            el('showPath').checked = true;
+            drawing = false;
+            focusPoint(node);
+        });
+        click('deletePoint', () => {
+            remember();
+            custom();
+            cfg.pathPoints.splice(node,1);
+            run();
+        });
+        el('pointIndex').addEventListener('change', e => focusPoint(Number(e.target.value)));
+        click('draw', () => { drawing = !drawing; el('showPath').checked = true; run(); });
+
+        function pointer(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left)/rect.width, y = (e.clientY - rect.top)/rect.height;
+            return Number.isFinite(x) && Number.isFinite(y) ? {x,y} : null;
+        }
+        function placeEndpoint(p) {
+            cfg[pickMode+'X'] = p.x;
+            cfg[pickMode+'Y'] = p.y;
+            syncPointInputs(true);
+            run();
+        }
+        for (const key of ['start','end']) {
+            markers[key].addEventListener('mousedown', e => {
+                e.preventDefault();
+                dragging = {kind:'endpoint'};
+                endpoint(key);
+            });
+        }
+        el('sprite').addEventListener('mousedown', e => {
+            e.preventDefault();
+            const p = pointer(e);
+            const x = cfg[pickMode+'X'], y = cfg[pickMode+'Y'];
+            const distance = Math.hypot((p.x-x)*canvas.width, (p.y-y)*canvas.height);
+            dragging = {kind:e.target.tagName === 'I' ? 'size' : 'move', x, y, p, distance, size:cfg[pickMode+'Size']};
+        });
+        canvas.addEventListener('mousedown', e => {
+            if (!drawing) return;
+            e.preventDefault();
+            stroke = [pointer(e)];
+            dragging = {kind:'draw'};
+        });
+        let ignoreClick = false;
+        canvas.addEventListener('click', e => {
+            if (drawing || ignoreClick) return;
+            const p = pointer(e);
+            if (!p) return;
+            remember();
+            endpoint(pickMode);
+            placeEndpoint(p);
+        });
+        document.addEventListener('mousemove', e => {
+            if (!dragging) return;
+            const p = pointer(e);
+            if (!p) return;
+            const d = dragging;
+            if (d.kind === 'draw') {
+                const last = stroke[stroke.length-1];
+                if (Math.hypot(p.x-last.x, p.y-last.y) < .025 || stroke.length >= 130) return;
+                stroke.push(p);
+                const r = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect();
+                el('pathLine').setAttribute('points', stroke.map(v =>
+                    (r.left-s.left+r.width*v.x) + ',' + (r.top-s.top+r.height*v.y)).join(' '));
+                return;
+            }
+            if (!d.changed) { remember(); d.changed = true; }
+            if (d.kind === 'point') {
+                custom();
+                Object.assign(cfg.pathPoints[node],p);
+                focusPoint(node);
+            } else if (d.kind === 'size') {
+                const distance = Math.hypot((p.x-d.x)*canvas.width, (p.y-d.y)*canvas.height);
+                cfg[pickMode+'Size'] = Math.max(.01, d.size*distance/Math.max(1,d.distance));
+                run();
+            } else if (d.kind === 'move') {
+                placeEndpoint({x:d.x+p.x-d.p.x, y:d.y+p.y-d.p.y});
+            } else placeEndpoint(p);
+        });
+        document.addEventListener('mouseup', () => {
+            if (!dragging) return;
+            if (dragging.kind === 'draw' && stroke.length >= 2) {
+                remember();
+                custom();
+                cfg.startX = stroke[0].x; cfg.startY = stroke[0].y;
+                cfg.endX = stroke[stroke.length-1].x; cfg.endY = stroke[stroke.length-1].y;
+                cfg.pathPoints = stroke.slice(1,-1);
+                pickMode = 'start'; progress = 0; node = 0;
+                drawing = false;
+                ignoreClick = true;
+                setTimeout(() => ignoreClick = false, 0);
+            }
+            dragging = null;
+            run();
+            document.dispatchEvent?.(new Event('change'));
+        });
+        document.addEventListener('keydown', e => {
+            if (full) {
+                if (e.key==='Escape') exitClean();
+                if (e.key===' ' && e.target.tagName!=='BUTTON') {e.preventDefault(); el('pausePlay').click();}
+                return;
+            }
+            if (e.key === 'Escape') { drawing = false; dragging = null; run(); }
+            if (!(e.ctrlKey || e.metaKey) || e.target.tagName === 'INPUT') return;
+            if (e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) restore(redo,undo); else restore(undo,redo);
+            }
+        });
+
+        for (const key of [...Object.keys(base), ...Object.keys(extras)]) {
+            if (key === 'shape' || key === 'preset') continue;
+            const coordinate = /^(start|end)[XY]$/.test(key);
+            const percent = coordinate || key.endsWith('Size');
+            const input = el(coordinate ? key+'Input' : key.endsWith('Size') ? key+'Pct' : key);
+            const type = typeof cfg[key];
+            input.addEventListener(type === 'number' ? 'input' : 'change', e => {
+                const value = type === 'number' ? input.valueAsNumber : type === 'boolean' ? input.checked : e.target.value;
+                const minimum = {travelDuration:.5, sequenceDuration:.1, startDelay:0, loops:0, startSize:1, endSize:1}[key];
+                if (type === 'number' && (!Number.isFinite(value) || value < minimum)) return;
+                if (key==='stride' && (value<.1 || value>10)) return;
+                remember(type === 'number' ? input : null);
+                cfg[key] = percent ? value / 100 : key === 'loops' ? Math.floor(value) : value;
+                if (key==='removeBackground' && value) detectColor();
+                if (key==='groundShadow' && value && cfg.groundY===extras.groundY) cfg.groundY=groundLevel();
+                if (key === 'sequenceDuration' && cfg.frameEdits.some(edit => edit?.duration)) setHolds(holds());
+                if (/^(start|end)/.test(key) && key !== 'startDelay') endpoint(key.startsWith('start') ? 'start' : 'end');
+                else run();
+            });
+            if (type === 'number') input.addEventListener('change', () => {
+                lastInput = null;
+                if (coordinate) syncPointInputs(true);
+                else input.value = percent ? round(cfg[key]*100) : cfg[key];
+            });
+        }
+        for (const key of ['hold','scale','offsetX','offsetY','pause']) {
+            const input = el(key);
+            input.addEventListener('input', () => {
+                const value = input.valueAsNumber;
+                if (!Number.isFinite(value) || (key === 'hold' && value < .01) || (key === 'pause' && value < 0)
+                    || (key === 'scale' && (value < 1 || value > 2000))) return;
+                remember(input);
+                if (key === 'hold') {
+                    const durations = holds();
+                    durations[selected] = value;
+                    setHolds(durations);
+                } else if (key === 'pause') {
+                    cfg.pathPoints[node].pause = value;
+                    progress = layout().progressAt(node);
+                }
+                else edits()[key] = value/100;
+                pinned = true;
+                run();
+            });
+            input.addEventListener('blur', () => {lastInput = null; syncControls();});
+        }
+        window.addEventListener('resize', () => {
+            updateMarkers();
+            if (currentPose && count() && mode === 'still') onPose(currentPose.pose,currentPose.box,playingIndex,progress);
+        });
+
+        function cleanPoints(points) {
+            if (!Array.isArray(points)) return [];
+            return points.slice(0,128).map(p => {
+                const clean = {x:num(p?.x),y:num(p?.y)};
+                if (num(p?.pause,0)>0) clean.pause = Number(p.pause);
+                for (const key of Object.keys(controls)) {
+                    if (Number.isFinite(p?.[key])) clean[key] = p[key];
+                }
+                return clean;
+            });
+        }
+
+        function focusPoint(index) {
+            node = index;
+            showPoint = true;
+            el('movement').open = true;
+            progress = layout().progressAt(node);
+            pinned = true;
+            run();
+            el('pointPanel').scrollIntoView?.({block:'nearest'});
+        }
+
+        for (const [key,id] of Object.entries(controls)) {
+            const input = el(id);
+            input.addEventListener('input', () => {
+                const p = cfg.pathPoints[node];
+                if (!p || input.validity.badInput) return;
+                const v = input.valueAsNumber;
+                if (input.value && (!Number.isFinite(v) || v<Number(input.min) || v>Number(input.max))) return;
+                remember(input);
+                if (input.value) p[key] = key==='size'||key==='opacity' ? v/100 : v;
+                else delete p[key];
+                focusPoint(node);
+            });
+            input.addEventListener('blur', () => { lastInput = null; syncControls(); });
+        }
+        click('resetPoint', () => {
+            remember();
+            const {x,y}=cfg.pathPoints[node];
+            cfg.pathPoints[node]={x,y};
+            focusPoint(node);
+        });
+
+        function groundLevel() {
+            const image = images[selected];
+            const ratio = image?.naturalHeight / image?.naturalWidth || 1;
+            const height = cfg.startSize * ratio * canvas.width / canvas.height;
+            const offset = cfg.anchor==='feet' ? 0 : cfg.anchor==='center' ? .5 : 1;
+            return Math.max(0,Math.min(.97,round(cfg.startY + height*offset)));
+        }
+
+        function detectColor() {
+            const image=images[selected];
+            if (!image?.naturalWidth) return;
+            const surface=document.createElement('canvas');
+            surface.width=surface.height=1;
+            const g=surface.getContext('2d');
+            try {
+                g.drawImage(image,0,0,1,1,0,0,1,1);
+                const rgba=g.getImageData(0,0,1,1).data;
+                if (rgba[3]<128) {
+                    el('keyHelp').textContent='This corner is transparent. Pick a color to remove or turn removal off.';
+                    return;
+                }
+                cfg.keyColor='#'+[...rgba.slice(0,3)].map(v=>v.toString(16).padStart(2,'0')).join('');
+                el('keyHelp').textContent='Matching colors are removed from every frame. Original files stay intact.';
+            } catch { el('keyHelp').textContent='Could not read this corner. Choose a color manually.'; }
+        }
+        click('detectColor', () => {remember();detectColor();run();});
+        el('ghosts').addEventListener('change', () => run());
+
+        // Leave enough room for the entire rotated pose outside the chosen edge.
+        for (const [id,key] of [['enterFrom','start'],['exitTo','end']]) {
+            el(id).addEventListener('change', e => {
+                const side=e.target.value;
+                if (!side) return;
+                remember();
+                let extent = .5;
+                images.forEach((image,i) => {
+                    const ratio = image?.naturalHeight/image?.naturalWidth || 1;
+                    const edit=cfg.frameEdits[i] || {}, scale=edit.scale || 1;
+                    const h = cfg.anchor==='center' ? ratio/2 : ratio;
+                    extent = Math.max(extent, Math.hypot(scale/2+Math.abs(edit.offsetX||0), h*scale+Math.abs(edit.offsetY||0)));
+                });
+                const vertical=side==='top'||side==='bottom';
+                const margin = .02+extent*cfg[key+'Size']*(vertical ? canvas.width/canvas.height : 1);
+                cfg[key+(vertical?'Y':'X')]=side==='left'||side==='top' ? -margin : 1+margin;
+                const other=key+(vertical?'X':'Y');
+                if (cfg[other]<0 || cfg[other]>1) cfg[other]=.5;
+                e.target.value='';
+                endpoint(key);
+            });
+        }
+
+        // Presets contain only reusable settings. Never store file names,
+        // decoded images, alignment, background keys or slide timing.
+        const libraryKey = 'movement.frame.presets.v1';
+        const skipPreset = ['preset','travelDuration','startDelay','keepLastFrame','removeBackground','keyColor','tolerance','softness'];
+        const presetKeys = Object.keys({...base,...extras}).filter(k=>!skipPreset.includes(k));
+        let library = [];
+        function populateLibrary() {
+            el('preset').querySelectorAll('[data-saved]').forEach(o=>o.remove());
+            library.forEach((item,i) => {
+                const option = document.createElement('option');
+                option.textContent='★ '+item.name;
+                option.value='saved-'+i;
+                option.dataset.saved='true';
+                el('preset').appendChild(option);
+            });
+        }
+        try {
+            const data=JSON.parse(window.localStorage?.getItem(libraryKey) || '[]');
+            if (Array.isArray(data)) library=data.filter(item=>typeof item?.name==='string' && item?.settings);
+        } catch {}
+        populateLibrary();
+
+        function applySaved(index) {
+            const item = library[index];
+            if (!item) return;
+            remember();
+            for (const key of presetKeys) {
+                const v=item.settings[key];
+                if (typeof v===typeof cfg[key] && (typeof v!=='number'||Number.isFinite(v))) cfg[key]=v;
+            }
+            cfg.pathPoints=cleanPoints(item.settings.pathPoints);
+            cfg.preset='Custom';
+            el('preset').value='Custom';
+            el('presetNotice').textContent='Loaded '+item.name;
+            endpoint('start');
+        }
+        click('savePreset', () => {
+            el('savePanel').hidden=false;
+            el('presetName').focus();
+        });
+        click('cancelPreset', () => { el('savePanel').hidden=true; });
+        click('storePreset', () => {
+            const name=el('presetName').value.trim().slice(0,60);
+            const notice=el('presetNotice');
+            if (!name) {notice.textContent='Give this movement a name.';return;}
+            const settings=Object.fromEntries(presetKeys.map(k=>[k,cfg[k]]));
+            settings.pathPoints=cleanPoints(cfg.pathPoints);
+            const index=library.findIndex(item=>item.name.toLowerCase()===name.toLowerCase());
+            if (index>=0 && !window.confirm('Replace the saved preset “'+name+'”?')) return;
+            const next=library.slice();
+            next[index<0 ? next.length : index]={name,settings};
+            try {
+                window.localStorage.setItem(libraryKey,JSON.stringify(next));
+                library=next;
+                populateLibrary();
+                el('presetName').value='';
+                el('savePanel').hidden=true;
+                notice.textContent='Saved '+name+' on this device.';
+            } catch {notice.textContent='Local storage is unavailable. Your animation is unchanged.';}
+        });
+
+        let timelineOpen=false;
+        function updateTimeline(values) {
+            const visible=timelineOpen && values.length>1;
+            el('timeline').hidden=!visible;
+            el('timelineBtn').setAttribute('aria-expanded', String(visible));
+            el('timelineBtn').textContent=visible?'Timeline ▴':'Timeline ▾';
+            if (!visible) return;
+            const row=el('track');
+            if (row.children.length!==values.length) {
+                row.innerHTML='';
+                timelineKey='';
+                row.style.minWidth=values.length*76+'px';
+                values.forEach((v,i)=>{
+                    const cell=document.createElement('div');
+                    cell.className='segment';
+                    const button=document.createElement('button');
+                    button.onclick=()=>select(i);
+                    cell.appendChild(button);
+                    if (i<values.length-1) {
+                        const divider=document.createElement('span');
+                        divider.className='divider'; divider.tabIndex=0;
+                        divider.setAttribute('role','separator');
+                        divider.setAttribute('aria-orientation','vertical');
+                        divider.setAttribute('aria-label','Adjust timing between frames '+(i+1)+' and '+(i+2));
+                        divider.onpointerdown=e=>{
+                            e.preventDefault();
+                            divider.setPointerCapture(e.pointerId);
+                            timelineDrag={x:e.clientX,i,values:holds(),width:row.getBoundingClientRect().width};
+                        };
+                        divider.onpointermove=e=>{
+                            if (!timelineDrag || timelineDrag.i!==i) return;
+                            const d=timelineDrag;
+                            if (!d.changed) {remember();d.changed=true;}
+                            adjustBoundary(i,d.values,(e.clientX-d.x)*cfg.sequenceDuration/d.width);
+                        };
+                        divider.onlostpointercapture=()=>{
+                            timelineDrag=null;
+                            document.dispatchEvent(new Event('change'));
+                        };
+                        divider.onkeydown=e=>{
+                            if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+                            e.preventDefault();
+                            remember();
+                            adjustBoundary(i,holds(),e.key==='ArrowLeft'?-.01:.01);
+                            document.dispatchEvent(new Event('change'));
+                        };
+                        cell.appendChild(divider);
+                    }
+                    row.appendChild(cell);
+                });
+            }
+            const key=values.join('|')+'/'+selected;
+            if (timelineKey===key) return;
+            timelineKey=key;
+            values.forEach((v,i)=>{
+                const cell=row.children[i];
+                cell.style.width=100*v/cfg.sequenceDuration+'%';
+                cell.classList.toggle('active',i===selected);
+                cell.children[0].textContent=(i+1)+' · '+Number(v.toFixed(3))+' s';
+                cell.title=cell.children[0].textContent;
+            });
+        }
+        function adjustBoundary(i,values,delta) {
+            const next=values.slice(), pair=values[i]+values[i+1];
+            const min=Math.min(.01,pair/4);
+            next[i]=Math.max(min,Math.min(pair-min,round(values[i]+delta)));
+            next[i+1]=pair-next[i];
+            setHolds(next);
+            selected=i; pinned=true;
+            run();
+        }
+        click('timelineBtn',()=>{timelineOpen=!timelineOpen;run();});
+
+        function showTransport() {
+            if (!full) return;
+            clearTimeout(idleTimer);
+            el('transport').classList.toggle('idle',false);
+            if (!paused && !finished) idleTimer=setTimeout(()=>el('transport').classList.toggle('idle',true),1900);
+        }
+        function replay() {
+            paused=finished=false;
+            el('pausePlay').textContent='Pause';
+            el('pausePlay').disabled=false;
+            drawing=false;
+            run('play');
+            showTransport();
+        }
+        function exitClean() {
+            if (!full) return;
+            full=false;
+            clearTimeout(idleTimer);
+            el('previewArea').classList.toggle('clean',false);
+            el('transport').hidden=true;
+            if (document.fullscreenElement===el('previewArea')) document.exitFullscreen().catch(()=>{});
+            selected=Math.max(0,playingIndex);
+            pinned=true;
+            run();
+        }
+        click('fullscreen',()=>{
+            full=true;
+            const area=el('previewArea');
+            area.classList.toggle('clean',true);
+            el('transport').hidden=false;
+            // Hosts without native fullscreen still get a borderless preview.
+            if (document.fullscreenEnabled) area.requestFullscreen().catch(()=>{});
+            replay();
+        });
+        document.addEventListener('fullscreenchange',()=>{
+            if (full && !document.fullscreenElement) exitClean();
+            else updateMarkers();
+        });
+        el('previewArea').addEventListener('pointermove',showTransport);
+        click('replay',replay);
+        click('exitPreview',exitClean);
+        click('pausePlay',()=>{
+            paused=!paused;
+            cleanup.transport(paused ? 0 : Number(el('rate').value));
+            el('pausePlay').textContent=paused?'Resume':'Pause';
+            showTransport();
+        });
+        el('rate').addEventListener('change',()=>{
+            if (!paused && !finished) cleanup.transport(Number(el('rate').value));
+            showTransport();
+        });
+
+        function loadEditConfig(config) {
+            if (!config) return;
+            undo.length = redo.length = 0;
+            lastInput = null;
+            for (const [key, fallback] of Object.entries({...base,...extras})) {
+                const value = config[key] ?? (key === 'travelDuration' ? config.duration : undefined);
+                if (typeof fallback === 'number') cfg[key] = num(value, /^(start|end)[XY]$/.test(key) ? cfg[key] : fallback);
+                else cfg[key] = typeof value === typeof fallback ? value : fallback;
+            }
+            if (!config.sequenceDuration && config.frameRate && config.frames?.length) {
+                cfg.sequenceDuration = Math.max(.1, config.frames.length/Math.max(1,config.frameRate));
+            }
+            if (!config.frameTransition && config.frames?.length) cfg.frameTransition = 'cut';
+            if (Array.isArray(config.frames)) {
+                window.frameFileNames = config.frames.map(src => String(src).replace(/^img\//, ''));
+                window.frameDataUrls = config.frames.map((src,i) => config.preloadedFrames?.[i] || src);
+            }
+            cfg.pathPoints = cleanPoints(config.pathPoints);
+            cfg.frameEdits = Array.isArray(config.frameEdits) ? config.frameEdits.slice(0,count()).map(edit => {
+                const clean = {};
+                for (const key of ['duration','scale','offsetX','offsetY']) {
+                    if (Number.isFinite(edit?.[key])) clean[key] = edit[key];
+                }
+                return clean;
+            }) : [];
+            selected = 0; node = -1;
+            el('preset').value = cfg.preset;
+            renderFramesList();
+            endpoint('start');
+        }
+
+        function getExportJSON() {
+            const config = {imgSrc:window.name1 ? 'img/'+window.name1 : '', frames:window.frameFileNames.map(name => 'img/'+name)};
+            for (const key of Object.keys(base)) {
+                const digits = key.endsWith('Opacity') ? 3 : /[XY]$|Size$/.test(key) ? 4 : 0;
+                config[key] = digits ? Number(cfg[key].toFixed(digits)) : cfg[key];
+            }
+            for (const key of Object.keys(extras)) if (cfg[key] !== extras[key]) config[key] = cfg[key];
+            if (cfg.pathPoints.length) config.pathPoints = cfg.pathPoints.map(p =>
+                ({...p,x:round(p.x),y:round(p.y)}));
+            if (cfg.frameEdits.some(edit => edit && Object.keys(edit).length)) {
+                config.frameEdits = window.frameFileNames.map((_,i) => ({...cfg.frameEdits[i]}));
+            }
+            return {engine:ENGINE, config};
+        }
+
+        window.run = () => run(count() ? 'play' : 'still');
+        window.MakerAPI = {run:window.run, onImageLoaded:() => run(), loadEditConfig, getExportJSON,
+            optionalConfigKeys:[...Object.keys(extras),'pathPoints','frameEdits']};
+        renderFramesList();
+        run();
     </script>
-
+    <script src="studio/maker/image-import.js"></script>
     <script src="studio/maker/maker-engine.js"></script>
-
 </body>
-
 </html>

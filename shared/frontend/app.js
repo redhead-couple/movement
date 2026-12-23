@@ -11,9 +11,6 @@ const elements = {
   effectPromptButton: document.querySelector('#effect-prompt-button'),
   transitionPromptButton: document.querySelector('#transition-prompt-button'),
   newWorkspaceButton: document.querySelector('#new-workspace-button'),
-  firstRunWelcome: document.querySelector('#first-run-welcome'),
-  createFirstWorkspaceButton: document.querySelector('#create-first-workspace-button'),
-  playWelcomeExampleButton: document.querySelector('#play-welcome-example-button'),
   trashLibraryButton: document.querySelector('#trash-library-button'),
   importProjectButton: document.querySelector('#import-project-button'),
   newProjectButton: document.querySelector('#new-project-button'),
@@ -188,13 +185,11 @@ function renderProjects() {
   elements.loadingState.hidden = true;
   elements.errorState.hidden = true;
   elements.selectionRequired.hidden = Boolean(state.selectedWorkspace);
-  elements.firstRunWelcome.hidden = !showingFirstRunExamples;
   elements.readonlyNote.hidden = !state.selectedWorkspace?.readOnly || showingFirstRunExamples;
   elements.emptyState.hidden = !state.selectedWorkspace || state.projects.length > 0;
   elements.newProjectButton.disabled = (
     (!state.selectedWorkspace || state.selectedWorkspace.readOnly) && !firstRun
   );
-  elements.playWelcomeExampleButton.disabled = !showingFirstRunExamples || state.projects.length === 0;
   elements.trashLibraryButton.disabled = !state.selectedWorkspace || state.selectedWorkspace.readOnly;
   elements.importProjectButton.disabled = !state.selectedWorkspace || state.selectedWorkspace.readOnly;
   elements.trashLibraryButton.textContent = state.trashedProjects.length
@@ -295,17 +290,6 @@ function openNewProjectFlow() {
   openDialog(elements.projectDialog);
 }
 
-function playWelcomeExample() {
-  const example = state.selectedWorkspace?.readOnly ? state.projects[0] : null;
-  if (!example) return;
-  elements.playWelcomeExampleButton.disabled = true;
-  api.openProjectPlayer(state.selectedWorkspace.id, example.id)
-    .catch(error => showToast(errorMessage(error), true))
-    .finally(() => {
-      elements.playWelcomeExampleButton.disabled = false;
-    });
-}
-
 function closeDialog(dialog) {
   if (dialog.open) dialog.close();
 }
@@ -343,23 +327,29 @@ async function handleWorkspaceSubmit(event) {
   }
 }
 
+let creatingProject = false;
 async function handleProjectSubmit(event) {
   event.preventDefault();
-  if (!state.selectedWorkspace || state.selectedWorkspace.readOnly) return;
+  if (creatingProject || !state.selectedWorkspace || state.selectedWorkspace.readOnly) return;
   const form = event.currentTarget;
+  const workspaceId = state.selectedWorkspace.id;
+  let project = null;
+  creatingProject = true;
   setDialogBusy(elements.projectDialog, true);
   try {
-    const project = await api.createProject(
-      state.selectedWorkspace.id,
-      new FormData(form).get('title')
-    );
+    const fields = new FormData(form);
+    const title = fields.get('title').trim();
+    project = await api.createProject(workspaceId, title, MovementCover.starter(title, fields.get('coverCredit')));
     closeDialog(elements.projectDialog);
     form.reset();
-    await refreshLibrary(state.selectedWorkspace.id);
-    showToast(`“${project.title}” was created with a protected schema-v2 flow.`);
+    await refreshLibrary(workspaceId);
+    showToast('Slideshow created.');
   } catch (error) {
+    if (project) showToast(errorMessage(error), true);
+    else showDialogError(elements.projectDialog, error);
+  } finally {
+    creatingProject = false;
     setDialogBusy(elements.projectDialog, false);
-    showDialogError(elements.projectDialog, error);
   }
 }
 
@@ -805,8 +795,6 @@ elements.transitionPromptButton.addEventListener(
   () => void openTransitionPromptBuilder()
 );
 elements.newWorkspaceButton.addEventListener('click', () => openWorkspaceDialog());
-elements.createFirstWorkspaceButton.addEventListener('click', () => openWorkspaceDialog());
-elements.playWelcomeExampleButton.addEventListener('click', playWelcomeExample);
 elements.trashLibraryButton.addEventListener('click', openRecoveryDialog);
 elements.importProjectButton.addEventListener('click', () => void importPortableProject());
 elements.newProjectButton.addEventListener('click', openNewProjectFlow);

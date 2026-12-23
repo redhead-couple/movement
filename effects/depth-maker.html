@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <base href="../">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Depth &amp; Parallax</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:crosshair;max-width:97%;max-height:97%;box-shadow:none}
+        #presets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:9px}
+        #presets button{grid-column:span 2;padding:7px 0;font-size:12px;display:grid;place-items:center;gap:5px}
+        #presetTabs{display:flex;gap:3px;background:#081323;padding:3px;border-radius:9px}
+        #presetTabs button{border-color:transparent;background:none;color:#b8cce0;font-weight:600}
+        #presetTabs [aria-pressed=true]{background:#203d57;color:#91f6e3}
+        #presets button:nth-child(5n+4),#presets button:nth-child(5n+5){grid-column:span 3}
+        #presets svg{width:56px;height:32px}
+        #depthTitle{display:flex;gap:9px;align-items:center}
+        #depthTitle svg{width:26px;color:#68e1ce}
+        #result{font-size:12px;color:#8af0df}
+        #tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+        #compare{min-width:126px;touch-action:none;user-select:none;color:#99f5e5}
+        #fronts{position:absolute;pointer-events:none;overflow:hidden}
+        #fronts img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+        #stage.comparing #fronts{z-index:2}
+        #stage.comparing #fronts img{transform:none!important}
+        #stage.original #cvs{visibility:hidden}
+        #stage.original:not(.comparing) #fronts{visibility:hidden}
+        #colors{flex-wrap:wrap}
+        #tools button,#colors button{width:auto}
+        #brushTools{flex-wrap:wrap}
+        #colors button[data-ink]{min-width:fit-content;border-bottom:3px solid var(--ink)}
+        #duration{width:90px;margin:0;font-variant-numeric:tabular-nums}
+        #durationLabel{margin:0}
+        #help{color:#c3d7ee}
+        #brushSize{max-width:100px}
+        #advanced .row{margin-top:10px}
+        #empty{position:absolute;display:grid;justify-items:center;gap:12px}
+        #empty button{width:auto}
+        @media(max-width:790px){body{grid-template-columns:270px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:8px}#presets button{font-size:11px}}
+        @media(max-width:570px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:52vh}#transport{padding:4px}#help{display:none}}
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2 id="depthTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 1 8l11 6 11-6ZM1 12l11 6 11-6M1 16l11 6 11-6"/></svg>Depth &amp; Parallax</h2>
+        <section class="group">
+            <div id="presetTabs" role="group" aria-label="Camera presets">
+                <button id="classic" aria-pressed="true">Classic</button>
+                <button id="cinematic" aria-pressed="false">Cinematic</button>
+            </div>
+            <div id="presets" role="group" aria-label="Movement presets"></div>
+            <label for="direction">Direction</label>
+            <select id="direction"><option value="right">Right</option><option value="left">Left</option><option value="up">Up</option><option value="down">Down</option><option value="forward">Forward</option><option value="backward">Backward</option><optgroup label="Diagonal"><option value="up-right">↗ Up right</option><option value="up-left">↖ Up left</option><option value="down-right">↘ Down right</option><option value="down-left">↙ Down left</option></optgroup><option value="custom">Custom angle</option></select>
+            <label for="strength">Depth strength <output id="power"></output></label>
+            <input id="strength" type="range" min="0" max="100" value="35">
+        </section>
+        <section class="group">
+            <label id="durationLabel" for="duration">Duration (seconds)<input id="duration" type="number" min=".25" max="86400" step="any" value="6"></label>
+            <label class="check"><input id="continuous" type="checkbox" checked>Back and forth until slide ends</label>
+            <p class="hint" id="durationHint"></p>
+        </section>
+        <section class="group">
+            <div class="row"><button id="pick">Set focus</button><button id="resetFocus" hidden>Center</button></div>
+            <label for="softness"><span id="blurLabel">Soften distant areas</span> <output id="blur"></output></label>
+            <input id="softness" type="range" min="0" max="10" step=".5" value="0">
+        </section>
+        <details id="advanced" class="group">
+            <summary>Advanced</summary>
+            <label for="path">Camera path</label>
+            <select id="path"><option value="straight">Straight</option><option value="arc">Gentle arc</option><option value="orbit">Orbit</option></select>
+            <label for="travelFocus">Traveling focus</label>
+            <select id="travelFocus"><option value="off">Off</option><option value="near-far">Near to far</option><option value="far-near">Far to near</option></select>
+            <label class="check"><input type="checkbox" id="horizonLock">Lock horizon</label>
+            <label class="check"><input type="checkbox" id="smartDepth" checked>Smart depth correction</label>
+            <div id="syncGroup" hidden>
+                <label class="check"><input type="checkbox" id="syncLayers" checked>Sync foreground pictures</label>
+                <p class="hint">Moves pictures without links or effects.</p>
+            </div>
+            <label for="layer">Depth of this picture</label>
+            <select id="layer"><option value="auto">Automatic depth</option><option value="far">Far · Background</option><option value="middle">Middle</option><option value="near">Near · Foreground</option></select>
+            <p class="hint" id="layerHint"></p>
+            <div class="row"><button id="brush">Edit depth</button><button id="retry">Recalculate</button></div>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
+        </div>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="depth.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <div id="result" role="status">Choose a picture to start</div>
+            <div id="tools">
+                <button id="compare" aria-pressed="false" title="Hold to see the original. Release to return to the effect.">Hold for original</button>
+                <button id="start">Start</button><button id="end">End</button><button id="reverse" aria-pressed="false">⇄ Reverse</button>
+            </div>
+        </div>
+        <div id="brushTools" class="bar" hidden>
+            <div class="row" id="colors">
+                <button data-ink="60" style="--ink:#ffb555">Near</button>
+                <button data-ink="31" style="--ink:#50dfbd">Middle</button>
+                <button data-ink="3" style="--ink:#7e96ff">Far</button>
+                <button data-ink="-2" style="--ink:#ff83c7" title="Paint over a subject to preserve its shape">Protect subject</button>
+                <button data-ink="-1">Restore</button>
+            </div>
+            <label for="brushSize">Size <input id="brushSize" type="range" min="1" max="18" value="6"></label>
+            <button id="undo">Undo</button><button id="clear">Reset</button><button class="run" id="done">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <div id="fronts" hidden></div>
+            <canvas id="guide" aria-label="Drag to set motion direction or use the Direction menu"></canvas>
+            <div id="empty"><button class="run" id="open">Choose a picture</button></div>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
+    <script type="module">
+        import { mount, DEPTH_PRESETS, DEPTH_CODES, depthSettings, depthRows, depthAngle, simpleDepth } from './effects/depth-engine.js';
+        const ENGINE='depth';
+        const PREVIEW_DEBOUNCE_MS=120;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d'),guide=$('guide'),ink=guide.getContext('2d');
+        const params=new URLSearchParams(location.search),speech=Number(params.get('depthSpeech'));
+        const duration=speech>0?speech+2:Number(params.get('soundSeconds'))||6;
+        let cfg=depthSettings({duration,syncLayers:true}),src='',sourceName='',saved='',controller=null,image=null,disposed=false;
+        let playing=false,time=0,previewTimer=null,mode='move',drag=null,revision=0;
+        let pending=Promise.resolve(),cancelPending=null,ready=false,busy=false;
+        let brush=60,undo=[],buffer=null,comparing=false,resume=false;
+        let foregroundSources=[],frontTransform='';
+        function showFronts(sources){
+            const urls=Array.isArray(sources)?sources:[];
+            if(urls.length===foregroundSources.length&&urls.every((v,i)=>foregroundSources[i]===v))return;
+            foregroundSources=urls.slice();$('fronts').replaceChildren();
+            for(const url of urls){
+                const el=document.createElement('img');el.alt='';el.src=url;el.style.transform=frontTransform;
+                $('fronts').append(el);
+            }
+            $('syncGroup').hidden=$('fronts').hidden=!urls.length;
+        }
+        function onDepthMotion(transform){
+            if(transform===frontTransform)return;
+            frontTransform=transform;
+            for(const el of $('fronts').children)el.style.transform=transform;
+        }
+        function showGroup(cinematic){
+            $('classic').setAttribute('aria-pressed',String(!cinematic));
+            $('cinematic').setAttribute('aria-pressed',String(cinematic));
+            for(const b of $('presets').children)b.hidden=!!DEPTH_PRESETS[b.dataset.preset].cinematic!==cinematic;
+        }
+        $('classic').onclick=()=>showGroup(false);
+        $('cinematic').onclick=()=>showGroup(true);
+        const notify=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+        const previewLength=()=>cfg.duration*(cfg.continuous?2:1);
+        const icons={
+            drift:'M9 9H45m-6-5 6 5-6 5',push:'M19 18 36 4m-10 0h10v9',
+            pull:'M36 4 19 18m0-9v9h10',float:'M7 12Q17 -1 28 9T49 7m-7 0h7v7',
+            fly:'M6 20 23 6m-8 0h8v8M50 20 33 6m8 0h-8v8',
+            portrait:'M22 22a6 5 0 0 1 12 0M28 6a4 4 0 1 0 .01 0M17 8V4h5m12 0h5v4M17 18v5h4m14 0h4v-5',
+            landscape:'M6 10h44M42 5l8 5-8 5M13 10a6 6 0 0 1 12 0',
+            dreamy:'M9 15C2 4 47 3 47 11S12 21 9 15M31 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
+            dramatic:'M9 19Q11 4 43 4M37 10l6-6-8-2M21 21Q25 10 43 10',
+            discovery:'M8 10q13-13 26 0-13 13-26 0M21 6a4 4 0 1 0 .01 0M39 10h10l-4-4m4 4-4 4'
+        };
+        for(const [id,p] of Object.entries(DEPTH_PRESETS)){
+            const b=document.createElement('button');b.dataset.preset=id;
+            b.innerHTML='<svg viewBox="0 0 56 32" aria-hidden="true"><rect width="56" height="32" rx="5" fill="#263f66"/><path d="M0 26 14 14 27 25 38 12 56 26V32H0" fill="#5a84ac"/><path d="M0 32 17 23 30 28 49 19 56 25V32" fill="#77cebe"/><path fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="'+icons[id]+'"/></svg>'+p.label;
+            if(p.cinematic){
+                const sky=b.querySelector('rect');
+                sky.setAttribute('fill',({portrait:'#75465f',landscape:'#23647b',dreamy:'#64528b',dramatic:'#965433',discovery:'#256a68'})[id]);
+            }
+            b.onclick=()=>{
+                cfg={...cfg,preset:id,direction:p.direction,strength:p.strength,reverse:false,
+                    path:p.path||'straight',horizonLock:!!p.horizonLock,
+                    travelFocus:p.travelFocus||'off',softness:p.softness||0};
+                showGroup(!!p.cinematic);
+                changed();replay();
+            };
+            $('presets').append(b);
+        }
+        showGroup(false);
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            $('fronts').style.width=canvas.style.width;$('fronts').style.height=canvas.style.height;
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;
+            }
+            paintGuide();
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+Number(previewLength().toFixed(2))+' s';
+            $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+            if(playing)ink.clearRect(0,0,guide.width,guide.height);
+            else paintGuide();
+        }
+        function fields(){
+            for(const b of $('presets').children)b.setAttribute('aria-pressed',String(cfg.preset===b.dataset.preset));
+            for(const id of ['direction','duration','strength','softness','layer','path','travelFocus'])$(id).value=cfg[id];
+            for(const id of ['continuous','smartDepth','syncLayers','horizonLock'])$(id).checked=cfg[id];
+            $('blurLabel').textContent=cfg.travelFocus==='off'?'Soften distant areas':'Focus blur';
+            $('smartDepth').disabled=cfg.layer!=='auto';
+            $('power').textContent=cfg.strength+'%';$('blur').textContent=cfg.softness||'Off';
+            $('durationHint').textContent=cfg.continuous?'Time for one direction. Preview plays a round trip.':'The end frame stays visible.';
+            $('reverse').setAttribute('aria-pressed',String(cfg.reverse));
+            $('pick').setAttribute('aria-pressed',String(mode==='focus'));
+            $('resetFocus').hidden=!cfg.focused;
+            $('brushTools').hidden=mode!=='paint';
+            $('brush').textContent=mode==='paint'?'Done editing':'Edit depth';
+            $('brush').disabled=!ready||busy||cfg.layer!=='auto';
+            $('retry').disabled=$('brush').disabled;
+            $('layerHint').textContent=cfg.layer==='auto'?'Edit depth to adjust layers or protect a subject.':'Moves the whole picture together. Use with separate slide layers.';
+            $('timeline').max=previewLength();
+            $('empty').hidden=!!src;
+            for(const id of ['compare','start','end','runBtn','restart','timeline','pick'])$(id).disabled=!ready;
+            $('result').textContent=!src?'Choose a picture to start':!ready?'Opening image…':busy?'Estimating depth offline…':
+                cfg.layer!=='auto'?'Single layer · '+cfg.layer:(cfg.edits.length||cfg.protection.length)?'Depth adjusted':cfg.estimate==='local'?'✓ Automatic depth':'Simple depth · Edit in Advanced';
+            $('help').textContent=mode==='paint'?(brush===-2?'Paint over a face or object. Pink areas keep their shape.':brush===-1?'Restore removes depth and protection strokes.':'Orange is near, green is middle and blue is far. Pink protects shape.'):
+                mode==='focus'?'Click the subject you want to keep in focus.':'Drag on the picture to set the direction. Use Set focus to steady a subject.';
+            display(time,playing);
+        }
+        function infer(pic,request){
+            if(cfg.depthMap.length||cfg.layer!=='auto')return Promise.resolve();
+            busy=true;fields();
+            return new Promise(resolve=>{
+                let worker,timeout,complete=false;
+                const ratio=pic.naturalWidth/pic.naturalHeight||1;
+                const width=14*Math.max(10,Math.round(24*Math.min(1,ratio)));
+                const height=14*Math.max(10,Math.round(24*Math.min(1,1/ratio)));
+                const mw=Math.min(160,Math.round(width/2)),mh=Math.min(160,Math.round(height/2));
+                function finish(values,cancelled=false){
+                    if(complete)return;
+                    complete=true;clearTimeout(timeout);worker?.terminate();cancelPending=null;busy=false;
+                    if(!cancelled&&request===revision&&!disposed){
+                        cfg.depthMap=values?Array.from({length:mh},(_,y)=>Array.from({length:mw},(_,x)=>{
+                            const index=Math.floor((y+.5)*height/mh)*width+Math.floor((x+.5)*width/mw);
+                            return DEPTH_CODES[Math.round(values[index]*63/255)];
+                        }).join('')):simpleDepth(mw,mh);
+                        cfg.estimate=values?'local':'simple';
+                        if(!values)$('warning').textContent='Automatic depth was unavailable. Use Edit depth to refine the simple layers.';
+                        controller.update(cfg);fields();
+                    }
+                    resolve();
+                }
+                cancelPending=()=>finish(null,true);
+                try{
+                    const temp=document.createElement('canvas');temp.width=width;temp.height=height;
+                    const g=temp.getContext('2d');g.drawImage(pic,0,0,width,height);
+                    const pixels=g.getImageData(0,0,width,height).data;
+                    temp.width=temp.height=1;
+                    worker=new Worker(new URL('studio/maker/depth/estimate.js',document.baseURI),{type:'module'});
+                    worker.onmessage=e=>{
+                        if(e.data.error)console.warn('Depth estimation:',e.data.error);
+                        finish(e.data.values);
+                    };
+                    worker.onerror=e=>{console.warn('Depth worker:',e.message);finish();};
+                    timeout=setTimeout(()=>finish(),45000);
+                    worker.postMessage({width,height,pixels},[pixels.buffer]);
+                }catch(error){console.warn('Depth estimation:',error.message);finish();}
+            });
+        }
+        function update(){
+            if(disposed)return;
+            clearTimeout(previewTimer);previewTimer=null;
+            const next=window.img1Data||window.imgData||'';
+            const name=window.name1||window.imgName||'';
+            // The shared loader promotes a project/blob URL to a data URL
+            // after edit hydration. Both represent the same saved picture.
+            const hydrated=src&&!src.startsWith('data:')&&next.startsWith('data:')&&name===sourceName;
+            if(hydrated)src=next;
+            if(next!==src){
+                sourceName=name;
+                revision++;cancelPending?.();controller?.();controller=null;
+                if(src){cfg.depthMap=[];cfg.edits=[];cfg.protection=[];}
+                src=next;image=null;undo=[];ready=false;mode='move';drag=null;
+                $('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(!controller){
+                const request=revision;
+                let loaded;
+                const opened=new Promise(resolve=>loaded=resolve);
+                cancelPending=()=>loaded(null);
+                controller=mount(canvas,ctx,{...cfg,imgSrc:src,depthPreview:true,onDepthMotion,onResize:layout,onDepthTime:display,
+                    onReady:loaded,onError(){loaded(null);$('warning').textContent='Cannot open this picture. Choose another image.';}});
+                pending=opened.then(pic=>{
+                    if(disposed||request!==revision||!pic)return;
+                    ready=true;image=pic;cancelPending=null;controller.update(cfg);fields();layout();
+                    return infer(pic,request);
+                });
+            }else {
+                controller.update(cfg);
+                if(ready&&!busy&&!cfg.depthMap.length&&cfg.layer==='auto')pending=infer(image,revision);
+            }
+        }
+        function loadEditConfig(input={}){
+            saved=input.imgSrc?.startsWith?.('img/')?input.imgSrc:'';
+            if(input.depthMap?.length&&busy)cancelPending?.();
+            cfg=depthSettings(input);undo=[];mode='move';showGroup(!!DEPTH_PRESETS[cfg.preset].cinematic);
+            if(window.PlannerEffectEngine)showFronts(window.PlannerDepthForegrounds);
+            if(src&&input.depthMap?.length&&src!==(window.img1Data||window.imgData||'')){
+                revision++;cancelPending?.();controller?.();controller=null;src='';
+            }
+            update();
+        }
+        function flush(){if(previewTimer!==null)update();}
+        function changed(){
+            mode='move';update();notify();
+        }
+        function seek(t){
+            flush();mode='move';controller?.seek(t);fields();
+        }
+        function replay(){
+            seek(0);controller?.play(0);
+        }
+        $('runBtn').onclick=()=>{
+            if(playing){controller.pause();return;}
+            flush();mode='move';fields();controller?.play(time>=previewLength()?0:time);
+        };
+        // Hold to compare without changing the saved state or losing position.
+        function compareStart(){
+            if(!ready||comparing||drag)return;
+            flush();resume=playing;comparing=true;controller.pause();
+            $('compare').setAttribute('aria-pressed','true');
+            $('compare').textContent='Showing original';
+            paintGuide();
+        }
+        function compareEnd(){
+            if(!comparing)return;
+            comparing=false;
+            $('compare').setAttribute('aria-pressed','false');
+            $('compare').textContent='Hold for original';
+            paintGuide();
+            if(resume&&!disposed)controller?.play(time);
+            resume=false;
+        }
+        $('compare').onpointerdown=e=>{
+            if(e.button!==0||!e.isPrimary)return;
+            $('compare').setPointerCapture(e.pointerId);compareStart();
+        };
+        $('compare').onpointerup=$('compare').onpointercancel=$('compare').onlostpointercapture=compareEnd;
+        $('compare').onkeydown=e=>{
+            if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)compareStart();}
+        };
+        $('compare').onkeyup=e=>{if(e.key===' '||e.key==='Enter')compareEnd();};
+        $('compare').onblur=compareEnd;
+        window.addEventListener('blur',compareEnd);
+        $('restart').onclick=replay;
+        $('timeline').oninput=e=>seek(Number(e.target.value));
+        $('start').onclick=()=>seek(0);$('end').onclick=()=>seek(cfg.duration);
+        $('reverse').onclick=()=>{cfg.reverse=!cfg.reverse;changed();seek(0);};
+        for(const id of ['direction','path','travelFocus'])$(id).onchange=e=>{
+            cfg[id]=e.target.value;
+            if(id==='travelFocus'&&cfg.travelFocus!=='off'&&!cfg.softness)cfg.softness=5;
+            changed();
+        };
+        for(const id of ['smartDepth','horizonLock','syncLayers'])$(id).onchange=e=>{
+            cfg[id]=e.target.checked;changed();
+        };
+        $('continuous').onchange=e=>{cfg.continuous=e.target.checked;changed();seek(0);};
+        $('duration').onchange=e=>{
+            cfg.duration=Math.max(.25,Math.min(86400,Number(e.target.value)||duration));changed();seek(0);
+        };
+        for(const id of ['strength','softness']){
+            $(id).oninput=e=>{
+                cfg[id]=Number(e.target.value);mode='move';
+                fields();clearTimeout(previewTimer);
+                previewTimer=setTimeout(update,PREVIEW_DEBOUNCE_MS);
+            };
+            $(id).onchange=()=>{flush();notify();};
+        }
+        $('layer').onchange=e=>{cfg.layer=e.target.value;changed();};
+        $('pick').onclick=()=>{
+            controller.pause();mode=mode==='focus'?'move':'focus';fields();
+        };
+        $('resetFocus').onclick=()=>{cfg.focused=false;cfg.focusX=cfg.focusY=.5;changed();};
+        $('retry').onclick=()=>{
+            cfg.depthMap=[];undo=[];cfg.edits=[];cfg.protection=[];$('warning').textContent='';changed();
+        };
+
+        function paintGuide(){
+            const w=guide.width,h=guide.height;
+            ink.clearRect(0,0,w,h);
+            const original=comparing||mode==='paint'||mode==='focus';
+            $('stage').classList.toggle('comparing',comparing);
+            $('stage').classList.toggle('original',original);
+            if(!ready||playing)return;
+            if(original){
+                ink.drawImage(image,0,0,w,h);
+                if(comparing||mode!=='paint')return;
+                const map=depthRows(cfg);
+                if(!map.length)return;
+                const mw=map[0].length,mh=map.length;
+                if(!buffer)buffer=document.createElement('canvas');
+                buffer.width=mw;buffer.height=mh;
+                const g=buffer.getContext('2d'),pixels=g.createImageData(mw,mh);
+                const colors=[[103,131,255,138],[50,226,173,128],[255,157,55,148],[255,84,176,179]];
+                for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+                    const n=DEPTH_CODES.indexOf(map[y][x]);
+                    pixels.data.set(colors[cfg.protection[y]?.[x]==='1'?3:n<21?0:n<42?1:2],(y*mw+x)*4);
+                }
+                g.putImageData(pixels,0,0);ink.drawImage(buffer,0,0,w,h);
+                return;
+            }
+            const r=Math.min(w,h)*.045;
+            ink.save();ink.translate(cfg.focusX*w,cfg.focusY*h);
+            ink.lineWidth=r*.1;ink.strokeStyle='#fff';ink.fillStyle='#0a1d36dc';
+            ink.beginPath();ink.arc(0,0,r,0,Math.PI*2);ink.fill();ink.stroke();
+            ink.fillStyle='#7ef6da';ink.beginPath();ink.arc(0,0,r*.26,0,Math.PI*2);ink.fill();
+            if(cfg.direction==='forward'||cfg.direction==='backward'){
+                ink.beginPath();ink.arc(0,0,r*1.45,0,Math.PI*2);ink.stroke();
+            }else{
+                ink.rotate(depthAngle(cfg)*Math.PI/180+(cfg.reverse?Math.PI:0));
+                ink.lineJoin='round';ink.lineCap='round';
+                ink.beginPath();ink.moveTo(r,0);ink.lineTo(4*r,0);
+                ink.moveTo(3.2*r,-r*.68);ink.lineTo(4*r,0);ink.lineTo(3.2*r,r*.68);
+                ink.strokeStyle='#092236';ink.lineWidth=r*.38;ink.stroke();
+                ink.strokeStyle='#7ef6da';ink.lineWidth=r*.19;ink.stroke();
+            }
+            ink.restore();
+        }
+        function brushFields(){
+            $('undo').disabled=!undo.length;$('clear').disabled=!cfg.edits.length&&!cfg.protection.length;
+            for(const b of $('colors').children)b.setAttribute('aria-pressed',String(Number(b.dataset.ink)===brush));
+            paintGuide();
+        }
+        $('brush').onclick=()=>{
+            flush();controller.pause();mode=mode==='paint'?'move':'paint';fields();brushFields();
+        };
+        $('done').onclick=()=>seek(0);
+        for(const b of $('colors').children)b.onclick=()=>{brush=Number(b.dataset.ink);brushFields();fields();};
+        function remember(){undo.push({edits:cfg.edits,protection:cfg.protection});if(undo.length>16)undo.shift();}
+        function commit(){
+            for(const key of ['edits','protection'])if(cfg[key].every(row=>/^\.+$/.test(row)))cfg[key]=[];
+            controller.update(cfg);brushFields();fields();notify();
+        }
+        $('undo').onclick=()=>{if(undo.length){Object.assign(cfg,undo.pop());commit();}};
+        $('clear').onclick=()=>{remember();cfg.edits=[];cfg.protection=[];commit();};
+        function stroke(x,y){
+            const map=cfg.depthMap,w=map[0].length,h=map.length;
+            const a=x*w,b=y*h,r=Number($('brushSize').value)*Math.min(w,h)/100;
+            const fromX=drag.x*w,fromY=drag.y*h;
+            const count=Math.max(1,Math.ceil(Math.hypot(a-fromX,b-fromY)/Math.max(.5,r*.6)));
+            const copy=rows=>rows.length?rows.slice():map.map(()=>'.'.repeat(w));
+            const edits=brush===-2?null:copy(cfg.edits);
+            const protection=brush<0?copy(cfg.protection):null;
+            for(let i=1;i<=count;i++){
+                const cx=fromX+(a-fromX)*i/count,cy=fromY+(b-fromY)*i/count;
+                for(let j=Math.max(0,Math.floor(cy-r));j<Math.min(h,cy+r);j++){
+                    const reach=Math.sqrt(Math.max(0,r*r-(j+.5-cy)**2));
+                    const left=Math.max(0,Math.floor(cx-reach)),right=Math.min(w,Math.ceil(cx+reach));
+                    if(edits)edits[j]=edits[j].slice(0,left)+(DEPTH_CODES[brush]||'.').repeat(right-left)+edits[j].slice(right);
+                    if(protection)protection[j]=protection[j].slice(0,left)+(brush===-2?'1':'.').repeat(right-left)+protection[j].slice(right);
+                }
+            }
+            if(edits)cfg.edits=edits;
+            if(protection)cfg.protection=protection;
+            drag.x=x;drag.y=y;paintGuide();
+        }
+        function position(e){
+            const b=guide.getBoundingClientRect(),limit=v=>Math.max(0,Math.min(1,v));
+            return {x:limit((e.clientX-b.left)/b.width),y:limit((e.clientY-b.top)/b.height)};
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||drag||comparing||e.button!==0)return;
+            controller.pause();const p=position(e);
+            if(mode==='focus'){cfg.focused=true;cfg.focusX=p.x;cfg.focusY=p.y;changed();return;}
+            guide.setPointerCapture(e.pointerId);drag={...p,id:e.pointerId};
+            if(mode==='paint'){remember();stroke(p.x,p.y);}
+        };
+        guide.onpointermove=e=>{
+            if(!drag||drag.id!==e.pointerId)return;
+            const {x,y}=position(e);
+            if(mode==='paint'){stroke(x,y);return;}
+            const dx=(x-drag.x)*canvas.width,dy=(y-drag.y)*canvas.height;
+            if(Math.hypot(dx,dy)<3)return;
+            cfg.direction='custom';cfg.angle=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+            cfg.reverse=false;$('direction').value='custom';paintGuide();
+        };
+        guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=e=>{
+            if(!drag||drag.id!==e.pointerId)return;
+            drag=null;
+            if(mode==='paint')commit();else changed();
+        };
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        try{
+            showFronts(window.top?.getDepthPreviewForegrounds?.());
+            const background=window.top?.getMakerPreviewBackground?.();
+            if(background?.src){
+                $('reference').onload=()=>{$('reference').hidden=false;layout();};
+                $('reference').src=background.src;
+            }
+        }catch{}
+        $('open').onclick=$('choose').onclick;
+        window.MakerAPI={
+            run:update,replay,onImageLoaded:update,loadEditConfig,
+            async whenMatched(){flush();let current;do{current=pending;await current;}while(current!==pending);},
+            prepareExport(){if(!ready||busy)throw Error('Wait for the picture and depth layers to finish loading.');},
+            getExportJSON: () => {
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):saved;
+                const config={...depthSettings(cfg),imgSrc};
+                return {engine:ENGINE,name:'Depth & Parallax',maker:'effects/depth-maker.html',config};
+            }
+        };
+        window.run=window.runPreview=update;
+        window.addEventListener('pagehide',()=>{
+            disposed=true;revision++;cancelPending?.();observer.disconnect();clearTimeout(previewTimer);
+            window.removeEventListener('blur',compareEnd);
+            controller?.();image=buffer=null;undo=[];showFronts([]);
+        },{once:true});
+        update();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

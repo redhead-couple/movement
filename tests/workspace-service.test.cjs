@@ -58,6 +58,7 @@ test('one recognized user workspace is selected automatically beside examples', 
   assert.equal(workspaces[0].readOnly, true);
   assert.equal(workspaces[1].name, 'alice');
   assert.equal(service.getCurrentWorkspace().id, workspaces[1].id);
+  assert.equal(service.getCurrentWorkspaceDirectory(), path.join(paths.storageRoot, 'alice'));
 
   const projects = service.listProjects(workspaces[1].id);
   assert.equal(projects[0].title, 'First Project');
@@ -75,6 +76,7 @@ test('bundled examples are selected before the first user workspace exists', t =
 
   assert.equal(selected.id, EXAMPLES_WORKSPACE_ID);
   assert.equal(selected.readOnly, true);
+  assert.equal(service.getCurrentWorkspaceDirectory(), null);
   assert.equal(service.listProjects(selected.id)[0].title, 'Welcome Example');
 });
 
@@ -94,7 +96,7 @@ test('non-workspace utility folders are excluded from discovery', t => {
   assert.equal(isRecognizedWorkspace(path.join(paths.storageRoot, 'transitions')), false);
 });
 
-test('multiple user workspaces require a choice and selection stays in memory', t => {
+test('multiple user workspaces require an initial choice and restore the last choice after restart', t => {
   const paths = makeTestPaths('movement-many-workspaces-');
   t.after(() => cleanTemporaryRoot(paths.temporaryRoot));
   writeFlow(path.join(paths.storageRoot, 'alice', 'one'));
@@ -103,11 +105,60 @@ test('multiple user workspaces require a choice and selection stays in memory', 
   const service = createWorkspaceService(paths);
   const workspaces = service.listWorkspaces();
   assert.equal(service.getCurrentWorkspace(), null);
+  assert.equal(service.getCurrentWorkspaceDirectory(), null);
 
   const bob = workspaces.find(item => item.name === 'bob');
   assert.equal(service.selectWorkspace(bob.id).name, 'bob');
   assert.equal(service.getCurrentWorkspace().name, 'bob');
-  assert.equal(fs.existsSync(path.join(paths.temporaryRoot, 'settings.json')), false);
+  assert.equal(service.getCurrentWorkspaceDirectory(), path.join(paths.storageRoot, 'bob'));
+  assert.equal(createWorkspaceService(paths).getCurrentWorkspace().id, bob.id);
+  service.selectWorkspace(workspaces.find(item => item.name === 'alice').id);
+  assert.equal(service.getCurrentWorkspaceDirectory(), path.join(paths.storageRoot, 'alice'));
+  const restarted = createWorkspaceService(paths);
+  assert.equal(restarted.getCurrentWorkspace().name, 'alice');
+  assert.equal(restarted.listProjects()[0].id, 'one');
+  assert.throws(() => restarted.selectWorkspace('missing'), /Workspace not found/);
+  assert.equal(createWorkspaceService(paths).getCurrentWorkspace().name, 'alice');
+});
+
+test('new workspaces and an explicit Examples selection are remembered after restart', t => {
+  const paths = makeTestPaths('movement-remember-created-workspace-');
+  t.after(() => cleanTemporaryRoot(paths.temporaryRoot));
+  const service = createWorkspaceService(paths);
+  service.createWorkspace('First');
+  const second = service.createWorkspace('Second');
+  assert.equal(createWorkspaceService(paths).getCurrentWorkspace().id, second.id);
+  service.selectWorkspace(EXAMPLES_WORKSPACE_ID);
+  assert.equal(createWorkspaceService(paths).getCurrentWorkspace().id, EXAMPLES_WORKSPACE_ID);
+});
+
+test('unavailable or malformed saved workspace selections use the normal fallback', t => {
+  const paths = makeTestPaths('movement-missing-last-workspace-');
+  t.after(() => cleanTemporaryRoot(paths.temporaryRoot));
+  const service = createWorkspaceService(paths);
+  service.createWorkspace('First');
+  service.createWorkspace('Second');
+  service.createWorkspace('Removed');
+  fs.renameSync(path.join(paths.storageRoot, 'Removed'), path.join(paths.temporaryRoot, 'Removed'));
+  assert.equal(createWorkspaceService(paths).getCurrentWorkspace(), null);
+  const selectionPath = path.join(paths.storageRoot, '.movement-library.json');
+  for (const invalid of ['{broken', 'null', JSON.stringify({ selectedWorkspaceId: 123 })]) {
+    fs.writeFileSync(selectionPath, invalid);
+    assert.equal(createWorkspaceService(paths).getCurrentWorkspace(), null);
+  }
+  fs.renameSync(path.join(paths.storageRoot, 'Second'), path.join(paths.temporaryRoot, 'Second'));
+  assert.equal(createWorkspaceService(paths).getCurrentWorkspace().name, 'First');
+});
+
+test('unwritable preferences do not prevent workspace creation or selection', t => {
+  const paths = makeTestPaths('movement-unwritable-selection-');
+  t.after(() => cleanTemporaryRoot(paths.temporaryRoot));
+  fs.mkdirSync(path.join(paths.storageRoot, '.movement-library.json'), { recursive: true });
+  const service = createWorkspaceService(paths);
+  const created = service.createWorkspace('Stories');
+  assert.equal(service.getCurrentWorkspace().id, created.id);
+  service.selectWorkspace(EXAMPLES_WORKSPACE_ID);
+  assert.equal(service.getCurrentWorkspace().id, EXAMPLES_WORKSPACE_ID);
 });
 
 test('metadata makes an empty folder a recognized workspace', t => {
@@ -222,6 +273,34 @@ test('flow saves create backups and reject stale revisions', t => {
   );
   assert.equal(JSON.parse(fs.readFileSync(backupPath, 'utf8')).title, 'Original');
 });
+
+test('Windows flow save retries a sharing violation and preserves the saved revision if it persists',
+  { skip: process.platform !== 'win32' }, t => {
+    const paths = makeTestPaths('movement-safe-save-');
+    t.after(() => cleanTemporaryRoot(paths.temporaryRoot));
+    const root = path.join(paths.storageRoot, 'alice', 'story');
+    writeFlow(root);
+    const service = createWorkspaceService(paths);
+    const { id } = service.getCurrentWorkspace();
+    const loaded = service.loadProjectFlow(id, 'story');
+    const changed = { ...loaded.flow, title: 'Retried save' };
+    const rename = fs.renameSync;
+    let failuresRemaining = Infinity;
+    t.mock.method(fs, 'renameSync', (source, destination) => {
+      if (destination === path.join(root, 'flow.json') && failuresRemaining-- > 0) {
+        throw Object.assign(new Error('sharing violation'), { code: 'EPERM' });
+      }
+      return rename(source, destination);
+    });
+    const save = () => service.saveProjectFlow(id, 'story', changed, loaded.revision);
+    assert.throws(save, /Windows could not replace flow\.json/);
+    assert.deepEqual(service.loadProjectFlow(id, 'story'), loaded);
+    assert.ok(!fs.readdirSync(root).some(name => name.startsWith('.movement-')));
+    failuresRemaining = 2;
+    const result = save();
+    assert.equal(service.loadProjectFlow(id, 'story').flow.title, changed.title);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'backups', result.backupName))), loaded.flow);
+  });
 
 test('flow backup retention is capped at the PHP-compatible limit', t => {
   const paths = makeTestPaths('movement-backup-retention-');

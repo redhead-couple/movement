@@ -228,3 +228,18 @@ test('desktop: actual flow writes, backup and next revision remain correct acros
   const backup = path.join(fixture, 'workspaces', 'Test', project.id, 'backups', secondResult.backupName);
   assert.equal(JSON.parse(fs.readFileSync(backup)).title, 'First save');
 });
+
+for (const desktop of [true, false]) {
+  test(`${desktop ? 'desktop' : 'online'}: draft without an opening image can be saved`, async () => {
+    const h = editor(desktop);
+    h.context.state.openingImage = null;
+    h.edit('Draft without cover');
+    const saving = h.save();
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.requests[0].flow.openingImage, null);
+    h.succeed(0);
+    await saving;
+    assertClean(h);
+    assert.deepEqual(h.alerts, []);
+  });
+}

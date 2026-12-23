@@ -96,8 +96,9 @@ The actual references are [Soft Glow maker](../effects/soft-glow-maker.html) /
   registry/manifest paths have no leading slash.
 - Expose `window.MakerAPI.run`, `getExportJSON`, `loadEditConfig`, and the image
   callback `onImageLoaded`. Return JSON-safe configuration with `enabled`, `name`,
-  `engine`, `maker` and `config`. Soft Glow stores `imgSrc` as `img/<filename>`,
-  plus `strength` and `pulseSpeed`. Use the shared project media bridge, not an
+  `engine`, `maker` and `config`. Glow & Light uses the `soft-glow` ID and stores
+  `imgSrc` as `img/<filename>` with version 2 light settings. Original Soft Glow
+  slides retain `strength` and `pulseSpeed`. Use the shared project media bridge, not an
   absolute path from the creator's computer. The shared maker handles Apply and
   saved effect restoration, including `effectEditData`.
 - Engine: export `mount(canvas, ctx, config)` and return idempotent cleanup that
@@ -149,13 +150,13 @@ Use an editable test slideshow. For a bundled read-only example, use the Library
 **Copy to edit**, choose/create a workspace, click **Create local copy**, and open
 that copy with **Edit**.
 
-For **Soft Glow**:
+For **Glow & Light** (formerly Soft Glow)
 
-1. Select a slide. Under **Background**, click **Hub**, then select **Soft Glow**
+1. Select a slide. Under **Background**, click **Hub**, then select **Glow & Light**
    under **Experimental**.
-2. Click **Browse project images** and select an image, or use **Choose an image**
-   to import one. Adjust **Glow strength** and **Pulse speed**, then **Run Preview**.
-   Speed 0 and reduced-motion mode intentionally produce a steady glow.
+2. Click **Library** and select an image, or use **Choose image** to import one.
+   Choose **Candlelight**, click the image to place the glow, then press **Play**.
+   Check that an older Soft Glow slide reopens with its original controls.
 3. Click **Use Effect**, or the Hub's **Apply Effect to Slide**. Confirm the editor
    receives the effect. Reopen **Edit** to check restored image and control values.
 4. Click **Save Slideshow**, then **Play Slideshow** (and **Start** in the player

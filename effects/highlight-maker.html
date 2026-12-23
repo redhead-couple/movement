@@ -1,243 +1,426 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="robots" content="noindex, nofollow">
     <base href="../">
-    <title>Highlight Schema-Driven Maker</title>
+    <title>Draw &amp; Annotate</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
-        body {
-            font-family: system-ui, sans-serif;
-            background: #000;
-            color: #e2e8f0;
-            margin: 0;
-            display: flex;
-            height: 100vh;
-        }
-
-        #preview-pane {
-            flex: 1;
-            position: relative;
-            background: #1e293b;
-        }
-
-        #controls {
-            width: 340px;
-            background: #0f172a;
-            border-left: 1px solid #334155;
-            padding: 24px;
-            box-sizing: border-box;
-            overflow-y: auto;
-        }
-
-        .control-group {
-            margin-bottom: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        label {
-            font-size: 0.85rem;
-            color: #94a3b8;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-
-        input[type="number"],
-        input[type="text"],
-        select {
-            background: #1e293b;
-            border: 1px solid #334155;
-            color: white;
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 0.95rem;
-        }
-
-        input[type="color"] {
-            border: none;
-            height: 38px;
-            width: 100%;
-            border-radius: 6px;
-            background: transparent;
-            cursor: pointer;
-        }
-
-        button.dispatch-btn {
-            width: 100%;
-            background: #2563eb;
-            color: white;
-            border: none;
-            padding: 12px;
-            border-radius: 6px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-
-        button.dispatch-btn:hover {
-            background: #3b82f6;
-        }
-
-        canvas {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{grid-template-columns:clamp(260px,27vw,320px) minmax(0,1fr);background:#0b1322;font:14px "Segoe UI",sans-serif}
+        .sidebar{background:#142034;padding:14px;gap:12px;scrollbar-color:#445773 transparent;scrollbar-width:thin}
+        h2,h3,p{margin:0}
+        h2{font-size:19px}
+        h3,summary{font-size:14px;font-weight:600}
+        summary{cursor:pointer}
+        .group{background:#0c1628;border-color:#30415a;border-radius:10px;padding:12px}
+        .row{display:flex;align-items:center;gap:7px}
+        button,input[type=text],input[type=number]{min-width:0;margin:0;padding:8px;background:#182941;border:1px solid #3c5370;border-radius:6px;color:#f1f6ff;font:600 13px "Segoe UI",sans-serif}
+        button:hover:not(:disabled){background:#254568;border-color:#5880a4}
+        button:disabled{cursor:default;opacity:.45;background:#182941}
+        button.active,button[aria-pressed=true]{background:#104252;color:#8affec;border-color:#34d4c6}
+        button.run{background:#2563eb;min-width:79px}
+        button.run:hover:not(:disabled){background:#3475ff}
+        :focus-visible{outline:2px solid #75f8ef;outline-offset:2px}
+        #tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+        #tools button{display:grid;justify-items:center;gap:4px;padding:9px 0;font-size:12px;font-weight:500}
+        #tools svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+        #palette{display:flex;align-items:center;gap:6px;justify-content:space-between;margin:10px 0 16px;padding:2px}
+        #palette button,#color{border-radius:50%;width:25px;height:25px;padding:0;border:1px solid #ffffff50;cursor:pointer}
+        #color{background:conic-gradient(#ff5577,#ffda58,#22ebb6,#4193fa,#b448ff,#ff5577)}
+        #color::-webkit-color-swatch-wrapper{padding:5px}
+        #color::-webkit-color-swatch{border-radius:100%;border:1px solid #fff}
+        #palette .picked{outline:2px solid white;outline-offset:2px}
+        #palette button:hover{transform:scale(1.1)}
+        label{display:flex;align-items:center;gap:6px;margin:10px 0 5px}
+        label.check{justify-content:flex-start;white-space:nowrap;margin:0;cursor:pointer}
+        input{accent-color:#36d5c3}
+        input[type=range]{margin:0}
+        input[type=number]{width:100%;background:#101e34}
+        #widthSample{display:block;border-radius:99px;width:37px;max-height:16px}
+        output,#count{color:#78eadd;font-size:13px;font-variant-numeric:tabular-nums}
+        #hint,p{font-size:12px;color:#b6c6db;line-height:1.5}
+        #tip{margin-top:10px;min-height:36px}
+        #timing p{margin-top:9px}
+        main{display:flex;flex-direction:column;padding:14px 18px;gap:12px;min-width:0}
+        main button{width:auto}
+        .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        #clearBtn{color:#ffafbb}
+        #draw{margin-left:auto}
+        #stage{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px}
+        #cvs{display:block;max-width:none;max-height:none;touch-action:none;cursor:crosshair;user-select:none;box-shadow:0 7px 24px #0005}
+        #cvs.viewing{cursor:pointer}
+        #scrub{flex:1;min-width:64px}
+        #clock{font-size:13px;color:#d8e6fa;font-variant-numeric:tabular-nums}
+        #hint{text-align:center;min-height:18px}
+        #export input,#export button{width:50%;font-size:12px}
+        @media(max-width:850px){main{padding:10px}.bar{gap:5px}#scrub{order:6;flex-basis:100%}.sidebar{padding:9px}}
     </style>
 </head>
-
 <body>
-    <div id="preview-pane">
-        <canvas id="cvs"></canvas>
-    </div>
-
-    <div id="controls">
-        <h2 style="margin-top:0; font-size: 1.2rem; margin-bottom: 24px;">Highlight Generator</h2>
-        <!-- Target div where Schema properties inject randomly -->
-        <div id="dynamic-controls"></div>
-        <button class="dispatch-btn" id="generateBtn" style="display:none;">Add to Timeline</button>
-    </div>
-
+    <aside class="sidebar">
+        <h2>Draw &amp; Annotate</h2>
+        <section class="group" id="imageGroup">
+            <input type="file" id="imgInput" accept="image/*" hidden>
+            <div class="row"><button id="choose">Choose image</button><button onclick="window.openMediaLibrary('img')">Library</button></div>
+            <div id="overrideContainer"></div>
+        </section>
+        <section class="group">
+            <div class="row" style="justify-content:space-between"><h3>Drawing tools</h3><span id="count"></span></div>
+            <div id="tools">
+                <button data-tool="pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-1 12-12-4-4L5 15Z M14 6l4 4M5 15l4 4"/></svg>Pen</button>
+                <button data-tool="marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h12 M5 17l4-4 3 3-4 2H5Z M8 12l9-10 5 5-9 10Z"/></svg>Highlighter</button>
+                <button data-tool="eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20l-6-6L14 2l8 8-10 10Z M6 10l8 8M9 20h13"/></svg>Eraser</button>
+                <button data-tool="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 20 4 M8 4h12v12"/></svg>Arrow</button>
+                <button data-tool="underline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v6a6 6 0 0012 0V4M4 21h16"/></svg>Underline</button>
+                <button data-tool="ellipse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 8 0 1 1-20 0 10 8 0 1 1 20 0"/></svg>Circle</button>
+                <button data-tool="rectangle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3Z"/></svg>Box</button>
+                <button data-tool="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l6 6L21 5"/></svg>Check</button>
+                <button data-tool="cross"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>Cross</button>
+            </div>
+            <p id="tip"></p>
+        </section>
+        <section class="group">
+            <div id="colors">
+                <h3>Ink color</h3>
+                <div id="palette"><input type="color" id="color" aria-label="Custom ink color" value="#ed394f"></div>
+            </div>
+            <label for="width">Thickness <span id="widthSample"></span><output id="thickness"></output></label>
+            <input type="range" id="width" min="1" max="100" value="6" step="1">
+        </section>
+        <section class="group">
+            <label class="check"><input type="checkbox" id="showHand"> Show drawing hand</label>
+        </section>
+        <details class="group" id="timing">
+            <summary>Timing <output id="total"></output></summary>
+            <div class="row">
+                <div><label for="duration">Duration (s)</label><input id="duration" type="number" min=".1" max="86400" step="any"></div>
+                <div><label for="startDelay">Start delay (s)</label><input id="startDelay" type="number" min="0" max="86400" step="any"></div>
+            </div>
+            <p id="timingNote"></p>
+        </details>
+        <div class="group row" id="export"><input type="text" id="filename" aria-label="Filename" value="drawing.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <button id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
+            <button id="redoBtn" title="Redo (Ctrl+Y)">↷ Redo</button>
+            <button id="clearBtn">Clear all</button>
+            <button id="draw">Draw</button>
+        </div>
+        <div class="preview" id="stage"><canvas id="cvs" aria-label="Draw annotations on the image"></canvas><p id="status" hidden></p></div>
+        <p id="hint"></p>
+        <div class="bar">
+            <button id="runBtn" class="run">▶ Play</button>
+            <button id="restart">↺ Restart</button>
+            <input type="range" id="scrub" min="0" step="any" value="0" aria-label="Preview time">
+            <span id="clock"></span>
+            <label class="check"><input type="checkbox" id="loopPreview"> Loop preview</label>
+        </div>
+    </main>
     <script type="module">
-        import { schema, mount } from '/effects/highlight-engine.js';
+        import { mount, drawingStrokes } from '/effects/highlight-engine.js';
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'), stage=$('stage');
+        const sound=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const defaultTime=sound>0 && Number.isFinite(sound)?Number((sound+2).toFixed(6)):5;
+        const palette={Red:'#ed394f',Orange:'#ff8533',Yellow:'#ffdc35',Green:'#10b77d',Blue:'#2680ee',Black:'#142034',White:'#ffffff'};
+        const tips={
+            pen:'Draw or write by hand. Each stroke plays in the order you draw it.',
+            marker:'Drag over words or details. The ink is translucent.',
+            eraser:'Rub out ink. The erasing action plays back too.',
+            arrow:'Drag from the tail to the arrowhead.',
+            underline:'Drag across a word to draw a straight underline.',
+            ellipse:'Drag around a detail. Hold Shift for a perfect circle.',
+            rectangle:'Drag from corner to corner. Hold Shift for a square.',
+            check:'Click to stamp a check or drag to choose its size.',
+            cross:'Click to stamp a cross or drag to choose its size.'
+        };
+        const brushes={
+            ink:{color:palette.Red,width:6},marker:{color:palette.Yellow,width:32},
+            eraser:{color:palette.White,width:48},check:{color:palette.Green,width:9},cross:{color:palette.Red,width:9}
+        };
+        let tool='pen',strokes=[],duration=defaultTime,delay=0,showHand=false;
+        let renderer=null,source=null,ready=false,gesture=null;
+        let frame=null,playing=false,editing=true,position=0,origin=0,last=-Infinity;
+        const history=[],future=[];
+        const brush=()=>brushes[tool]||brushes.ink;
+        const total=()=>duration+delay;
+        const settings=()=>({duration,startDelay:delay,showHand,strokes});
+        const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 
-        const dynamicControls = document.getElementById('dynamic-controls');
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        const currentConfig = {};
-        let currentUnmount = null;
-
-        // Auto-Inherit Image from json-maker
-        const params = new URLSearchParams(window.location.search);
-        const prefilledImg = params.get('img') || '';
-        const prefilledImgUrl = params.get('imgUrl') || (prefilledImg ? 'img/' + prefilledImg : '');
-
-        // 1. DYNAMIC FORM GENERATION FROM SCHEMA
-        Object.keys(schema).forEach(key => {
-            const def = schema[key];
-
-            // Set initial state
-            currentConfig[key] = def.default;
-            if (key === 'imgSrc') currentConfig[key] = prefilledImgUrl;
-
-            // Skip hidden fields (used internally like x/y coordinates set via mouse later)
-            if (def.hidden) return;
-
-            const group = document.createElement('div');
-            group.className = 'control-group';
-
-            const lbl = document.createElement('label');
-            lbl.textContent = def.label || key;
-            group.appendChild(lbl);
-
-            let input;
-            if (def.type === 'enum') {
-                input = document.createElement('select');
-                def.options.forEach(opt => {
-                    const o = document.createElement('option');
-                    o.value = opt;
-                    o.textContent = opt;
-                    input.appendChild(o);
-                });
-                input.value = def.default;
-            } else if (def.type === 'color') {
-                input = document.createElement('input');
-                input.type = 'color';
-                input.value = def.default;
-            } else if (def.type === 'number') {
-                input = document.createElement('input');
-                input.type = 'number';
-                input.step = def.step || 1;
-                input.min = def.min;
-                input.max = def.max;
-                input.value = def.default;
-            } else {
-                input = document.createElement('input');
-                input.type = 'text';
-                input.value = def.default;
+        function toolPanel() {
+            for (const btn of $('tools').children) btn.setAttribute('aria-pressed',btn.dataset.tool===tool);
+            $('tip').textContent=tips[tool];
+            $('colors').hidden=tool==='eraser';
+            $('color').value=brush().color;
+            let custom=true;
+            for (const btn of $('palette').querySelectorAll('button')) {
+                const picked=brush().color===btn.dataset.color;
+                if (picked) custom=false;
+                btn.classList.toggle('picked',picked);
+                btn.setAttribute('aria-pressed',picked);
             }
-
-            // Sync state and restart preview on change
-            input.addEventListener('input', (e) => {
-                currentConfig[key] = def.type === 'number' ? parseFloat(e.target.value) : e.target.value;
-                restartPreview();
+            $('color').classList.toggle('picked',custom);
+            $('width').value=brush().width;
+            $('widthSample').style.background=brush().color;
+            $('widthSample').style.height=brush().width+'px';
+            $('thickness').textContent=brush().width;
+        }
+        function controls() {
+            const empty=!strokes.length;
+            $('count').textContent=strokes.length+(strokes.length===1?' stroke':' strokes');
+            $('undoBtn').disabled=!history.length;
+            $('redoBtn').disabled=!future.length;
+            $('clearBtn').disabled=empty;
+            $('runBtn').disabled=$('restart').disabled=$('scrub').disabled=empty || !ready;
+            $('runBtn').textContent=playing?'Ⅱ Pause':position>=total()?'▶ Replay':'▶ Play';
+            $('draw').setAttribute('aria-pressed',editing);
+            canvas.classList.toggle('viewing',!editing);
+            $('hint').textContent=!editing?'Click Draw to edit your annotations':
+                strokes.length>=120?'120 strokes reached · Undo a stroke to keep drawing':
+                'Draw on the image · Press Play to watch your strokes appear';
+            $('showHand').checked=showHand;
+            $('duration').value=duration;
+            $('duration').disabled=!!window.PlannerEffectTiming;
+            $('startDelay').value=delay;
+            $('total').textContent=' · '+Number(total().toFixed(3))+' s';
+            $('timingNote').textContent=window.PlannerEffectTiming || sound>0 && duration===defaultTime
+                ?'Speech or silent slide length + 2 seconds. Longer strokes take more time.'
+                :'Longer strokes take more time. All strokes fit within the duration.';
+        }
+        function clock() {
+            $('scrub').max=total();$('scrub').value=position;
+            $('clock').textContent=position.toFixed(1)+' / '+total().toFixed(1)+' s';
+        }
+        function cancel() {
+            if (frame!==null) cancelAnimationFrame(frame);
+            frame=null; playing=false;
+        }
+        function edit(rebuild=false) {
+            cancel();editing=true;position=0;
+            if (rebuild) renderer?.update(settings());
+            renderer?.paint(Infinity);
+            controls();clock();
+        }
+        function layout() {
+            if (!ready) return;
+            const k=Math.max(.001,Math.min((stage.clientWidth-32)/canvas.width,(stage.clientHeight-32)/canvas.height));
+            canvas.style.width=k*canvas.width+'px';
+            canvas.style.height=k*canvas.height+'px';
+        }
+        let layoutFrame;
+        const observer=new ResizeObserver(()=>{
+            cancelAnimationFrame(layoutFrame);
+            layoutFrame=requestAnimationFrame(layout);
+        });
+        observer.observe(stage);
+        function run() {
+            const src=window.imgData||window.img1Data||'';
+            if (src===source) return;
+            cancel();gesture=null;renderer?.();
+            source=src;ready=false;canvas.hidden=true;
+            $('status').hidden=false;$('status').textContent='Loading image…';
+            renderer=mount(canvas,canvas.getContext('2d'),{
+                ...settings(),imgSrc:src,drawingPreview:true,
+                onResize() {
+                    ready=true;canvas.hidden=false;$('status').hidden=true;
+                    layout();controls();
+                },
+                onError() {
+                    source=null;$('status').textContent='Could not load the image. Choose another image.';
+                }
             });
-
-            group.appendChild(input);
-            dynamicControls.appendChild(group);
-        });
-
-        // 2. PREVIEW LIFECYCLE
-        function restartPreview() {
-            if (currentUnmount) currentUnmount();
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            currentUnmount = mount(canvas, ctx, currentConfig);
+            edit();
         }
-        restartPreview();
+        window.run=run;
 
-        // Canvas point selection for X/Y
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            currentConfig.x = (e.clientX - rect.left) / rect.width;
-            currentConfig.y = (e.clientY - rect.top) / rect.height;
-            restartPreview();
-        });
-
-        // 3. EXPORT / PARENT COMMUNICATION
-        function getEffectDefinition() {
-            const exportConfig = { ...currentConfig };
-            if (prefilledImg) exportConfig.imgSrc = 'img/' + prefilledImg;
-
-            return {
-                enabled: true,
-                name: 'Highlight',
-                engine: 'highlight',
-                maker: 'effects/highlight-maker.html', // for edits later
-                config: exportConfig
-            };
+        // Finished strokes are immutable, so history only copies the list.
+        function change(next) {
+            history.push(strokes);
+            if (history.length>120) history.shift();
+            future.length=0;strokes=next;
+            edit(true);
+            canvas.dispatchEvent(new Event('change',{bubbles:true}));
         }
-
-        function generateEffect() {
-            if (window.parent && window.parent !== window) {
-                window.parent.postMessage(getEffectDefinition(), '*');
+        function undo(from,to) {
+            if (!from.length || gesture) return;
+            to.push(strokes);strokes=from.pop();edit(true);
+            canvas.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        $('undoBtn').onclick=()=>undo(history,future);
+        $('redoBtn').onclick=()=>undo(future,history);
+        $('clearBtn').onclick=()=>change([]);
+        $('choose').onclick=()=>$('imgInput').click();
+        $('draw').onclick=()=>edit();
+        for (const btn of $('tools').children) btn.onclick=()=>{
+            tool=btn.dataset.tool;toolPanel();edit();
+        };
+        for (const [label,color] of Object.entries(palette)) {
+            const button=document.createElement('button');
+            button.title=label; button.setAttribute('aria-label',label);
+            button.dataset.color=color;button.style.background=color;
+            button.onclick=()=>{brush().color=color;toolPanel();if (!editing) edit();};
+            $('palette').insertBefore(button,$('color'));
+        }
+        $('color').oninput=e=>{brush().color=e.target.value;toolPanel();};
+        $('width').oninput=e=>{brush().width=Number(e.target.value);toolPanel();};
+        $('showHand').onchange=e=>{showHand=e.target.checked;edit(true);};
+        for (const id of ['duration','startDelay']) $(id).onchange=e=>{
+            const input=e.target;
+            if (input.value!=='') {
+                const value=clamp(Number(input.value),Number(input.min),Number(input.max));
+                if (id==='duration') duration=value;
+                else delay=value;
             }
-        }
-
-        window.MakerAPI = {
-            run: restartPreview,
-            loadEditConfig: (config) => {
-                if (config && typeof config === 'object') Object.assign(currentConfig, config);
-                restartPreview();
-            },
-            getExportJSON: getEffectDefinition
+            edit(true);
         };
 
-        // Parent orchestrator trigger
-        window.addEventListener('message', (event) => {
-            if (event.data === 'trigger_apply') {
-                generateEffect();
+        function point(e,rect) {
+            return [clamp((e.clientX-rect.left)/rect.width,0,1),clamp((e.clientY-rect.top)/rect.height,0,1)];
+        }
+        // Keep corners and endpoints when a long pen gesture fills the buffer.
+        // Remove the least significant sample in each group of four, so older
+        // parts of the line keep their shape as the user continues writing.
+        function thin(points,rect) {
+            const result=[points[0]];
+            for (let i=1;i<points.length-1;i+=4) {
+                const end=Math.min(i+4,points.length-1);
+                let least=Infinity,skip=i;
+                for (let j=i;j<end;j++) {
+                    const a=points[j-1],b=points[j],c=points[j+1];
+                    const bend=Math.hypot((a[0]+c[0]-2*b[0])*rect.width,(a[1]+c[1]-2*b[1])*rect.height);
+                    if (bend<least) {least=bend;skip=j;}
+                }
+                for (let j=i;j<end;j++) if (j!==skip) result.push(points[j]);
+            }
+            result.push(points[points.length-1]);
+            return result;
+        }
+        function extend(e) {
+            const {stroke,rect}=gesture;
+            const p=point(e,rect), pts=stroke.points;
+            if (gesture.free) {
+                const prev=pts[pts.length-1];
+                if (Math.hypot((p[0]-prev[0])*rect.width,(p[1]-prev[1])*rect.height)<.75) return;
+                // Thin very long gestures progressively, always keeping the new tip.
+                if (pts.length>=480) stroke.points=thin(pts,rect);
+                stroke.points.push(p);
+            } else {
+                const [x,y]=pts[0];
+                if (e.shiftKey && ['rectangle','ellipse'].includes(stroke.tool)) {
+                    const size=Math.min(Math.abs((p[0]-x)*rect.width),Math.abs((p[1]-y)*rect.height));
+                    p[0]=x+Math.sign(p[0]-x)*size/rect.width;
+                    p[1]=y+Math.sign(p[1]-y)*size/rect.height;
+                }
+                pts[1]=p;
+            }
+        }
+        canvas.onpointerdown=e=>{
+            if (!ready || e.button!==0 || gesture) return;
+            if (!editing) {edit();return;}
+            if (strokes.length>=120) return;
+            e.preventDefault();canvas.setPointerCapture(e.pointerId);
+            const rect=canvas.getBoundingClientRect();
+            const stroke={tool,...brush(),points:[point(e,rect)]};
+            gesture={id:e.pointerId,stroke,rect,free:['pen','marker','eraser'].includes(tool)};
+            renderer.draft(stroke);
+        };
+        canvas.onpointermove=e=>{
+            if (e.pointerId!==gesture?.id) return;
+            if (gesture.free) for (const sample of e.getCoalescedEvents?.()||[]) extend(sample);
+            extend(e);
+            if (frame===null) frame=requestAnimationFrame(()=>{
+                frame=null;if (gesture) renderer.draft(gesture.stroke);
+            });
+        };
+        canvas.onpointerup=e=>{
+            if (e.pointerId!==gesture?.id) return;
+            extend(e);
+            const {stroke,rect,free}=gesture;
+            gesture=null;
+            if (!free) {
+                const [[x,y],[u,v]]=stroke.points;
+                if (Math.hypot((x-u)*rect.width,(y-v)*rect.height)<4) {
+                    if (!['check','cross'].includes(stroke.tool)) {edit();return;}
+                    const r=.055*Math.min(rect.width,rect.height),rx=r/rect.width,ry=r/rect.height;
+                    const a=clamp(x,rx,1-rx),b=clamp(y,ry,1-ry);
+                    stroke.points=[[a-rx,b-ry],[a+rx,b+ry]];
+                }
+            }
+            change(strokes.concat(drawingStrokes([stroke])));
+        };
+        function abortGesture() {
+            if (!gesture) return;
+            gesture=null;edit();
+        }
+        canvas.onlostpointercapture=canvas.onpointercancel=abortGesture;
+        document.addEventListener('keydown',e=>{
+            if (e.key==='Escape') abortGesture();
+            if (gesture || e.target.matches('input[type=number],input[type=text],textarea')) return;
+            const key=e.key.toLowerCase();
+            if ((e.ctrlKey||e.metaKey) && ['z','y'].includes(key)) {
+                e.preventDefault();$(key==='y'||e.shiftKey?'redoBtn':'undoBtn').click();
             }
         });
 
-        // Ensure we load pre-existing config if editing
-        if (params.get('mode') === 'edit') {
-            try {
-                const loaded = JSON.parse(sessionStorage.getItem('effectEditData'));
-                if (loaded && loaded.config) {
-                    window.MakerAPI.loadEditConfig(loaded.config);
-
-                    // Sync UI back
-                    dynamicControls.querySelectorAll('input, select').forEach(el => {
-                        const key = el.previousSibling.innerText; // Extremely loose for this generic mapping
-                        // In a real framework, input ids map to keys, but since this is generated...
-                    });
+        function tick(now) {
+            frame=null;
+            if (!playing) return;
+            if (now-last>=1000/30-.5) {
+                position=clamp((now-origin)/1000,0,total());last=now;
+                if (position>=delay) renderer.paint(position);
+                clock();
+                if (position>=total()) {
+                    if (!$('loopPreview').checked) {cancel();controls();return;}
+                    origin=now;position=0;renderer.paint(0);
                 }
-            } catch (e) { }
+            }
+            frame=requestAnimationFrame(tick);
         }
+        function play(restart) {
+            if (!ready || !strokes.length || gesture) return;
+            cancel();
+            if (restart || position>=total()) position=0;
+            playing=true;editing=false;origin=performance.now()-position*1000;last=-Infinity;
+            renderer.paint(position);controls();clock();frame=requestAnimationFrame(tick);
+        }
+        $('runBtn').onclick=()=>{if (playing) {cancel();controls();} else play(false);};
+        $('restart').onclick=()=>play(true);
+        $('scrub').oninput=e=>{
+            cancel();editing=false;position=Number(e.target.value);
+            renderer.paint(position);controls();clock();
+        };
+        document.addEventListener('visibilitychange',()=>{
+            if (document.hidden && playing) {cancel();controls();}
+        });
+        window.addEventListener('pagehide',()=>{cancel();observer.disconnect();cancelAnimationFrame(layoutFrame);renderer?.();});
+        window.MakerAPI={
+            onImageLoaded:run,
+            run() {
+                run();
+                if (window.PlannerEffectTiming) play(true);
+            },
+            loadEditConfig(c) {
+                gesture=null;history.length=future.length=0;
+                strokes=drawingStrokes(c.strokes);
+                duration=clamp(Number(window.PlannerEffectTiming?.plannerDuration||c.duration)||defaultTime,.1,86400);
+                delay=clamp(Number(c.startDelay)||0,0,86400);
+                showHand=c.showHand===true;
+                run();edit(true);
+            },
+            getExportJSON() {
+                return {engine:'highlight',config:{
+                    imgSrc:window.imgName?'img/'+window.imgName:'',
+                    ...settings(),strokes:strokes.map(s=>({...s,points:s.points.map(p=>p.slice())}))
+                }};
+            }
+        };
+        if (window.parent!==window) $('export').hidden=true;
+        toolPanel();run();
     </script>
+    <script src="studio/maker/maker-engine.js"></script>
 </body>
-
 </html>

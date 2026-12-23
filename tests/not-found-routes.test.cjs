@@ -10,7 +10,8 @@ const test = require('node:test');
 const { sessionData, databaseSource } = require('./helpers/session-fixture.cjs');
 
 const applicationRoot = path.resolve(__dirname, '..');
-const diagnostics = /\b(?:fatal error|warning|notice|deprecated|parse error)(?:<\/b>)?:|\b(?:stack trace:|uncaught (?:error|exception)|undefined constant)\b/i;
+// A hyphenated CSS selector such as .ending-notice:not([hidden]) is not a PHP notice.
+const diagnostics = /\b(?:fatal error|warning|(?<!-)notice|deprecated|parse error)(?:<\/b>)?:|\b(?:stack trace:|uncaught (?:error|exception)|undefined constant)\b/i;
 const privateMarkers = ['M06_PRIVATE_TITLE', 'M06_PRIVATE_DESCRIPTION', 'M06_PRIVATE_MEDIA', 'M06_CONFIG_SECRET'];
 
 function request(port, requestPath, cookie) {
@@ -56,7 +57,7 @@ test('M06 actual PHP not-found routes', async t => {
   for (const file of [
     '404.php', 'not-found.php', 'router.php', 'player.php',
     'server/core/web-session.php', 'server/core/config-loader.php', 'server/core/project-paths.php', 'server/core/response.php',
-    'templates/player/player-page-template.php', 'studio/player/player-runtime.js', 'assets/app.css',
+    'templates/player/player-page-template.php', 'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css',
     'examples/what-this-project-is/flow.json',
   ]) {
     const destination = path.join(fixtureRoot, file);

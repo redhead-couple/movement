@@ -1,44 +1,294 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <base href="../">
     <meta name="robots" content="noindex, nofollow">
-    <title>Soft Glow Maker</title>
+    <title>Glow &amp; Light</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
     <style>
-        .hint { color: #cbd5e1; font-size: 0.85rem; line-height: 1.5; margin: 6px 0; }
-        #emptyHint { position: absolute; padding: 24px; text-align: center; color: #cbd5e1; pointer-events: none; }
-        #stage { background: #101318; }
-        #cvs { box-shadow: none; }
-        @media (max-width: 620px) { body { grid-template-columns: 240px 1fr; } .sidebar { padding: 12px; } }
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{grid-template-columns:clamp(266px,27vw,320px) minmax(0,1fr);background:#0b1322;font:14px "Segoe UI",sans-serif}
+        .sidebar{background:#142034;padding:14px;gap:10px;scrollbar-color:#445773 transparent;scrollbar-width:thin}
+        h2,h3,p{margin:0}
+        h2{font-size:19px}
+        h3,summary{font-size:14px;font-weight:650}
+        summary{cursor:pointer}
+        .group{background:#0c1628;border-color:#30415a;border-radius:10px;padding:12px}
+        .row{display:flex;align-items:center;gap:7px}
+        .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        button,input[type=text],input[type=number],select{width:100%;min-width:0;margin:0;padding:7px 8px;background:#182941;border:1px solid #3c5370;border-radius:6px;color:#f1f6ff;font:500 13px "Segoe UI",sans-serif}
+        input[type=number]{background:#101e34;font-variant-numeric:tabular-nums}
+        button{font-weight:600;white-space:nowrap}
+        button:hover:not(:disabled){background:#254568;border-color:#5880a4}
+        button:disabled,select:disabled{cursor:default;opacity:.45;background:#182941}
+        button[aria-pressed=true]{background:#104252;color:#8affec;border-color:#34d4c6}
+        button.run{background:#2563eb;min-width:78px}
+        button.run:hover:not(:disabled){background:#3475ff}
+        :focus-visible{outline:2px solid #75f8ef;outline-offset:2px}
+        label{display:flex;align-items:center;gap:6px;margin:9px 0 5px;font-size:13px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input{accent-color:#36d5c3}
+        input[type=range]{margin:0}
+        select,.space{margin-top:9px}
+        output{color:#78eadd;font-size:13px;font-variant-numeric:tabular-nums}
+        p,small{font-size:12px;color:#b6c6db;line-height:1.45}
+        main{display:flex;flex-direction:column;padding:14px 18px;gap:12px;min-width:0}
+        main button{width:auto}
+        .bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+        #stage{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px;touch-action:none;user-select:none}
+        #surface{position:relative;flex:none;background:repeating-conic-gradient(#243147 0 25%,#1d283a 0 50%) 0 0/22px 22px;outline:1px solid #405069}
+        #cvs{max-width:none;max-height:none;width:100%;height:100%;position:absolute;inset:0;display:block;box-shadow:none;pointer-events:none;object-fit:contain}
+
+        #surface {touch-action:none;cursor:crosshair}
+        #cvs {pointer-events:auto}
+        #surface{overflow:hidden}
+        #surface.original #overlay,#surface.original #tip{visibility:hidden}
+        #overlay{width:100%;height:100%;max-width:none;max-height:none;position:absolute;inset:0;box-shadow:none;pointer-events:none;background:transparent}
+        #tip{border:2px solid white;box-shadow:0 0 2px 1px #091829;border-radius:50%;position:absolute;pointer-events:none;transform:translate(-50%,-50%)}
+        #hint{text-align:center;min-height:18px;margin:0}
+        #mode{color:#8affec;font-size:12px;margin-left:auto}
+        #pad{background:#111e32;border:1px solid #30415a;padding:12px;border-radius:10px}
+        #scrub{flex:1;min-width:60px}
+        #clock{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+        #export input,#export button{width:50%;font-size:12px}
+        label.inline{justify-content:space-between;margin-bottom:0}
+        #order{display:flex;flex-wrap:wrap;gap:5px}
+        #order button{width:32px;padding:6px 0;border-bottom:3px solid var(--area)}
+        #order .add{flex:1;width:auto;border-bottom:1px solid #3c5370}
+
+        #compare{touch-action:none;user-select:none}
+        #delete{color:#ffb9bf}
+
+        #tools button:before{font-size:13px;margin-right:6px}
+        #paint:before{content:'●';color:#44dfcb}
+
+        #actions{margin-left:auto;display:flex;gap:6px}
+
+        #notice{color:#ffd989;margin-top:6px}
+
+        #stage{min-width:0;contain:size}
+        #stage.pan #surface,#stage.pan{cursor:grab}
+        #stage.panning #surface,#stage.panning{cursor:grabbing}
+        #stage.pan #tip{display:none}
+        #tools #view{display:flex;gap:4px;align-items:center}
+        #view output{min-width:38px;text-align:center;font-size:12px}
+        #tools #view button{padding:6px 8px}
+        #tools #view button:before,#actions button:before{display:none}
+        #view button{font-size:12px}
+        #browse{width:auto;flex:none;color:#8affec}
+        #presetPanel{border:1px solid #416384;background:#101e34;color:white;padding:14px;border-radius:12px;width:min(510px,95vw)}
+        #presetPanel::backdrop{background:#0009}
+        #sampleView{width:100%;height:clamp(70px,21vh,160px);display:block;margin:10px auto;border-radius:8px;background:#0c1628;object-fit:contain}
+        #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+        #samples button{white-space:normal;padding:10px 3px}
+        #presetPanel .row{justify-content:space-between}
+        #presetPanel .row button{width:auto}
+        #order .add{min-width:78px}
+        #color{width:46px;height:30px;padding:1px;background:#182941;border:1px solid #465d77;border-radius:5px}
+        #swatches button{border:1px solid #7f8ca3;width:22px;height:22px;min-width:22px;border-radius:50%;padding:0}
+        #swatches button:hover{outline:2px solid white}
+        #swatches{justify-content:space-between}
+        #start,#end{min-width:55px}
+        #tools button{padding:7px 8px}
+        #spot:before{content:'☀';color:#ffd079}
+        #auto:before{content:'✦';color:#fbdb9c}
+        #protect:before{content:'◆';color:#ff8eaa}
+        #protect[aria-pressed=true]{color:#ffddde;background:#62273e;border-color:#fa7c92}
+        #controls{display:contents}
+        #emptyHint{position:absolute;inset:0;display:grid;place-items:center;background:#0c1628;color:#bad1e6;pointer-events:none}
+        #preset,#animation{margin-top:0}
+        #duration{width:90px}
+        #classic p,#brushGroup p{margin-top:6px}
+        #classicMode #surface{pointer-events:none}
+        #lightMenu{margin-top:9px}
+        #lightMenu summary{color:#b6d8ec;font-size:13px;overflow-wrap:anywhere}
+        #lightMenu .pair{gap:5px;margin-top:6px}
+        #lightMenu button{font-size:12px;padding:6px}
+        #order .off{opacity:.5;text-decoration:line-through}
+        #order .locked:after{content:"◆";font-size:7px;color:#ffd58f;vertical-align:super}
+        fieldset{margin:0;border:none;min-width:0;padding:0}
+        fieldset:disabled{opacity:.62}
+        .toolLabel button{width:auto;color:#89f3e2;font-size:12px;padding:4px 8px}
+        #surface.picking{cursor:copy}
+        #shape{width:61%;margin-top:0}
+        #timing input{width:96px}
+        #timing p{margin-top:8px}
+        #detailsBox details{padding:10px 0}
+        #detailsBox details+details{border-top:1px solid #334662}
+        #detailsBox{padding:0 12px}
+        #detailsBox p{margin:6px 0}
+        #beam label{color:#c3d4e4}
+        #colorRow{justify-content:space-between;margin:7px 0 5px}
+        #colorRow label{margin:0}
+        @media(max-width:920px){main{padding:9px}.bar{gap:5px}.sidebar{padding:9px}#scrub{order:5;flex-basis:100%}#actions{margin-left:0}}
     </style>
 </head>
 <body>
     <aside class="sidebar">
-        <h2 style="margin: 0">Soft Glow</h2>
-        <p class="hint">A warm halo that slowly brightens and softens around your image.</p>
-        <div class="group">
-            <h4>Image</h4>
-            <label for="img1Input">Choose an image</label>
-            <input type="file" id="img1Input" accept="image/*">
-            <button type="button" onclick="window.openMediaLibrary('img')">Browse project images</button>
+        <h2>Glow &amp; Light</h2>
+        <section id="imageGroup" class="group">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Choose image</button><button onclick="window.openMediaLibrary('img','img1')">Library</button></div>
             <div id="overrideContainer"></div>
+        </section>
+        <section id="classic" class="group" hidden>
+            <h3>Soft Glow · Original</h3>
+            <p>This slide keeps its original halo and framing. Switching to the new editor restores the full image.</p>
+            <label for="strength">Glow strength <output id="val-strength"></output></label>
+            <input type="range" id="strength" min="0" max="100">
+            <label for="pulseSpeed">Pulse speed <output id="val-pulseSpeed"></output></label>
+            <input type="range" id="pulseSpeed" min="0" max="24">
+            <button id="runBtn" class="space">Preview</button>
+            <button id="upgrade" class="space">Switch to Glow &amp; Light</button>
+        </section>
+        <div id="controls">
+        <section class="group">
+            <div id="order"></div>
+            <details id="lightMenu">
+                <summary id="lightTitle">Manage light</summary>
+                <label for="lightName">Light name</label>
+                <input id="lightName" type="text" maxlength="36">
+                <div class="pair">
+                    <button id="hide" title="Preview only">Hide</button>
+                    <button id="solo" title="Preview this light by itself">Solo</button>
+                    <button id="lock">Lock</button><button id="duplicate">Duplicate</button>
+                </div>
+                <button id="delete" class="space">Delete this light</button>
+                <p class="space">Hide and Solo only affect the preview.</p>
+            </details>
+            <fieldset id="settings">
+            <label for="preset">Preset</label>
+            <div class="row"><select id="preset"></select><button id="browse" aria-haspopup="dialog">▷ Browse</button></div>
+            <div id="shapeField">
+                <label class="inline" for="shape">Light shape<select id="shape">
+                    <option value="round">Round</option><option value="beam">Beam</option>
+                    <option value="rays">Rays</option><option value="star">Star</option>
+                </select></label>
+                <div id="beam">
+                    <label for="angle">Direction<output id="val-angle"></output></label>
+                <input type="range" id="angle" min="-180" max="180">
+                    <div id="cone"><label for="spread">Width<output id="val-spread"></output></label>
+                <input type="range" id="spread" min="8" max="150">
+                    <label for="softness">Edge softness<output id="val-softness"></output></label>
+                <input type="range" id="softness" min="0" max="100"></div>
+                </div>
+            </div>
+            <label for="power">Strength <output id="val-power"></output></label>
+            <input type="range" id="power" min="0" max="100">
+            <label for="size">Size <output id="val-size"></output></label>
+            <input type="range" id="size" min="2" max="110">
+            <div class="row toolLabel" id="colorRow">
+                <label for="color">Color</label><button id="pick" title="Sample the original image">Pick from image</button>
+            </div>
+            <div class="row" id="swatches"><input type="color" id="color" aria-label="Custom color"></div>
+            <label for="animation">Animation</label>
+            <select id="animation">
+                <option value="steady">Steady</option><option value="breathe">Breathing</option>
+                <option value="flicker">Flickering</option><option value="shimmer">Shimmering</option>
+                <option value="twinkle">Twinkling</option><option value="flash">Flashing</option>
+                <option value="rise">Gradual illumination</option>
+            </select>
+            <div id="speedField"><label for="speed">Speed <output id="val-speed"></output></label>
+            <input type="range" id="speed" min="1" max="60"></div>
+            <label class="check" id="independentField"><input type="checkbox" id="independent">Animate spots independently</label>
+            <div id="thresholdField"><label for="threshold">Brightness threshold <output id="val-threshold"></output></label>
+            <input type="range" id="threshold" min="30" max="100"></div>
+            </fieldset>
+            <label for="duration" class="inline">Total duration (s)<input id="duration" type="number" min=".3" max="86400" step="any"></label>
+        </section>
+        <section class="group" id="brushGroup" hidden>
+            <h3 id="brushTitle"></h3>
+            <label for="brush">Brush size <output id="brushSize">10%</output></label>
+            <input id="brush" type="range" min="1" max="48" value="10">
+            <label class="check"><input type="checkbox" id="smart">Smart Brush · follow edges</label>
+            <div class="pair"><button id="erase">Eraser</button><button id="clear">Clear</button></div>
+            <p id="brushHint"></p>
+        </section>
+        <section class="group" id="detailsBox">
+        <details id="extras">
+            <summary>Light effects</summary>
+            <fieldset id="optics">
+                <label for="spill">Light spill<output id="val-spill"></output></label>
+                <input type="range" id="spill" min="0" max="100">
+                <div id="flareField"><label for="flare">Lens flare<output id="val-flare"></output></label>
+                <input type="range" id="flare" min="0" max="100"></div>
+                <label class="check"><input type="checkbox" id="reflect">Reflection</label>
+                <div id="water">
+                    <label for="reflection">Reflection strength<output id="val-reflection"></output></label>
+                <input type="range" id="reflection" min="1" max="100">
+                    <label for="waterline">Waterline<output id="val-waterline"></output></label>
+                <input type="range" id="waterline" min="0" max="99">
+                    <label for="reach">Length<output id="val-reach"></output></label>
+                <input type="range" id="reach" min="1" max="100">
+                    <label for="shimmer">Shimmer<output id="val-shimmer"></output></label>
+                <input type="range" id="shimmer" min="0" max="100">
+                    <p>Drag the blue line to place the reflection. Set Shimmer to zero for a still surface.</p>
+                </div>
+            </fieldset>
+        </details>
+        <details id="timing">
+            <summary>Light timing</summary>
+            <fieldset id="lightTiming">
+                <label class="inline" for="delay">Start at (s)<input id="delay" type="number" min="0" max="86400" step=".1"></label>
+                <label class="inline" for="length">Duration (s)<input id="length" type="number" min="0" max="86400" step=".1" placeholder="To end"></label>
+                <label class="inline" for="fadeIn">Fade in (s)<input id="fadeIn" type="number" min="0" max="86400" step=".1"></label>
+                <label class="inline" for="fadeOut">Fade out (s)<input id="fadeOut" type="number" min="0" max="86400" step=".1"></label>
+                <p id="timeNote"></p>
+            </fieldset>
+        </details>
+        <details id="advanced">
+            <summary>Advanced settings</summary>
+            <label for="darkness">Darken surroundings <output id="val-darkness"></output></label>
+            <input id="darkness" type="range" min="0" max="100">
+            <label for="fade">Fade in and out <output id="val-fade"></output></label>
+            <input type="range" id="fade" min="0" max="5" step=".1">
+            <label class="check"><input type="checkbox" id="seamless">Seamless loop</label>
+            <p>Looping lights move out and back. Turn off looping for a one-way path or a gradual sunrise.</p>
+            <button id="resetPath" class="space">Remove movement</button>
+        </details>
+        </section>
+        <button id="restoreClassic" hidden>Return to original Soft Glow</button>
         </div>
-        <div class="group">
-            <label for="strength">Glow strength <span id="val-strength">45%</span></label>
-            <input type="range" id="strength" min="0" max="100" step="1" value="45">
-            <label for="pulseSpeed">Pulse speed <span id="val-pulseSpeed">12 / min</span></label>
-            <input type="range" id="pulseSpeed" min="0" max="24" step="1" value="12">
-            <p class="hint">Set speed to 0 for a steady glow. Reduced motion also keeps the glow steady.</p>
-        </div>
-        <button id="runBtn" class="run" type="button">Run Preview</button>
-        <button id="downloadBtn" type="button">Use Effect</button>
+        <div class="group row" id="export"><input type="text" id="filename" aria-label="Filename" value="glow-light.json"><button id="downloadBtn">Use Effect</button></div>
     </aside>
-    <main class="preview" id="stage">
-        <p id="emptyHint">Choose a project image to preview Soft Glow.</p>
-        <canvas id="cvs" aria-label="Soft Glow preview"></canvas>
+    <main>
+        <div class="bar" id="tools">
+            <button id="spot">Light</button><button id="paint">Paint</button><button id="auto">Smart Glow</button><button id="protect">Protect</button>
+            <div id="view">
+                <button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel">100%</output><button id="zoomIn" aria-label="Zoom in">+</button>
+                <button id="pan" title="Drag to pan, or hold Space while dragging">Pan</button><button id="fit">Fit image</button>
+            </div>
+            <div id="actions"><button id="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl+Y)">↷ Redo</button></div>
+        </div>
+        <div id="stage" class="preview">
+            <div id="surface">
+                <canvas id="cvs" aria-label="Light preview"></canvas><canvas id="overlay"></canvas><div id="tip" hidden></div>
+            </div>
+            <p id="emptyHint">Choose an image to add light.</p>
+        </div>
+        <p id="notice" role="status" hidden></p><p id="hint"></p>
+        <div id="pad">
+            <div class="bar">
+                <button id="edit">Edit lights</button><button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
+                <button id="compare" title="Hold to show the original image">Hold for original</button><span id="mode"></span>
+            </div>
+            <div class="bar space">
+                <button class="run" id="previewBtn">▶ Play</button><button id="restart">↺ Restart</button>
+                <input type="range" min="0" step="any" id="scrub" value="0" aria-label="Preview time"><span id="clock"></span>
+                <label class="check"><input type="checkbox" id="loop" checked>Loop preview</label>
+            </div>
+        </div>
     </main>
+    <dialog id="presetPanel" aria-labelledby="sampleName">
+        <div class="row"><h2 id="sampleName"></h2><button id="closeSamples">Cancel</button></div>
+        <canvas id="sampleView" width="300" height="110" aria-label="Light example"></canvas>
+        <p>Hover or select a preset to see how it moves.</p>
+        <div id="samples"></div>
+        <div class="row"><button id="samplePlay">Pause</button><button class="run" id="applySample">Use preset</button></div>
+    </dialog>
     <script type="module">
         import { mount, normalizeConfig, DEFAULTS } from '/effects/soft-glow-engine.js';
         const canvas = document.getElementById('cvs');
@@ -64,7 +314,7 @@
             if (controller && source === previewSource) { controller.update(cfg); return; }
             if (controller) controller();
             previewSource = source;
-            controller = mount(canvas, context, { ...cfg, imgSrc: source });
+            controller = mount(canvas, context, { ...cfg, imgSrc: source, onResize: window.MakerAPI.layout });
         }
         for (const key of ['strength', 'pulseSpeed']) {
             document.getElementById(key).addEventListener('input', event => {
@@ -75,7 +325,8 @@
         }
         document.getElementById('runBtn').addEventListener('click', run);
         window.MakerAPI = {
-            run,
+            run, imageReference,
+            stop(){controller?.();controller=null;previewSource='';},
             onImageLoaded: run,
             loadEditConfig(input) {
                 cfg = normalizeConfig(input);
@@ -97,6 +348,719 @@
             controller = null; previewSource = '';
         }, { once: true });
         syncControls();
+    </script>
+
+    <script type="module">
+        import {mount,light,glowConfig,lightPresets,paintGlowMask} from '/effects/soft-glow-engine.js';
+        const classic=window.MakerAPI,$=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d'),surface=$('surface'),overlay=$('overlay');
+        const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)),round=n=>Number(n.toFixed(5));
+        const speech=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const initial=speech>0?Math.min(86400,speech+2):5;
+        const tools=['spot','paint','auto','protect'];
+        const history=[],future=[],scratch=document.createElement('canvas');
+        let config=glowConfig({duration:initial}),chosen=0,source=null,savedImage='',controller;
+        let editing=true,playing=false,tool='spot',erasing=false,drag=null,pending=null,comparing=false;
+        let frame=null,refresh=null,resize=null,epoch=0,last=-Infinity,t=0;
+        let endpoint='start',smartPixels=null,legacy=false,oldEffect=null,disposed=false;
+        const muted=new Set();
+        let solo=null,picking=false;
+        const visible=i=>solo===null?!muted.has(i):solo===i;
+        const lightName=(a,i)=>a.name||'Light '+(i+1)+' · '+lightPresets[a.preset][0];
+        function resetPreview(){muted.clear();solo=null;}
+        const active=()=>config.lights[chosen],duration=()=>config.duration;
+        const brushing=()=>tool==='paint'||tool==='protect';
+        const snapshot=()=>JSON.stringify({config,chosen});
+        const kindTool=()=>active().kind==='smart'?'auto':active().kind==='paint'?'paint':'spot';
+        function resetSelection(){tool=kindTool();endpoint='start';erasing=false;}
+        function changed(){canvas.dispatchEvent(new Event('change',{bubbles:true}));}
+        function remember(old){
+            if(!old||old===snapshot())return;
+            history.push(old);
+            if(history.length>30)history.shift();
+            future.length=0;buttons();changed();
+        }
+        function commit(){remember(pending);pending=null;}
+        function change(fn){
+            if(drag)return;
+            commit();const before=snapshot();fn();edit();remember(before);
+        }
+        function restore(from,to){
+            if(drag)return;
+            commit();if(!from.length)return;
+            to.push(snapshot());({config,chosen}=JSON.parse(from.pop()));resetPreview();$('loop').checked=config.seamless;resetSelection();edit();changed();
+        }
+        function syncEngine(){
+            cancelAnimationFrame(refresh);refresh=null;
+            const src=window.img1Data||window.imgData||'';
+            $('emptyHint').hidden=!!src;
+            const lights=config.lights.map((a,i)=>{
+                if(!visible(i))return {...a,power:0};
+                return editing&&i===chosen&&endpoint==='end'&&a.end?{...a,start:a.end}:a;
+            });
+            const options={...config,lights,imgSrc:src,lightPreview:true,onResize:layout};
+            if(source!==src||!controller){
+                controller?.();source=src;smartPixels=null;zoom=1;panX=panY=0;panMode=false;
+                controller=mount(canvas,ctx,options);
+            }else controller.update(options);
+        }
+        function render(){
+            syncEngine();controller.paint(editing?0:t,editing);
+            if(editing)drawGuides();
+        }
+        function requestRender(){
+            if(refresh===null)refresh=requestAnimationFrame(render);
+        }
+        let zoom=1,panX=0,panY=0,panMode=false,space=false,panning=null;
+        const stage=$('stage');
+        function updateView(){
+            const maxX=Math.max(0,(surface.clientWidth-stage.clientWidth+28)/2);
+            const maxY=Math.max(0,(surface.clientHeight-stage.clientHeight+28)/2);
+            panX=clamp(panX,-maxX,maxX);panY=clamp(panY,-maxY,maxY);
+            surface.style.transform='translate('+panX+'px,'+panY+'px)';
+            if(zoom===1)panMode=false;
+            stage.classList.toggle('pan',zoom>1&&(space||panMode));
+            stage.classList.toggle('panning',!!panning);
+            $('pan').setAttribute('aria-pressed',panMode);
+            $('zoomLevel').textContent=Math.round(zoom*100)+'%';
+            $('zoomOut').disabled=$('pan').disabled=$('fit').disabled=zoom===1;
+            $('zoomIn').disabled=zoom===8;
+        }
+        function magnify(next,e){
+            if(drag||panning||legacy)return;
+            const rect=stage.getBoundingClientRect(),z=clamp(next,1,8);
+            const x=e?e.clientX-rect.left-rect.width/2:0,y=e?e.clientY-rect.top-rect.height/2:0;
+            panX=x-(x-panX)*z/zoom;panY=y-(y-panY)*z/zoom;
+            zoom=z;layout();$('tip').hidden=true;
+        }
+        stage.addEventListener('wheel',e=>{
+            e.preventDefault();magnify(zoom*Math.pow(1.2,-Math.sign(e.deltaY)),e);
+        },{passive:false});
+        $('zoomOut').onclick=()=>magnify(zoom/1.4);
+        $('zoomIn').onclick=()=>magnify(zoom*1.4);
+        $('fit').onclick=()=>magnify(1);
+        $('pan').onclick=()=>{panMode=!panMode;updateView();};
+        stage.addEventListener('pointerdown',e=>{
+            if(zoom<=1||drag||panning||!e.isPrimary||!(e.button===1||((space||panMode)&&e.button===0)))return;
+            e.preventDefault();e.stopPropagation();
+            panning={id:e.pointerId,x:e.clientX-panX,y:e.clientY-panY};
+            stage.setPointerCapture(e.pointerId);updateView();
+        },true);
+        stage.onpointermove=e=>{
+            if(panning?.id!==e.pointerId)return;
+            panX=e.clientX-panning.x;panY=e.clientY-panning.y;updateView();
+        };
+        stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{
+            if(panning?.id===e.pointerId){panning=null;updateView();}
+        };
+        document.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;updateView();}});
+        window.addEventListener('blur',()=>{space=false;updateView();});
+        function layout(){
+            const stage=$('stage');
+            const s=zoom*Math.max(.001,Math.min((stage.clientWidth-28)/canvas.width,(stage.clientHeight-28)/canvas.height));
+            surface.style.width=canvas.width*s+'px';surface.style.height=canvas.height*s+'px';
+            updateView();
+            const scale=Math.min(1.5*zoom,Math.min(2400,1350*zoom)/Math.max(canvas.width,canvas.height));
+            overlay.width=scratch.width=Math.max(1,Math.round(canvas.width*scale));
+            overlay.height=scratch.height=Math.max(1,Math.round(canvas.height*scale));
+            drawGuides();
+        }
+        function drawGuides(){
+            if(!editing||legacy)return;
+            const g=overlay.getContext('2d'),w=overlay.width,h=overlay.height;
+            const unit=w/Math.max(1,surface.clientWidth);
+            g.clearRect(0,0,w,h);g.save();
+            function circle(p,r,color,fill){
+                g.beginPath();g.arc(w*p[0],h*p[1],r,0,Math.PI*2);
+                if(fill){g.fillStyle=fill;g.fill();}
+                g.lineWidth=3*unit;g.strokeStyle='#132238aa';g.stroke();
+                g.lineWidth=1.4*unit;g.strokeStyle=color;g.stroke();
+            }
+            for(const [i,a] of config.lights.entries()){
+                if(a.kind!=='spot'||!visible(i))continue;
+                const p=i===chosen&&endpoint==='end'&&a.end?a.end:a.start;
+                if(i===chosen&&tool==='spot'&&!a.locked){
+                    const r=Math.min(w,h)*a.size/100;
+                    if(a.end){
+                        g.beginPath();g.moveTo(a.start[0]*w,a.start[1]*h);g.lineTo(a.end[0]*w,a.end[1]*h);
+                        g.strokeStyle='#061932';g.lineWidth=3*unit;g.stroke();
+                        g.lineWidth=1.5*unit;g.strokeStyle='#fff';g.stroke();
+                        circle(endpoint==='start'?a.end:a.start,6*unit,'white','#122544');
+                    }
+                    g.setLineDash([5*unit,5*unit]);
+                    if(directional(a)){
+                        const angle=a.angle*Math.PI/180,half=a.spread*Math.PI/360;
+                        g.beginPath();g.moveTo(p[0]*w,p[1]*h);
+                        g.arc(p[0]*w,p[1]*h,r,angle-half,angle+half);g.closePath();
+                        g.strokeStyle='#ffffffcc';g.lineWidth=1.5*unit;g.stroke();g.setLineDash([]);
+                        circle(beamHandle(a,p,w,h),7*unit,'#0b1826','#ffd17c');
+                    }else{
+                        circle(p,r,'#ffffffbb');g.setLineDash([]);
+                        for(const [x,y] of handles(p,r,w,h))circle([x,y],5*unit,'#102037','#fff');
+                    }
+                }
+                circle(p,10*unit,i===chosen?'#fff':'#203546',a.color);
+                g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
+                g.strokeStyle='#0c1628';g.lineWidth=2*unit;g.font='bold '+12*unit+'px sans-serif';
+                g.strokeText(i+1,p[0]*w,p[1]*h);g.fillText(i+1,p[0]*w,p[1]*h);
+            }
+            if(waterGuide()){
+                const y=active().waterline*h/100;
+                g.setLineDash([6*unit,4*unit]);g.lineWidth=2*unit;g.strokeStyle='#64dfff';
+                g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();g.setLineDash([]);
+                circle([.5,y/h],6*unit,'#0b1826','#64dfff');
+            }
+            if(tool==='protect'){
+                paintGlowMask(scratch,config.protect,false,'#ff496b');
+                g.globalAlpha=.6;g.drawImage(scratch,0,0);g.globalAlpha=1;
+            }
+            if(drag?.stroke&&tool==='paint'){
+                paintGlowMask(scratch,[{...drag.stroke,erase:false}],false,erasing?'#e44b6b':active().color);
+                g.globalAlpha=.52;g.drawImage(scratch,0,0);
+            }
+            g.restore();
+        }
+        const directional=a=>a.shape==='beam'||a.shape==='rays';
+        function beamHandle(a,p,w,h){
+            const angle=a.angle*Math.PI/180,r=Math.min(w,h)*a.size/100;
+            return [p[0]+Math.cos(angle)*r/w,p[1]+Math.sin(angle)*r/h];
+        }
+        function waterGuide(){
+            return $('extras').open&&active().reflection>0&&!active().locked&&visible(chosen)&&tool!=='protect';
+        }
+        function handles(p,r,w,h){
+            return [[p[0]+r/w,p[1]],[p[0]-r/w,p[1]],[p[0],p[1]+r/h],[p[0],p[1]-r/h]];
+        }
+        function clock(){
+            $('scrub').max=duration();$('scrub').value=t;
+            $('clock').textContent=t.toFixed(2)+' / '+duration()+' s';
+        }
+        const sliders=['power','size','speed','threshold','darkness','fade','spill','angle','spread','softness','flare','reflection','waterline','reach','shimmer'];
+        const timingKeys=['delay','length','fadeIn','fadeOut'];
+        const target=id=>['darkness','fade'].includes(id)?config:active();
+        function sliderLabel(id){
+            const value=target(id)[id];
+            $(id).value=value;
+            $('val-'+id).textContent=value+(['angle','spread'].includes(id)?'°':id==='fade'?' s':id==='speed'?' / min':'%');
+        }
+        function labels(){
+            const a=active();
+            const name=lightName(a,chosen);
+            $('lightTitle').textContent=name+' · '+(a.locked?'Locked':!visible(chosen)?'Hidden':'Manage');
+            $('lightName').placeholder=name;$('lightName').value=a.name;
+            $('lock').textContent=a.locked?'Unlock':'Lock';
+            $('lock').setAttribute('aria-pressed',a.locked);
+            $('solo').setAttribute('aria-pressed',solo===chosen);
+            $('hide').textContent=muted.has(chosen)?'Show':'Hide';
+            $('hide').setAttribute('aria-pressed',muted.has(chosen));
+            $('duplicate').disabled=config.lights.length>=8;
+            for(const id of ['lightName','settings','optics','lightTiming','delete','spot','auto','paint','start','end']){
+                $(id).disabled=a.locked;
+            }
+            $('shapeField').hidden=$('flareField').hidden=a.kind!=='spot';
+            $('shape').value=a.shape;$('beam').hidden=a.shape==='round';$('cone').hidden=!directional(a);
+            $('independentField').hidden=!['paint','smart'].includes(a.kind)||!['breathe','twinkle','shimmer','flicker'].includes(a.animation);
+            $('independent').checked=a.independent;
+            $('reflect').checked=a.reflection>0;$('water').hidden=!a.reflection;
+            for(const id of timingKeys)$(id).value=id==='length'&&!a.length?'':a[id];
+            const end=Math.min(duration(),a.delay+(a.length||duration()));
+            $('timeNote').textContent=a.delay>=duration()?'This light starts after the slide ends.':
+                'On from '+a.delay+' to '+round(end)+' s. Leave duration blank to run to the end.';
+            $('preset').value=a.preset;$('color').value=a.color;$('animation').value=a.animation;
+            $('speedField').hidden=['steady','rise'].includes(a.animation);
+            $('thresholdField').hidden=a.kind!=='smart';
+            for(const id of sliders)sliderLabel(id);
+            $('duration').value=duration();$('duration').disabled=!!window.PlannerEffectTiming;
+            $('seamless').checked=config.seamless;
+            $('delete').hidden=config.lights.length<2;
+            $('brushGroup').hidden=!brushing()||(a.locked&&tool==='paint');
+            $('brushTitle').textContent=tool==='paint'?'Glow brush':'Protect from light and darkness';
+            $('brushHint').textContent=$('smart').checked?'Keep the brush center on the subject. The selection follows nearby edges on release.':
+                tool==='protect'?'Paint over areas that should stay unchanged.':'Paint on the image to add light to this selection.';
+            $('resetPath').disabled=a.locked||!a.end||a.kind!=='spot';
+            $('notice').hidden=true;
+        }
+        function buttons(){
+            for(const id of tools)$(id).setAttribute('aria-pressed',editing&&tool===id);
+            $('erase').setAttribute('aria-pressed',erasing);
+            $('edit').setAttribute('aria-pressed',editing);
+            for(const id of ['start','end']){
+                $(id).hidden=active().kind!=='spot';
+                $(id).setAttribute('aria-pressed',editing&&tool==='spot'&&endpoint===id);
+            }
+            $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+            $('previewBtn').textContent=playing?'Ⅱ Pause':t>=duration()?'▶ Replay':'▶ Play';
+            $('reverse').disabled=active().locked||!(active().kind==='spot'&&active().end)&&active().animation==='steady';
+            $('reverse').setAttribute('aria-pressed',active().reverse);
+            $('reverse').title=active().kind==='spot'&&active().end?'Swap Start and End':'Reverse the animation';
+            $('mode').textContent=solo!==null?'Solo · '+(solo+1):muted.size?muted.size+' hidden in preview':editing?'Light '+(chosen+1)+' of '+config.lights.length:playing?'Playing':'Preview';
+            overlay.hidden=!editing;$('tip').hidden=true;
+            $('pick').setAttribute('aria-pressed',picking);
+            $('hint').textContent=picking?'Click the original image to sample a color · Escape to cancel':
+                !editing?'Select Edit lights to adjust the lighting':
+                active().locked&&tool!=='protect'?'This light is locked. Open its name and choose Unlock.':
+                !visible(chosen)&&tool!=='protect'?'This light is hidden in preview. Open its name and choose Show.':
+                brushing()?$('brushHint').textContent:tool==='auto'?'Lower the threshold to include more highlights.':
+                active().kind==='halo'?'Warm Halo follows the outline. Choose Light to place a point instead.':
+                endpoint==='end'?'Click the destination or drag the end of the path.':
+                directional(active())?'Drag the gold handle to aim and resize · Width changes the cone':
+                'Click to place a light · Drag its edge to resize · Choose End to make it move';
+        }
+        function lightButtons(){
+            $('order').replaceChildren();
+            config.lights.forEach((a,i)=>{
+                const b=document.createElement('button');b.textContent=i+1;
+                b.title=lightName(a,i)+(a.locked?' · Locked':'');
+                b.classList.toggle('off',!visible(i));b.classList.toggle('locked',a.locked);
+                b.setAttribute('aria-label',b.title);b.style.setProperty('--area',a.color);
+                b.setAttribute('aria-pressed',chosen===i);
+                b.onclick=()=>{commit();chosen=i;if(solo!==null)solo=i;resetSelection();edit();};
+                $('order').appendChild(b);
+            });
+            const add=document.createElement('button');add.id='addLight';add.className='add';
+            add.textContent='+ Light';add.disabled=config.lights.length>=8;
+            add.onclick=()=>change(()=>{
+                solo=null;
+                chosen=config.lights.push(light({start:[.25+.15*(config.lights.length%4),.35+.23*Math.floor(config.lights.length/4)]}))-1;
+                resetSelection();
+            });
+            $('order').appendChild(add);
+        }
+        function pause(){if(frame!==null)cancelAnimationFrame(frame);frame=null;playing=false;}
+        function edit(){
+            if(legacy||disposed)return;
+            if(picking)setPicking(false);
+            pause();editing=true;t=0;render();
+            lightButtons();labels();buttons();drawGuides();clock();
+        }
+        function seek(value){
+            if(picking)setPicking(false);
+            pause();if(editing||refresh!==null){editing=false;syncEngine();}t=clamp(value,0,duration());controller.paint(t);clock();buttons();
+        }
+        function tick(now){
+            frame=null;if(!playing)return;
+            if(now-last>=1000/30-.5){
+                t=clamp((now-epoch)/1000,0,duration());last=now;
+                controller.paint(t);clock();
+                if(t>=duration()){
+                    if(!$('loop').checked){pause();buttons();return;}
+                    epoch=now;
+                }
+            }
+            frame=requestAnimationFrame(tick);
+        }
+        function play(restart){
+            if(!source||legacy)return;
+            commit();if(refresh!==null)syncEngine();
+            seek(restart||editing||t>=duration()?0:t);
+            playing=true;epoch=performance.now()-t*1000;last=-Infinity;
+            buttons();frame=requestAnimationFrame(tick);
+        }
+        $('previewBtn').onclick=()=>{if(playing){pause();buttons();}else play(false);};
+        $('restart').onclick=()=>play(true);$('scrub').oninput=e=>seek(+e.target.value);
+        $('edit').onclick=edit;
+        $('choose').onclick=()=>$('img1Input').click();
+        $('undo').onclick=()=>restore(history,future);$('redo').onclick=()=>restore(future,history);
+        function compare(value){
+            comparing=value;surface.classList.toggle('original',value);
+            controller?.compare(value);
+        }
+        const original=$('compare');
+        original.onpointerdown=e=>{if(picking)setPicking(false);if(e.button===0){original.setPointerCapture(e.pointerId);compare(true);}};
+        original.onlostpointercapture=original.onpointerup=original.onpointercancel=()=>compare(false);
+        original.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();compare(true);}};
+        original.onkeyup=original.onblur=()=>{if(comparing)compare(false);};
+        window.addEventListener('blur',()=>{if(picking)setPicking(false);else if(comparing)compare(false);});
+
+        for(const [label,color] of Object.entries({Warm:'#ffb066',Golden:'#ffda5a',Neutral:'#fff8ee',Cool:'#99c9ff',Mint:'#81ffce',Violet:'#ba8dff',Rose:'#ff91bd'})){
+            const b=document.createElement('button');b.style.background=color;b.title=label;b.setAttribute('aria-label',label);
+            b.onclick=()=>change(()=>active().color=color);$('swatches').appendChild(b);
+        }
+        $('lightName').onchange=e=>change(()=>active().name=e.target.value.trim().slice(0,36));
+        $('lock').onclick=()=>change(()=>{active().locked=!active().locked;resetSelection();});
+        $('hide').onclick=()=>{
+            solo=null;
+            if(muted.has(chosen))muted.delete(chosen);else muted.add(chosen);
+            edit();
+        };
+        $('solo').onclick=()=>{solo=solo===chosen?null:chosen;edit();};
+        $('duplicate').onclick=()=>change(()=>{
+            const a=active(),copy=light({...a,name:lightName(a,chosen).slice(0,31)+' copy',locked:false});
+            if(copy.kind==='spot'){
+                const dx=copy.start[0]>.85?-.07:.07;
+                for(const p of [copy.start,copy.end])if(p)p[0]=round(clamp(p[0]+dx,0,1));
+            }
+            chosen=config.lights.push(copy)-1;solo=null;resetSelection();
+        });
+        $('shape').onchange=e=>change(()=>{active().shape=e.target.value;tool='spot';});
+        $('independent').onchange=e=>change(()=>active().independent=e.target.checked);
+        $('reflect').onchange=e=>change(()=>{
+            active().reflection=e.target.checked?65:0;
+            if(active().reflection&&active().kind==='spot'&&active().waterline<=active().start[1]*100){
+                active().waterline=Math.min(99,Math.round(active().start[1]*100)+10);
+            }
+        });
+        $('extras').ontoggle=drawGuides;
+        for(const id of timingKeys)$(id).onchange=e=>change(()=>{
+            active()[id]=round(clamp(Number(e.target.value)||0,0,86400));
+        });
+        function setPicking(value){
+            picking=value;surface.classList.toggle('picking',value);
+            compare(value);buttons();
+        }
+        $('pick').onclick=()=>{
+            if(picking){setPicking(false);return;}
+            if(!source){notice('Choose an image first.');return;}
+            edit();panMode=false;updateView();setPicking(true);
+        };
+        $('delete').onclick=()=>change(()=>{resetPreview();config.lights.splice(chosen,1);chosen=Math.min(chosen,config.lights.length-1);resetSelection();});
+        $('resetPath').onclick=()=>change(()=>{active().end=null;endpoint='start';});
+        $('reverse').onclick=()=>change(()=>{
+            const a=active();
+            if(a.kind==='spot'&&a.end)[a.start,a.end]=[a.end,a.start];
+            else a.reverse=!a.reverse;
+            endpoint='start';
+        });
+        $('start').onclick=()=>{tool='spot';endpoint='start';edit();};
+        $('end').onclick=()=>{tool='spot';endpoint='end';edit();};
+        $('erase').onclick=()=>{erasing=!erasing;edit();};
+        $('smart').onchange=()=>{labels();buttons();};
+        $('brush').oninput=()=>$('brushSize').textContent=$('brush').value+'%';
+        $('clear').onclick=()=>change(()=>{if(tool==='protect')config.protect=[];else active().strokes=[];erasing=false;});
+        $('protect').onclick=()=>{tool='protect';panMode=false;updateView();erasing=false;edit();};
+        for(const id of ['spot','paint','auto'])$(id).onclick=()=>{
+            const mask=id==='auto'?highlights(active().threshold):null;
+            if(id==='auto'&&!smartPixels){notice('This image cannot be analyzed. Use Paint to add light.');return;}
+            change(()=>{
+                const a=active();tool=id;erasing=false;panMode=false;updateView();endpoint='start';
+                a.kind=id==='auto'?'smart':id;
+                if(id==='auto')a.mask=mask;
+            });
+            if(id==='auto'&&!mask)notice('No highlights found. Lower the brightness threshold to include dimmer details.');
+        };
+        $('preset').onchange=e=>change(()=>{
+            const a=active(),preset=e.target.value,defaults=light({preset});
+            const kind=preset==='halo'?'halo':a.kind==='halo'?'spot':a.kind;
+            const {color,power,size,animation,speed}=defaults;
+            config.lights[chosen]=light({...a,preset,kind,color,power,size,animation,speed});
+            if(preset==='torch'&&!config.darkness)config.darkness=65;
+            resetSelection();
+        });
+        $('animation').onchange=e=>change(()=>{
+            active().animation=e.target.value;
+            if(active().animation==='rise')config.seamless=$('loop').checked=false;
+        });
+        $('seamless').onchange=e=>change(()=>{config.seamless=e.target.checked;$('loop').checked=config.seamless;});
+        $('duration').onchange=e=>change(()=>config.duration=clamp(+e.target.value||duration(),.3,86400));
+        for(const id of [...sliders,'color']){
+            const apply=()=>{
+                const a=target(id);
+                a[id]=id==='color'?$(id).value:+$(id).value;
+                if(id!=='color')sliderLabel(id);
+                if(id==='threshold'){
+                    a.mask=highlights(a.threshold);
+                    $('notice').hidden=!!a.mask;
+                    if(!a.mask)notice('No highlights at this threshold. Lower it or paint a glow.');
+                }
+            };
+            $(id).oninput=()=>{pending??=snapshot();apply();requestRender();};
+            $(id).onchange=()=>{
+                const old=pending??snapshot();pending=null;apply();render();lightButtons();remember(old);
+            };
+        }
+        // A single small Canvas renderer is reused as the pointer moves over
+        // the preset list. Browsing never changes the current area or its undo stack.
+        const panel=$('presetPanel'),view=$('sampleView');
+        const swatch=document.createElement('canvas');
+        swatch.width=300;swatch.height=110;
+        const ink=swatch.getContext('2d');
+        const grad=ink.createLinearGradient(0,0,300,110);
+        grad.addColorStop(0,'#273653');grad.addColorStop(1,'#121839');
+        ink.fillStyle=grad;ink.fillRect(0,0,300,110);
+        for(let i=0;i<20;i++){
+            ink.fillStyle='#7087a8';ink.fillRect(i*17,7+(i*57)%65,2,2);
+        }
+        ink.fillStyle='#0b1630';ink.fillRect(0,82,300,28);
+        ink.fillRect(146,55,8,36);
+        ink.fillStyle='#ffdb9e';ink.beginPath();ink.arc(150,55,6,0,Math.PI*2);ink.fill();
+        let sampleEngine,sampleId,sampleFrame,sampleStart=0,sampleRunning=false;
+        function previewPreset(id){
+            sampleId=id;$('sampleName').textContent=lightPresets[id][0];
+            for(const btn of $('samples').children)btn.setAttribute('aria-pressed',btn.dataset.id===id);
+            const steady=lightPresets[id][4]==='steady';
+            const options={lightPreview:true,thumbnail:true,duration:steady?3:6,fade:steady ? .75:0,
+                imgSrc:'swatch',thumbnailCanvas:swatch,lights:[{preset:id}],darkness:id==='torch'?65:0};
+            if(sampleEngine)sampleEngine.update(options);
+            else sampleEngine=mount(view,view.getContext('2d'),options);
+            sampleStart=performance.now();sampleEngine.paint(.4);
+        }
+        function samplePlayback(run){
+            sampleRunning=run;cancelAnimationFrame(sampleFrame);
+            $('samplePlay').textContent=run?'Pause':'Play';
+            if(!run)return;
+            let last=0;
+            function advance(now){
+                if(!panel.open||!sampleRunning)return;
+                if(now-last>=40){sampleEngine.paint(.4+(now-sampleStart)/1000);last=now;}
+                sampleFrame=requestAnimationFrame(advance);
+            }
+            sampleFrame=requestAnimationFrame(advance);
+        }
+        for(const [id,preset] of Object.entries(lightPresets)){
+            const b=document.createElement('button');
+            $('preset').add(new Option(preset[0],id));
+            b.textContent=preset[0];b.dataset.id=id;
+            b.onpointerenter=b.onfocus=b.onclick=()=>{if(id!==sampleId)previewPreset(id);};
+            $('samples').appendChild(b);
+        }
+        $('browse').onclick=()=>{
+            pause();buttons();panel.showModal();
+            previewPreset(active().preset);
+            samplePlayback(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+        };
+        $('closeSamples').onclick=()=>panel.close();
+        $('samplePlay').onclick=()=>samplePlayback(!sampleRunning);
+        $('applySample').onclick=()=>{
+            panel.close();$('preset').value=sampleId;$('preset').dispatchEvent(new Event('change'));
+        };
+        function releaseSample(){samplePlayback(false);sampleEngine?.();sampleEngine=null;}
+        panel.onclose=releaseSample;
+        function position(e){
+            const b=surface.getBoundingClientRect();
+            return [round(clamp((e.clientX-b.left)/b.width,0,1)),round(clamp((e.clientY-b.top)/b.height,0,1))];
+        }
+        function distance(a,b){
+            return Math.hypot((a[0]-b[0])*surface.clientWidth,(a[1]-b[1])*surface.clientHeight);
+        }
+        // Grow a selection from the stroke centerline, constrained to its brush
+        // footprint. Compare both adjacent colors and the seed to avoid leaking
+        // across soft gradients. Save horizontal spans, never the source pixels.
+        function smartMask(stroke){
+            smartPixels??=controller?.brushSource();
+            if(!smartPixels)return null;
+            const {data:rgb,width:w,height:h}=smartPixels;
+            const c=document.createElement('canvas');c.width=w;c.height=h;
+            const ctx=c.getContext('2d',{willReadFrequently:true});
+            paintGlowMask(c,[stroke]);
+            const alpha=ctx.getImageData(0,0,w,h).data;
+            const queue=new Int32Array(w*h),seed=new Int32Array(w*h);
+            let n=0;
+            function enqueue(i,origin){
+                if(alpha[4*i+3]<90||seed[i])return;
+                seed[i]=origin+1;queue[n++]=i;
+            }
+            function diff(a,b){
+                a*=4;b*=4;
+                return Math.max(Math.abs(rgb[a]-rgb[b]),Math.abs(rgb[a+1]-rgb[b+1]),
+                    Math.abs(rgb[a+2]-rgb[b+2]),Math.abs(rgb[a+3]-rgb[b+3]));
+            }
+            let prev=stroke.points[0];
+            for(const p of stroke.points){
+                const count=Math.max(1,Math.ceil(Math.hypot((p[0]-prev[0])*w,(p[1]-prev[1])*h)));
+                for(let k=0;k<=count;k++){
+                    const x=Math.min(w-1,Math.floor(w*(prev[0]+(p[0]-prev[0])*k/count)));
+                    const y=Math.min(h-1,Math.floor(h*(prev[1]+(p[1]-prev[1])*k/count)));
+                    enqueue(y*w+x,y*w+x);
+                }
+                prev=p;
+            }
+            function visit(i,j){
+                if(!seed[j]&&alpha[4*j+3]>=90&&diff(i,j)<40&&diff(seed[i]-1,j)<86)enqueue(j,seed[i]-1);
+            }
+            for(let k=0;k<n;k++){
+                const i=queue[k];
+                if(i%w)visit(i,i-1);
+                if(i%w<w-1)visit(i,i+1);
+                if(i>=w)visit(i,i-w);
+                if(i+w<w*h)visit(i,i+w);
+            }
+            return encodeSelection(seed,w,h);
+        }
+        function highlights(threshold){
+            smartPixels??=controller?.brushSource();
+            if(!smartPixels)return null;
+            const {data,width:w,height:h}=smartPixels;
+            const selected=new Uint8Array(w*h);
+            for(let i=0;i<selected.length;i++){
+                const j=i*4;
+                const value=(.2126*data[j]+.7152*data[j+1]+.0722*data[j+2])*data[j+3]/255;
+                if(value>=threshold*2.55)selected[i]=1;
+            }
+            // Busy textures may produce many tiny runs. Pool neighboring
+            // highlights before exceeding the per-selection storage limit.
+            let pixels=selected,width=w,height=h;
+            if(!selected.some(Boolean))return null;
+            for(;;){
+                const mask=encodeSelection(pixels,width,height);
+                if(mask||width*height<=12288)return mask;
+                const nextWidth=Math.ceil(width/2),nextHeight=Math.ceil(height/2);
+                const small=new Uint8Array(nextWidth*nextHeight);
+                for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+                    if(pixels[y*width+x])small[(y>>1)*nextWidth+(x>>1)]=1;
+                }
+                pixels=small;width=nextWidth;height=nextHeight;
+            }
+        }
+        function encodeSelection(seed,w,h){
+            let bytes='';
+            for(let y=0;y<h;y++){
+                for(let x=0;x<w;){
+                    if(!seed[y*w+x]){x++;continue;}
+                    const start=x;
+                    while(x<w&&seed[y*w+x])x++;
+                    const code=((x-start)<<20)|(y<<10)|start;
+                    bytes+=String.fromCharCode(code>>>24,(code>>>16)&255,(code>>>8)&255,code&255);
+                    if(bytes.length>49152)return null;
+                }
+            }
+            return bytes?{w,h,runs:btoa(bytes)}:null;
+        }
+        function notice(message){$('notice').textContent=message;$('notice').hidden=false;}
+
+        surface.onpointerdown=e=>{
+            if(legacy||drag||!e.isPrimary||e.button!==0||!source)return;
+            e.preventDefault();commit();
+            if(!editing){edit();return;}
+            const p=position(e),a=active(),before=snapshot();
+            if(picking){
+                const color=controller.pick(...p);
+                setPicking(false);
+                if(color)change(()=>a.color=color);
+                else notice('Choose an opaque pixel on a readable image.');
+                return;
+            }
+            if((a.locked||!visible(chosen))&&tool!=='protect')return;
+            if(waterGuide()&&Math.abs(p[1]-a.waterline/100)*surface.clientHeight<8){
+                drag={water:true};
+            }else if(brushing()){
+                const list=tool==='paint'?a.strokes:config.protect;
+                if(list.length>=60){notice('This brush has 60 strokes. Undo or clear some paint.');return;}
+                if(erasing&&!list.length)return;
+                const stroke={mask:null,erase:erasing,width:+$('brush').value/100,points:[p]};
+                list.push(stroke);drag={stroke};
+            }else if(tool==='spot'&&a.kind==='spot'){
+                const w=surface.clientWidth,h=surface.clientHeight;
+                const center=a[endpoint]||a.start,r=a.size*Math.min(w,h)/100;
+                const edge=Math.abs(distance(center,p)-r);
+                if(directional(a)&&distance(beamHandle(a,center,w,h),p)<13){
+                    drag={center,aim:true};
+                }else if(distance(center,p)>12&&edge<9&&!(endpoint==='end'&&!a.end)){
+                    drag={center};
+                }else{
+                    const index=config.lights.findIndex((b,i)=>visible(i)&&b.kind==='spot'&&distance(p,b[endpoint]||b.start)<10);
+                    if(index>=0&&index!==chosen&&endpoint==='start'){chosen=index;resetSelection();edit();return;}
+                    a[endpoint]=p;drag={point:endpoint};
+                }
+            }else return;
+            Object.assign(drag,{before,id:e.pointerId});
+            surface.setPointerCapture(e.pointerId);requestRender();
+        };
+        surface.onpointermove=e=>{
+            if(!editing||legacy||picking)return;
+            const p=position(e);
+            if(brushing()){
+                const tip=$('tip');tip.hidden=false;
+                tip.style.left=p[0]*100+'%';tip.style.top=p[1]*100+'%';
+                tip.style.width=tip.style.height=+$('brush').value*.01*Math.min(surface.clientWidth,surface.clientHeight)+'px';
+            }
+            if(drag?.id!==e.pointerId)return;
+            if(drag.stroke){
+                const points=drag.stroke.points;
+                if(distance(points.at(-1),p)<1.5)return;
+                if(points.length>=200)points.splice(0,points.length,...points.filter((_,i)=>i%2===0));
+                points.push(p);drawGuides();return;
+            }
+            if(drag.point)active()[drag.point]=p;
+            else if(drag.water){
+                active().waterline=Math.min(99,Math.round(100*p[1]));sliderLabel('waterline');
+            }else {
+                if(drag.aim){
+                    active().angle=Math.round(Math.atan2((p[1]-drag.center[1])*surface.clientHeight,
+                        (p[0]-drag.center[0])*surface.clientWidth)*180/Math.PI);
+                    sliderLabel('angle');
+                }
+                active().size=clamp(Math.round(100*distance(drag.center,p)/Math.min(surface.clientWidth,surface.clientHeight)),2,110);
+                sliderLabel('size');
+            }
+            requestRender();
+        };
+        surface.onpointerleave=()=>$('tip').hidden=true;
+        surface.onpointerup=e=>{
+            if(drag?.id!==e.pointerId)return;
+            surface.onpointermove(e);
+            const d=drag;drag=null;
+            if(d.stroke&&$('smart').checked)d.stroke.mask=smartMask(d.stroke);
+            edit();remember(d.before);
+            if(d.stroke&&$('smart').checked&&!d.stroke.mask)notice('No usable edges found. A regular stroke was used.');
+        };
+        function abortDrag(){
+            if(!drag)return;
+            ({config,chosen}=JSON.parse(drag.before));drag=null;edit();
+        }
+        surface.onlostpointercapture=surface.onpointercancel=abortDrag;
+        document.addEventListener('keydown',e=>{
+            if(picking&&e.key==='Escape'){setPicking(false);return;}
+            if(legacy||$('presetPanel').open||e.target.matches('input[type=text]'))return;
+            if(e.code==='Space'&&zoom>1&&!e.target.matches('button,input,select,summary')){
+                e.preventDefault();space=true;updateView();return;
+            }
+            if(e.key==='Escape'){if(drag)abortDrag();else edit();return;}
+            if(drag||e.target.matches('input,textarea,select'))return;
+            const k=e.key.toLowerCase();
+            if((e.metaKey||e.ctrlKey)&&(k==='y'||k==='z')){
+                e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click();
+            }
+        });
+        function loadEditConfig(input={},upgrading=false){
+            if(picking)setPicking(false);
+            resetPreview();pause();commit();cancelAnimationFrame(refresh);refresh=null;
+            pending=drag=null;history.length=future.length=0;
+            zoom=1;panX=panY=0;panMode=false;layout();
+            legacy=!input.lights&&input.version!==2&&('strength' in input||'pulseSpeed' in input);
+            if(!upgrading)oldEffect=legacy?input:null;
+            $('classic').hidden=!legacy;$('restoreClassic').hidden=!oldEffect;
+            for(const id of ['tools','pad','hint','controls'])$(id).hidden=legacy;
+            document.body.id=legacy?'classicMode':'';
+            $('notice').hidden=true;overlay.hidden=legacy;
+            if(legacy){
+                controller?.();controller=null;classic.loadEditConfig(input);return;
+            }
+            classic.stop();
+            savedImage=classic.imageReference(input.imgSrc);
+            config=glowConfig({duration:initial,...input,plannerDuration:window.PlannerEffectTiming?.plannerDuration});
+            $('loop').checked=config.seamless;chosen=0;resetSelection();edit();
+        }
+        $('upgrade').onclick=()=>{
+            oldEffect=classic.getExportJSON().config;
+            const {strength,pulseSpeed,imgSrc}=oldEffect;
+            loadEditConfig({imgSrc,lights:[{preset:'halo',power:strength,speed:pulseSpeed||12,animation:pulseSpeed?'breathe':'steady'}]},true);
+            changed();
+        };
+        $('restoreClassic').onclick=()=>{loadEditConfig(oldEffect);changed();};
+        function run(){
+            if(disposed)return;
+            if(legacy)return classic.run();
+            edit();if(window.PlannerEffectTiming)play(true);
+        }
+        window.MakerAPI={
+            layout,run,onImageLoaded:run,loadEditConfig,
+            optionalConfigKeys:['strength','pulseSpeed','version','lights','protect','fade','darkness','seamless'],
+            getExportJSON(){
+                if(legacy)return classic.getExportJSON();
+                const imgSrc=classic.imageReference(window.imgName||window.name1)||savedImage;
+                return {enabled:true,name:'Glow & Light',engine:'soft-glow',maker:'effects/soft-glow-maker.html',
+                    config:{...JSON.parse(JSON.stringify(config)),imgSrc}};
+            }
+        };
+        const observer=new ResizeObserver(()=>{cancelAnimationFrame(resize);resize=requestAnimationFrame(layout);});
+        observer.observe(stage);
+        document.addEventListener('visibilitychange',()=>{if(document.hidden&&!legacy){pause();buttons();}});
+        window.addEventListener('pagehide',()=>{
+            disposed=true;observer.disconnect();cancelAnimationFrame(resize);cancelAnimationFrame(refresh);
+            releaseSample();pause();controller?.();
+        });
+        if(window.parent!==window)$('export').hidden=true;
+        edit();
     </script>
     <script src="studio/maker/maker-engine.js"></script>
 </body>

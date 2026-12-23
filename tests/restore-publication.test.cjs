@@ -26,12 +26,12 @@ test('project writes preserve publication and serialize save, restore, upload an
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, data);
   };
-  for (const file of ['restore-flow.php', 'publish-project.php', 'json-maker.php', 'player.php', 'media.php',
+  for (const file of ['restore-flow.php', 'publish-project.php', 'json-maker.php', 'player.php', 'media.php', 'server/core/player-image.php',
     '404.php', 'not-found.php', 'server/core/app-init.php', 'server/core/auth-check.php',
     'server/core/current-user.php', 'server/core/current-user-record.php', 'server/core/config-loader.php',
     'server/core/web-session.php', 'server/core/security-helpers.php', 'server/core/response.php',
     'server/core/project-paths.php', 'server/core/project-storage.php', 'server/core/storage-quota.php', 'templates/player/player-page-template.php',
-    'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
+    'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css']) write(file, fs.readFileSync(path.join(root, file)));
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other' }));
   write('server/core/app-config.php', "<?php $APP_ENVIRONMENT = 'development';");
   write('sessions/sess_restoreowner', sessionData('owner', 1));

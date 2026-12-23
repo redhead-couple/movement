@@ -82,6 +82,19 @@ export function mount(canvas, ctx, config) {
 
 During player playback, `config.preloadedImages` contains independent decoded image nodes prepared for that effect instance. `createEffectImage` consumes those nodes without starting another request. In maker preview or a standalone mount, it safely falls back to a new browser image. If the engine has a `normalizeConfig` function, it must preserve `preloadedImages` as a map-like runtime value; never serialize it into exported effect JSON. The web player imports the helper normally, and both portable exporters inline it automatically.
 
+### Optional slide playback clock
+
+Player mounts supply a runtime-only `config.playbackClock.getTime(rafTimestamp)`
+in seconds. The per-slide clock stays at zero during preparation, follows the
+primary slide audio (including buffering and seeks), and uses monotonic elapsed
+time for slides without audio. Pausing freezes the last rendered time; restarting
+or navigating creates a fresh clock. Pass the rAF timestamp to share exactly the
+same sample with foreground text and other consumers in that browser frame.
+Frame animation uses this optional clock; older/custom engines may ignore it.
+Standalone/maker hosts need not provide it and engines must retain a local-clock
+fallback. Never serialize the clock into effect JSON. Transition timing and the
+existing `playbackStartDelayMs` hint for other engines are unchanged.
+
 ## 4. Maker contract
 
 The maker is a small visual editor, not a developer configuration screen. It should:
@@ -113,6 +126,68 @@ window.MakerAPI = {
 `loadEditConfig` is required when automatic control hydration is not enough. After reloading an existing effect, its controls, preview, and exported configuration must agree.
 
 When media is involved, follow current working maker examples and `studio/maker/maker-engine.js`. Use the desktop project media bridge and project-relative references. Never store an absolute path from one computer.
+
+### Reusing audio synchronization
+
+The editor provides `window.top.getMakerAudioTracks()` for trusted maker frames.
+Use its key, label, volume, loop flag and local preview URL. Track 0 is speech,
+positive keys address other slide layers and -1, -2, … address global music.
+Only read editor-provided local media after the author opts in. Never store the
+preview URL, raw samples or a second copy of the recording in the effect.
+
+Import `readAudioRhythm(localUrl, abortSignal)` from `effects/effect-media.js`
+or use `decodeAudioRhythm(arrayBuffer)` or `analyzeAudioRhythm(audioBuffer)`
+for media already in memory. Save the versioned map as `rhythm`, the integer
+track key as `audioTrack` and the opt-in flag as `syncAudio`. This enables the
+editor's shared `refreshEffectRhythms` pass before desktop preview, saving and
+JSON download. It reads each distinct recording once per snapshot and leaves
+the editable state alone. Recheck the selected track on maker hydration too.
+The map stores one volume and onset byte per 1/30 second as hex in 30-second
+chunks. A null result means no usable analysis. Wait for pending analysis
+before export and discard results when the selected source changes.
+
+At mount, call `createAudioRhythm(map)` once. Read
+`playbackClock.getAudioTime(key, rhythm.duration)` and pass the seconds to
+`rhythm.sample(seconds, reusableObject)` for normalized level, beat strength and
+seconds since onset. A negative time means silence. Null means a missing
+or mismatched track and calls for the effect's manual fallback. Preview seeks
+can sample directly at the playhead.
+
+Use `audioRhythmSettings(config)` to normalize `responseMode` (music, speech
+or strong), `audioOffset` (±500 milliseconds, positive delays motion) and
+`continueQuiet`. Pass those settings as the third argument to `sample`, with
+an optional stagger in seconds and a loop flag as arguments four and five.
+The player exposes `playbackClock.isAudioLooping(key)`. Blend the effect's
+manual motion using the returned `quiet` weight for silent passages. Quiet
+is independent of the strong-beat filter. See `pulses-engine.js` and
+`pulses-maker.html` for an example.
+
+### Reusable movement sounds
+
+Import `movementSound` and `createMovementSound` from
+`./movement-sound.js` in an effect engine or `../effects/movement-sound.js`
+in a transition engine. Both offline exporters recognize the direct import.
+Save `movementSound(config.sound)` only when it returns a cue. Missing
+or malformed cues are silent. Each mount or transition owns a player.
+
+```js
+const player = createMovementSound();
+player.play(config.sound, offsetSeconds, remainingSeconds);
+player.stop();
+player.dispose();
+```
+
+Call play once at a motion boundary, stop on pause or visibility loss,
+and dispose on cancellation or completion. Never play sound on every
+animation frame. The player handles page, swoosh, card and custom sounds.
+Volume ranges from 0 to 100. Custom clips contain up to four seconds of
+16 kHz mono PCM in URL-safe chunks. Playback needs no disk or network lookup.
+
+For maker controls, import `movementSoundPicker` from
+`effects/movement-sound-picker.js` and call it with a container and
+an on-change callback. Use `update(settings.sound)` when restoring a draft,
+check `busy` before applying, then call `dispose()` on page exit.
+See `effects/slide-controls.js` for an example shared between two makers.
 
 ## 5. Runtime targets
 

@@ -40,7 +40,7 @@ function loadRippleHarness() {
   }
 
   const source = loadEffectEngineSource(enginePath)
-    + '\n;globalThis.__ripple = { MAX_ANIMATED_PIXELS, TARGET_FRAME_MS, calculateCanvasSize, mount };';
+    + '\n;globalThis.__ripple = { MAX_ANIMATED_PIXELS, TARGET_FRAME_MS, calculateCanvasSize, rippleWaves, rippleConfig, makeField, displace, mount };';
   const sandbox = {
     Image: FakeImage,
     location: { protocol: 'file:' },
@@ -166,4 +166,72 @@ test('the player passes the incoming transition duration to effect engines', () 
   assert.match(runtime, /function effectStartDelayMs\(advancedTransition, transitionName\)/);
   assert.match(runtime, /playbackStartDelayMs:\s*effectStartDelayMs\(advancedTransition, transitionName\)/);
   assert.match(runtime, /transitionName === 'dissolve' \? 1100 : 600/);
+});
+
+test('timed points, overlapping fronts, reverse and deterministic rain are bounded',()=>{
+  const {rippleConfig,rippleWaves,makeField,displace}=loadRippleHarness().api;
+  const point={x:.4,y:.55,size:1,at:1};
+  const cfg=rippleConfig({points:[point],duration:6});
+  assert.equal(rippleWaves(cfg,.99).count,0);
+  const front=rippleWaves(cfg,1.45);
+  const opposite=rippleWaves({...cfg,direction:'in'},1.45);
+  assert.equal(front.items[0].phase+opposite.items[0].phase,1);
+  assert.equal(rippleWaves({...cfg,direction:'alternate',repeat:true,interval:1},2.45).items[0].phase,
+    rippleWaves({...cfg,direction:'in'},1.4500000000000002).items[0].phase);
+  const field=makeField(960,540);
+  displace(field,cfg,front,1.45);
+  const before=field.vertices.slice();
+  displace(field,cfg,rippleWaves({...cfg,points:[point,point]},1.45),1.45);
+  assert.ok(before.some((n,i)=>i%5===2&&Math.abs(n)>.2&&Math.abs(field.vertices[i]-2*n)<1e-5));
+  const rain=rippleConfig({rain:true,points:[],repeat:true,density:10,speed:20,duration:12});
+  assert.deepEqual(rippleWaves(rain,4),rippleWaves(rain,4));
+  assert.notDeepEqual(rippleWaves({...rain,seed:123},4),rippleWaves(rain,4));
+  assert.equal(rippleWaves(rain,12).count,0);
+  const max=rippleConfig({...rain,points:Array(300).fill(point),interval:0,
+      strokes:Array(90).fill({points:Array(400).fill([-1,2])})});
+  assert.equal(max.points.length,12);
+  assert.equal(max.strokes.length,72);assert.equal(max.strokes[0].points.length,256);
+  assert.ok(rippleWaves(max,4).count<=24);
+  assert.equal(rippleConfig({...cfg,plannerDuration:12}).points[0].at,2);
+});
+
+test('wake timing, depth, natural variation and periodic motion are reproducible',()=>{
+  const {rippleConfig,rippleWaves}=loadRippleHarness().api;
+  const cfg=rippleConfig({shape:'perspective',horizon:.4,points:[{x:.2,y:.45},{x:.6,y:.9}]});
+  const {items}=rippleWaves(cfg,.25);
+  assert.ok(items[0].radius<items[1].radius);
+  const wake=rippleConfig({points:[],path:[[0,.4],[.1,.4],[1,.4]],duration:8});
+  assert.ok(rippleWaves(wake,1).items[0].x<.2);
+  assert.ok(rippleWaves(wake,7).items[0].x>.8);
+  assert.equal(rippleWaves(wake,8).count,0);
+  const generated=rippleConfig({...wake,variation:75,rain:true,seamless:true,seed:6});
+  assert.deepEqual(rippleWaves(generated,0),rippleWaves(generated,8));
+  assert.deepEqual(rippleWaves(generated,1.5),rippleWaves(generated,9.5));
+  assert.notDeepEqual(rippleWaves(generated,1.5),rippleWaves({...generated,variation:0},1.5));
+  const limited=rippleConfig({floating:Array(100).fill({points:[[2,-1]]}),path:Array(300).fill([1,2]),
+    horizon:2,variation:150,softness:-1,sound:'external.mp3',volume:12345});
+  assert.equal(limited.path.length,256);assert.equal(limited.floating.length,72);
+  assert.equal(limited.sound,'off');assert.equal(limited.volume,100);
+  assert.equal(limited.softness,0);assert.equal(limited.variation,100);assert.equal(limited.horizon,.95);
+});
+
+test('Ripple gestures, large images and portable playback without network access', {
+    skip: process.env.MOVEMENT_TEST_RIPPLE_BROWSER !== '1'
+}, () => {
+    const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE;
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'fixtures/ripple-browser.cjs')],
+        {env, encoding:'utf8', windowsHide:true, timeout:45000});
+    assert.equal(result.status,0,result.stdout+result.stderr);
+    assert.match(result.stdout,/RIPPLE_OFFLINE_OK/);
+});
+
+test('Ripple opens in the desktop hub, uses slide length plus two seconds and reopens after Apply', {
+    skip:process.env.MOVEMENT_TEST_RIPPLE_BROWSER!=='1'
+},()=>{
+    const fixture=path.join(require('node:os').tmpdir(),'movement-ripple-'+Date.now());
+    const env={...process.env,MOVEMENT_RIPPLE_FIXTURE:fixture};delete env.ELECTRON_RUN_AS_NODE;
+    const result=spawnSync(require('electron'),[path.join(__dirname,'fixtures/ripple-hub.cjs')],
+        {env,encoding:'utf8',windowsHide:true,timeout:60000});
+    assert.equal(result.status,0,result.stdout+result.stderr);
+    assert.match(result.stdout,/RIPPLE_HUB_OK/);
 });

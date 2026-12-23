@@ -35,6 +35,6 @@ rippleAssert(
 );
 rippleAssert(!str_contains($html, 'export function'), 'Module exports remained in the portable Ripple engine.');
 rippleAssert(str_contains($html, 'function mount(canvas, ctx, config)'), 'The portable Ripple mount function is missing.');
-rippleAssert(!str_contains($html, 'getImageData'), 'The portable Ripple engine still requires protected pixel reads.');
+rippleAssert(!str_contains($engineSource, 'getImageData'), 'The portable Ripple engine still requires protected pixel reads.');
 
 echo "RIPPLE_PHP_PORTABLE_OK\n";

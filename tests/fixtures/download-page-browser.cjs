@@ -24,8 +24,17 @@ async function evaluate(expression){const response=await send('Runtime.evaluate'
   for(const [name,width,height] of [['desktop',1400,1100],['mobile',390,1000]]){
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(250);
     const state=await evaluate("({version:document.querySelector('.release-meta').textContent,buttons:[...document.querySelectorAll('.download-button')].map(a=>({href:a.getAttribute('href'),width:a.getBoundingClientRect().width})),overflow:document.documentElement.scrollWidth>innerWidth+1})");
-    assert.match(state.version,/alpha\.8/);assert.equal(state.buttons.length,2);assert.equal(state.overflow,false);
-    assert.ok(state.buttons.every(button=>button.width>100&&button.href.startsWith('/downloads/0.1.0-alpha.8/')));
+    const version = '0.1.0-alpha.13';
+    const releases = 'https://github.com/redhead-couple/movement/releases';
+    const prefix = releases + '/download/v' + version + '/Movement.Timeline.Studio-';
+    const kit = prefix + 'Authoring-Kit-' + version + '-x64.zip';
+    const installer = prefix + 'Setup-' + version + '-x64.exe';
+    assert.ok(state.version.includes('Version ' + version));
+    assert.equal(state.overflow, false);
+    assert.deepEqual(state.buttons.map(button => button.href), [kit, installer]);
+    assert.ok(state.buttons.every(button => button.width > 100));
+    const links = await evaluate("Array.from(document.querySelectorAll('.release-links a'), a => a.href)");
+    assert.deepEqual(links, [kit + '.sha256', installer + '.sha256', releases + '/tag/v' + version]);
     const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(output,'download-'+name+'.png'),Buffer.from(shot.data,'base64'));
   }
   console.log('DOWNLOAD_PAGE_BROWSER_OK Chrome desktop/mobile version, links, layout');

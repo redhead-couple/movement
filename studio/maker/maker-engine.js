@@ -247,6 +247,10 @@ document.addEventListener('DOMContentLoaded', () => {
         inputEl.addEventListener('click', async event => {
             event.preventDefault();
             try {
+                if (inputId === 'frames' && typeof window.chooseFrameImages === 'function') {
+                    await window.chooseFrameImages();
+                    return;
+                }
                 const result = await parentMediaImporter('img');
                 if (!result || result.cancelled) return;
                 window.selectMediaFromLib(result.filename, inputId);
@@ -449,9 +453,12 @@ document.addEventListener('DOMContentLoaded', () => {
         makerImportButton.addEventListener('click', async () => {
             makerImportButton.disabled = true;
             try {
-                const result = await parentMediaImporter(activeMakerMediaType);
+                const result = activeMakerMediaType === 'img' && typeof topWindow.importDesktopImageBatch === 'function'
+                    ? await topWindow.importDesktopImageBatch()
+                    : await parentMediaImporter(activeMakerMediaType);
                 if (!result || result.cancelled) return;
                 await window.openMediaLibrary(activeMakerMediaType, activeMakerMediaInput);
+                if (result.message) topWindow.MovementImageImport.showStatus(document.getElementById('mediaLibGrid'), result.message);
             } catch (error) {
                 console.error('Desktop maker media import failed:', error);
                 alert(error && error.message ? error.message : 'Could not import the selected media file.');
@@ -465,6 +472,14 @@ document.addEventListener('DOMContentLoaded', () => {
         let modal = document.getElementById('media-library-modal');
         if (modal) modal.style.display = 'none';
 
+        if (inputId === 'replaceStory' && typeof window.replaceStoryPicture === 'function') {
+            window.replaceStoryPicture(filename, resolveMediaUrl('img', filename));
+            return;
+        }
+        if (inputId === 'replaceFrame' && typeof window.replaceLibraryFrame === 'function') {
+            window.replaceLibraryFrame(filename);
+            return;
+        }
         if (inputId === 'frames' && typeof window.handleFrameLibrarySelection === 'function') {
             window.handleFrameLibrarySelection(filename);
             return;
@@ -529,7 +544,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Export Logic ---
     const downloadBtn = document.getElementById('downloadBtn');
     if (downloadBtn) {
-        downloadBtn.addEventListener('click', () => {
+        downloadBtn.addEventListener('click', async () => {
+            if (window.MakerAPI?.whenMatched) await window.MakerAPI.whenMatched();
             if (!window.MakerAPI || !window.MakerAPI.getExportJSON) {
                 console.error("MakerEngine: No MakerAPI exporter configured on this page.");
                 return;
@@ -538,6 +554,15 @@ document.addEventListener('DOMContentLoaded', () => {
             // Check if we are running inside an iframe
             if (window.parent && window.parent !== window) {
                 const def = window.MakerAPI.getExportJSON();
+                if (window.MakerAPI.prepareExport) {
+                    if (downloadBtn.disabled) return;
+                    downloadBtn.disabled = true;
+                    try { await window.MakerAPI.prepareExport(def); }
+                    catch (error) {
+                        alert(error.message || 'Could not prepare the effect media.');
+                        return;
+                    } finally { downloadBtn.disabled = false; }
+                }
                 window.parent.postMessage(def, '*');
             } else {
                 let fname = document.getElementById('filename')?.value || 'effect.json';

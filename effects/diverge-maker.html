@@ -1,162 +1,603 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <base href="../">
-    <title>Diverge/Opposite Maker</title>
+<meta charset="utf-8">
+<base href="../">
+<title>Split &amp; Join</title>
 <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+<link rel="stylesheet" href="studio/maker/maker-theme.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323;color:#f0f7ff}
+.sidebar{padding:14px;gap:12px;background:#122036;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+main{display:flex;flex-direction:column;gap:12px;padding:15px;min-width:0;min-height:0}
+h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+summary{cursor:pointer}summary::marker{color:#64e7db}
+.group{border:1px solid #314560;background:#0d192c;border-radius:11px;padding:12px}
+.row,.bar{display:flex;gap:7px;align-items:center}
+.row>*{flex:1;min-width:0}
+.bar{justify-content:space-between;flex-wrap:wrap}
+label,p{font-size:13px;color:#c8d5e7;line-height:1.4}
+label{align-items:center;margin:10px 0 4px;gap:6px}
+button,select,input{accent-color:#64e7db;font-family:inherit}
+button,select,input[type=number]{background:#192d49;border:1px solid #405778;border-radius:7px;padding:8px;color:#f4f8ff;font-size:13px;margin:0}
+button:hover:not(:disabled){background:#254875}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+button.run{background:#2260df;border-color:#508cff}
+:focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+select{width:auto;max-width:66%}
+input[type=number]{width:84px}
+input[type=range]{margin:0}
+input[type=color]{width:54px;height:30px;background:none;border:0;cursor:pointer}
+output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+#presets button{display:grid;gap:5px;padding:5px 4px 7px;font-size:12px}
+#presets svg{display:block;width:100%;height:53px;background:#0a1427;border-radius:4px}
+#presets svg{height:44px}
+.check{justify-content:flex-start;cursor:pointer}
+.check input{width:15px;height:15px;margin:0}
+#guide.drawing{cursor:crosshair}
+#guide.custom #pin,#guide.drawing #pin{display:none}
+#drawLine,#cancelLine{font-size:12px;margin-top:5px}
+#revealNote,#trackNote{font-size:12px;overflow-wrap:anywhere}
+#trackNote:empty{display:none}
+#backButtons button{font-size:12px;padding:7px 4px}
+#audioTrack,#meter{width:100%;max-width:none;margin-top:6px}#meter{height:6px;accent-color:#74e8d3}
+#overrideContainer2{overflow-wrap:anywhere}
+#stage{flex:1;min-height:0;contain:size;border-radius:12px;background:#070e1c}
+#reference{position:absolute;width:97%;height:97%;object-fit:contain;pointer-events:none}
+#picture{position:relative;flex:none;max-width:97%;max-height:97%}
+#picture.grid{background:repeating-conic-gradient(#253245 0 25%,#1d2839 0 50%) 0 0/26px 26px}
+#cvs,#guide{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none}
+#guide{touch-action:none;cursor:crosshair;outline-offset:3px}
+#lines{width:100%;height:100%;pointer-events:none}
+#pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;background:#113848dc;
+ border:2px solid #71f6dc;border-radius:50%;box-shadow:0 1px 7px #0007;display:grid;place-items:center;font-size:20px;cursor:move}
+#guide.quiet>*{visibility:hidden}
+#help{text-align:center}
+#description,#timingHint{font-size:12px;margin-top:9px}
+#transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+#timeline{flex:1;width:auto;min-width:80px}
+#clock{font-size:12px;white-space:nowrap}
+#transport button,.bar button,#controls button,#empty button{width:auto}
+#controls{display:flex;gap:6px;flex-wrap:wrap}
+#warning{color:#ffd18b}
+#warning:empty{display:none}
+#overrideContainer{overflow-wrap:anywhere}
+#result{font-size:13px;font-weight:600}
+#reset{margin-top:10px}
+@media(max-width:880px){body{grid-template-columns:268px 1fr}.sidebar,main{padding:9px;gap:8px}.group{padding:9px}#presets button{font-size:11px}}
+@media(max-width:610px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:54vh}#help,#result{display:none}#transport{padding:4px}}
+</style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Diverge Maker</h2>
-
-        <div class="group">
-            <h4>1. Image</h4>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+<aside class="sidebar">
+    <h2>Split &amp; Join</h2>
+    <section class="group">
+        <h3>Movement</h3>
+        <div id="presets" role="group" aria-label="Movement"></div>
+        <p id="description"></p>
+        <label for="axis">Direction<select id="axis">
+            <option value="horizontal">Horizontal</option><option value="vertical">Vertical</option>
+            <option value="diagonal">Diagonal</option><option value="radial">Radial</option>
+        </select></label>
+        <div id="pieces">
+            <label for="sections">Sections<select id="sections">
+                <option>2</option><option>4</option><option>6</option><option>8</option>
+            </select></label>
+            <label for="edge" id="edgeRow">Edge<select id="edge">
+                <option value="straight">Straight</option><option value="curved">Curved</option>
+                <option value="zigzag">Zigzag</option><option value="wavy">Wavy</option>
+                <option value="torn">Torn paper</option><option value="draw">Draw your own</option>
+            </select></label>
+            <button id="drawLine" hidden>Draw again</button>
+            <button id="cancelLine" hidden>Cancel drawing</button>
+            <label for="distance">Opening<output id="distanceValue"></output></label>
+            <input id="distance" type="range" min="1" max="100">
+        </div>
+        <div id="revealTools">
+            <label class="check"><input type="checkbox" id="revealImage">Reveal another image</label>
+            <div id="backPanel" hidden>
+                <input type="file" id="img2Input" accept="image/*" hidden>
+                <div class="row" id="backButtons"><button id="backChoose">Choose image</button><button id="backLibrary">Library</button></div>
+                <div id="overrideContainer2"></div>
+                <p id="revealNote"></p>
             </div>
-            <div id="overrideContainer"></div>
-
         </div>
-
-        <div class="group">
-            <button id="runBtn" class="run">▶ Play Effect</button>
+        <div id="beamTools" hidden>
+            <div class="row">
+                <label for="color1">First<input id="color1" type="color"></label>
+                <label for="color2">Second<input id="color2" type="color"></label>
+            </div>
+            <label for="thickness">Thickness<output id="thicknessValue"></output></label>
+            <input id="thickness" type="range" min="1" max="1080">
+            <label for="intensity">Intensity<output id="intensityValue"></output></label>
+            <input id="intensity" type="range" min="0" max="1" step=".01">
         </div>
-
-        <div class="group">
-            <h4>2. Direction & Colors</h4>
-            <label>Axis</label>
-            <select id="axis">
-                <option value="horizontal">Horizontal (Left ↔ Right)</option>
-                <option value="vertical">Vertical (Up ↕ Down)</option>
-            </select>
-
-            <label>Left/Top Color</label>
-            <input type="color" id="color1" value="#3b82f6">
-
-            <label>Right/Bottom Color</label>
-            <input type="color" id="color2" value="#ef4444">
+    </section>
+    <section class="group">
+        <h3>Timing</h3>
+        <label for="duration">Duration (seconds)<input type="number" min=".2" max="86400" step="any" id="duration" value="3"></label>
+        <label for="finish">Afterwards<select id="finish">
+            <option value="hold">Hold final frame</option>
+            <option value="return">Return once</option>
+            <option value="repeat">Repeat until slide ends</option>
+        </select></label>
+        <label id="holdRow" for="holdSeconds">Hold (seconds)<input type="number" min="0" max="86400" step="any" id="holdSeconds"></label>
+        <p id="timingHint"></p>
+        <label class="check"><input type="checkbox" id="syncAudio">Sync to audio</label>
+        <select id="audioTrack" aria-label="Slide audio" hidden></select>
+        <label id="response" for="responseMode" hidden>Respond to<select id="responseMode">
+            <option value="music">Music</option><option value="speech">Speech</option><option value="strong">Strong beats</option>
+        </select></label>
+        <progress id="meter" value="0" max="1" aria-label="Audio strength" hidden></progress>
+        <p id="trackNote" role="status"></p>
+    </section>
+    <details class="group" id="advanced">
+        <summary>Advanced</summary>
+        <div id="panelTools">
+            <label for="motion">3D movement<select id="motion">
+                <option value="flat">Flat</option><option value="tilt">Tilt</option>
+                <option value="rotate">Rotate</option><option value="fold">Fold</option>
+            </select></label>
+            <label for="easing">Movement<select id="easing">
+                <option value="smooth">Smooth</option><option value="bounce">Bounce</option><option value="linear">Steady</option>
+            </select></label>
+            <label for="stagger" id="staggerRow">Stagger sections<output id="staggerValue"></output></label>
+            <input id="stagger" type="range" min="0" max="80">
+            <label for="shadow">Soft shadows<output id="shadowValue"></output></label>
+            <input id="shadow" type="range" min="0" max="100">
+            <label for="glow">Glowing edges<output id="glowValue"></output></label>
+            <input id="glow" type="range" min="0" max="100">
+            <label for="edgeColor" id="colorRow">Edge color<input id="edgeColor" type="color"></label>
         </div>
-
-        <div class="group">
-            <h4>3. Beam Style</h4>
-            <label>Thickness (px) <span id="val-thickness"></span></label>
-            <input type="range" id="thickness" min="50" max="1080" value="200">
-
-            <label>Intensity <span id="val-intensity"></span></label>
-            <input type="range" id="intensity" min="0.1" max="1.0" step="0.1" value="0.8">
-        </div>
-
-        <div class="group">
-            <h4>4. Timing</h4>
-            <label>Duration (Sec) <span id="val-duration"></span></label>
-            <input type="range" id="duration" min="1.0" max="10.0" step="0.5" value="3.0">
-
-            <label>Delay (Sec) <span id="val-startDelay"></span></label>
-            <input type="range" id="startDelay" min="0" max="5" step="0.1" value="0.0">
-        </div>
-
-        <div class="group">
-            <h4>5. Export</h4>
-            <input type="text" id="filename" value="diverge.json">
-            <button id="downloadBtn">Download Effect</button>
-        </div>
+        <label for="startDelay">Start delay (seconds)<input id="startDelay" type="number" min="0" max="86400" step="any" value="0"></label>
+        <button id="reset">Reset this preset</button>
+    </details>
+    <section class="group" id="imagePanel">
+        <input id="imgInput" type="file" accept="image/*" hidden>
+        <div class="row"><button id="choose">Choose image</button><button id="library">Library</button></div>
+        <div id="overrideContainer"></div>
+    </section>
+    <div id="export" hidden><input type="hidden" id="filename" value="diverge.json"><button id="downloadBtn">Download effect</button></div>
+</aside>
+<main>
+    <div class="bar">
+        <span id="result"></span>
+        <div id="controls"><button id="start">Start</button><button id="end">End</button>
+            <button id="reverse">⇄ Reverse</button><button id="center">Center</button></div>
     </div>
-
     <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
+        <img id="reference" alt="" hidden>
+        <div id="picture" class="grid" hidden>
+            <canvas id="cvs" width="960" height="540"></canvas>
+            <div id="guide" tabindex="0" role="group" aria-label="Drag to set the split point or use arrow keys">
+                <svg id="lines" preserveAspectRatio="none"><path id="under" fill="none" stroke="#08233c" stroke-width="3" vector-effect="non-scaling-stroke"></path><path id="cuts" fill="none" stroke="#9affed" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"></path></svg>
+                <span id="pin">+</span>
+            </div>
+        </div>
+        <div id="empty"><button id="openImage" class="run">Choose an image</button></div>
     </div>
-
-    <script type="module">
-        const ENGINE_PATH = '/effects/diverge-engine.js';
-        const ENGINE = 'diverge';
-        import { mount } from '/effects/diverge-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanup = null;
-
-        const cfg = {
-            axis: 'horizontal',
-            color1: '#3b82f6', color2: '#ef4444',
-            thickness: 200, intensity: 0.8,
-            duration: 3.0, startDelay: 0.0
-        };
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
-            });
-            cleanup = mount(canvas, ctx, { ...cfg, imgSrc: window.imgData });
+    <p id="warning" role="alert"></p>
+    <p id="help"></p>
+    <div class="group" id="transport">
+        <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+        <input type="range" id="timeline" value="0" min="0" max="3" step="any" aria-label="Preview time">
+        <output id="clock"></output>
+    </div>
+</main>
+<script type="module">
+import { readAudioRhythm, localRhythmSource } from './effects/effect-media.js';
+import { mount, splitSettings, splitPanels, splitStroke } from './effects/diverge-engine.js';
+const $=id=>document.getElementById(id),canvas=$('cvs'),guide=$('guide');
+const styles={
+    split:['Split Apart','Separate the picture into moving sections.'],
+    join:['Join Together','Bring the sections together to form the picture.'],
+    open:['Curtain Opening','Open the picture to reveal the layer behind it.'],
+    close:['Curtain Closing','Draw the picture closed over the layer behind it.'],
+    paper:['Paper Tear','Pull the picture apart along a ragged paper edge.'],
+    zipper:['Zipper','Unzip the picture from one end. Reverse to zip it closed.'],
+    magnet:['Magnetic Join','Watch the pieces snap together and settle into place.'],
+    beams:['Light Beams','The original two colored beams on your picture.']
+};
+const opposite={split:'join',join:'split',open:'close',close:'open'};
+const newPreset=preset=>splitSettings({splitVersion:1,preset});
+let cfg=newPreset('split'),controller=null,ready=false,disposed=false,src='',saved='';
+let playing=false,time=0,mode='edit',pointer=null,frame=null,revision=0;
+let pending=Promise.resolve(),resolveLoad=null;
+let drawing=false,stroke=[],second='',savedSecond='',missing=false;
+const beam=()=>cfg.preset==='beams';
+const length=()=>cfg.startDelay+cfg.duration;
+const notify=()=>guide.dispatchEvent(new Event('change',{bubbles:true}));
+const format=n=>Number(n.toFixed(2));
+function icon(id){
+    const back='<rect x="4" y="4" width="116" height="48" rx="5" fill="#13253d"/>';
+    if(id==='paper')return back+'<path fill="#84dcdd" d="M12 6H57L48 14L54 21L44 28L49 35L38 50H12Z"/><path fill="#f9d38c" d="M112 6H72L63 14L69 21L59 28L64 35L53 50H112Z"/><path d="M57 6L48 14L54 21L44 28L49 35L38 50" fill="none" stroke="#fff8df" stroke-width="4"/>';
+    if(id==='zipper')return back+'<path d="M16 7H37L61 33V49H16ZM108 7H87L63 33V49H108Z" fill="#3f76b4"/><path d="M37 7L62 33L87 7M62 33V49" stroke-dasharray="4 2" stroke="#fff6d0" stroke-width="5" fill="none"/><rect x="57" y="23" width="10" height="17" rx="4" fill="#ffb64a"/>';
+    if(id==='magnet')return back+'<path d="M45 11H31A17 17 0 0 0 31 45H45" fill="none" stroke="#ff8874" stroke-width="10"/><path d="M79 11H93A17 17 0 0 1 93 45H79" fill="none" stroke="#72ddff" stroke-width="10"/><path d="M66 5L51 30H62L57 51L73 24H62Z" fill="#f7e59c"/>';
+    if(id==='beams')return back+'<path d="M11 28H62" stroke="#4888ff" stroke-width="14"/><path d="M62 28H113" stroke="#ff6871" stroke-width="14"/><circle cx="62" cy="28" r="7" fill="#fff0c7"/>';
+    const curtain=id==='open'||id==='close',inward=id==='join'||id==='close';
+    let left=curtain?
+        '<path d="M14 7H53Q25 30 43 49H14Z" fill="#af81fa"/><path d="M25 7Q19 24 29 49M40 7Q17 30 36 49" fill="none" stroke="#684cad" stroke-width="5"/>':
+        '<path d="M10 9H46V47H10Z" fill="#327fc0"/><path d="M10 43L24 24L34 35L46 20V47H10Z" fill="#63ded4"/><circle cx="34" cy="19" r="5" fill="#ffdc8e"/>';
+    left+='<path d="'+(inward?'M37 28H56M50 22L56 28L50 34':'M56 28H37M43 22L37 28L43 34')+'" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/>';
+    return back+left+'<g transform="translate(124 0) scale(-1 1)">'+left+'</g>';
+}
+for(const [key,[title]] of Object.entries(styles)){
+    const b=document.createElement('button');b.dataset.preset=key;
+    b.innerHTML='<svg viewBox="0 0 124 56" aria-hidden="true">'+icon(key)+'</svg>';
+    b.append(title);b.onclick=()=>choose(key);$('presets').append(b);
+}
+function layout(){
+    if(!ready)return;
+    const bg=$('reference');
+    let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+    if(!bg.hidden&&bg.naturalWidth){
+        const z=Math.min(w/bg.naturalWidth,h/bg.naturalHeight);
+        w=bg.naturalWidth*z;h=bg.naturalHeight*z;
+    }
+    const z=Math.min(w/canvas.width,h/canvas.height);
+    $('picture').style.width=canvas.width*z+'px';$('picture').style.height=canvas.height*z+'px';
+}
+let tracks=[],audio=null,reader=null,audioTask=Promise.resolve(),message='';
+const selectedTrack=()=>tracks.find(t=>t.key===cfg.audioTrack);
+function readTracks(){
+    try{
+        tracks=(window.PlannerAudioTracks||window.top?.getMakerAudioTracks?.()||[]).filter(t=>localRhythmSource(t.url));
+    }catch{tracks=[];}
+    if(!selectedTrack()&&!cfg.syncAudio)cfg.audioTrack=tracks[0]?.key??0;
+    $('audioTrack').replaceChildren(...tracks.map(t=>new Option(t.label,t.key)));
+}
+function stopAudio(){
+    if(!audio)return;
+    const old=audio;audio=null;old.pause();old.removeAttribute('src');old.load();
+}
+function cancelAnalysis(){
+    reader?.abort();reader=null;message='';audioTask=Promise.resolve();
+}
+async function analyze(track,task){
+    try{
+        const map=await readAudioRhythm(track.url,task.signal);
+        if(task.signal.aborted)return;
+        if(map){cfg.rhythm=map;cfg.syncAudio=true;}
+        else message='Choose audible sound up to 30 minutes long. Using manual timing.';
+    }catch{
+        if(task.signal.aborted)return;
+        message='Could not read this track. Using manual timing.';
+    }
+    reader=null;fields();show('edit');notify();
+}
+function sync(on,key){
+    controller?.pause();stopAudio();cancelAnalysis();cfg.syncAudio=false;delete cfg.rhythm;
+    cfg.audioTrack=tracks.some(t=>t.key===key)?key:tracks[0]?.key??0;
+    if(on&&selectedTrack()){
+        reader=new AbortController();
+        audioTask=analyze(selectedTrack(),reader);
+    }
+    fields();show('edit');notify();
+}
+$('syncAudio').onchange=e=>sync(e.target.checked,cfg.audioTrack);
+$('audioTrack').onchange=e=>sync(true,Number(e.target.value));
+function previewAudio(start){
+    const track=selectedTrack();
+    if(!cfg.syncAudio||!track||(!track.loop&&start>=cfg.rhythm.duration))return;
+    const el=audio=new Audio(track.url);
+    el.loop=!!track.loop;el.volume=Math.min(1,Math.max(0,track.volume??1));
+    el.currentTime=start%cfg.rhythm.duration;
+    el.play().catch(()=>{
+        if(audio!==el)return;
+        stopAudio();message='Audio preview unavailable. Showing the saved rhythm.';fields();
+    });
+}
+function startDrawing(){
+    if(!ready){fields();return;}
+    drawing=true;stroke=[];fields();show('edit');notify();
+}
+function finishDrawing(commit){
+    if(!drawing)return;
+    const path=commit&&splitStroke(stroke);
+    if(commit&&!path){
+        stroke=[];lines();$('help').textContent='Draw a longer line across the picture, then release.';return;
+    }
+    drawing=false;stroke=[];
+    if(path)cfg=splitSettings({...cfg,edge:'draw',...path});
+    fields();show('edit');notify();
+}
+$('drawLine').onclick=startDrawing;
+$('cancelLine').onclick=()=>finishDrawing(false);
+$('edge').onchange=e=>{
+    const edge=e.target.value;
+    if(edge==='draw'){startDrawing();return;}
+    drawing=false;cfg=splitSettings({...cfg,edge});fields();show('edit');
+};
+$('revealImage').onchange=e=>{cfg.revealImage=e.target.checked;refresh(true);notify();};
+$('backChoose').onclick=()=>$('img2Input').click();
+$('backLibrary').onclick=()=>window.openMediaLibrary('img','img2');
+function lines(){
+    const w=canvas.width,h=canvas.height;
+    $('lines').setAttribute('viewBox','0 0 '+w+' '+h);
+    $('pin').style.left=cfg.x*100+'%';$('pin').style.top=cfg.y*100+'%';
+    let path='';
+    guide.classList.toggle('drawing',drawing);
+    guide.classList.toggle('custom',cfg.edge==='draw');
+    if(drawing)path=stroke.map(([x,y],i)=>(i?'L':'M')+x*w+' '+y*h).join('');
+    else if(beam())path=cfg.axis==='horizontal'?'M0 '+cfg.y*h+'H'+w:'M'+cfg.x*w+' 0V'+h;
+    else for(const panel of splitPanels(cfg,w,h)){
+        for(const line of panel.seams)path+='M'+line.map(p=>p.join(' ')).join('L');
+    }
+    $('under').setAttribute('d',path);$('cuts').setAttribute('d',path);
+}
+function display(t,running,level=0){
+    if(!running&&audio)stopAudio();
+    $('meter').value=level;
+    time=t;playing=running;
+    $('timeline').value=t;
+    $('clock').textContent=format(t)+' / '+format(length())+' s';
+    $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
+    guide.classList.toggle('quiet',mode!=='edit');
+    $('help').textContent=mode==='edit'?'Drag the point to position the cut. Press Play to preview.':
+        'Drag on the picture to reposition the '+(beam()?'beams.':'split.');
+    if(beam()&&mode==='edit')$('help').textContent='Drag the point to position the beams. Press Play to preview.';
+    if(cfg.edge==='draw')$('help').textContent='Choose Draw again to replace the custom cut.';
+    if(drawing)$('help').textContent='Draw one line from top to bottom or side to side. Release to split.';
+    for(const id of ['start','end'])$(id).setAttribute('aria-pressed',String(mode===id));
+}
+function fields(){
+    const zipper=cfg.preset==='zipper',custom=cfg.edge==='draw'||drawing;
+    $('edgeRow').hidden=zipper;
+    $('edge').value=drawing?'draw':cfg.edge;
+    $('drawLine').hidden=!custom||drawing;$('cancelLine').hidden=!drawing;
+    $('axis').parentElement.hidden=custom;$('sections').parentElement.hidden=custom||zipper;
+    $('motion').parentElement.hidden=zipper;
+    $('easing').parentElement.hidden=cfg.preset==='magnet';
+    $('staggerRow').hidden=$('stagger').hidden=zipper;
+    $('staggerValue').textContent=cfg.stagger+'%';
+    $('shadowValue').textContent=cfg.shadow+'%';
+    $('revealTools').hidden=beam();
+    $('revealImage').checked=cfg.revealImage;
+    $('backPanel').hidden=!cfg.revealImage;$('backButtons').hidden=!!window.PlannerEffectEngine;
+    $('revealNote').textContent=missing||!second?(window.PlannerEffectEngine?'Choose the second image above.':'Choose the picture to reveal.'):'The second picture fills the opening. Edges may be cropped.';
+    $('syncAudio').checked=cfg.syncAudio||!!reader;
+    $('syncAudio').disabled=!tracks.length&&!cfg.syncAudio;
+    $('audioTrack').hidden=!$('syncAudio').checked||tracks.length<2;
+    $('response').hidden=$('meter').hidden=!cfg.syncAudio;
+    $('trackNote').textContent=message||(reader?'Reading local audio…':cfg.syncAudio?'Following '+(selectedTrack()?.label||'the saved rhythm')+'. Press Play to listen.':
+        !tracks.length?'Add speech or music to the slide to enable sync.':'');
+    $('audioTrack').value=cfg.audioTrack;$('responseMode').value=cfg.responseMode;
+    for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.preset===cfg.preset));
+    $('result').textContent=styles[cfg.preset][0];
+    $('description').textContent=styles[cfg.preset][1]+(!beam()&&$('reference').hidden?' The checkerboard marks transparency.':'');
+    $('beamTools').hidden=!beam();$('panelTools').hidden=$('pieces').hidden=beam();
+    $('holdRow').hidden=beam()||cfg.finish==='hold';
+    $('finish').options[1].hidden=beam();
+    $('finish').options[0].textContent=beam()?'Play once':'Hold final frame';
+    for(const opt of $('axis').options)opt.hidden=(beam()||zipper)&&['diagonal','radial'].includes(opt.value);
+    $('timingHint').textContent=beam()?'Light fades during the last fifth of the effect.':
+        cfg.finish==='hold'?'The final pose stays until the slide ends.':
+        'Duration includes the hold and return.'+(cfg.finish==='repeat'?' Preview shows one cycle.':'');
+    $('holdSeconds').max=cfg.duration*.8;
+    $('colorRow').hidden=!cfg.glow;
+    for(const id of ['axis','sections','motion','easing','finish','duration','holdSeconds','startDelay',
+        'distance','edgeColor','glow','stagger','shadow','color1','color2','thickness','intensity'])$(id).value=cfg[id];
+    $('distanceValue').textContent=cfg.distance+'%';$('glowValue').textContent=cfg.glow+'%';
+    $('intensityValue').textContent=Math.round(cfg.intensity*100)+'%';$('thicknessValue').textContent=cfg.thickness+' px';
+    $('reverse').setAttribute('aria-pressed',String(beam()?cfg.reverseBeams:cfg.backwards||['join','close'].includes(cfg.preset)));
+    $('timeline').max=length();
+    for(const id of ['start','end','runBtn','timeline','restart','reverse','center'])$(id).disabled=!ready||drawing;
+    $('center').disabled=!ready||custom;
+    if(reader)$('runBtn').disabled=$('restart').disabled=true;
+    $('picture').hidden=!ready;$('empty').hidden=ready;
+}
+function cancelEdit(){
+    if(frame!==null)cancelAnimationFrame(frame);
+    frame=null;
+}
+function show(next){
+    cancelEdit();stopAudio();mode=drawing?'edit':next;
+    const edge=cfg.finish==='hold'||beam()?1:.5;
+    const joined=cfg.preset==='join'||cfg.preset==='close'||(cfg.preset==='magnet'?!cfg.backwards:cfg.backwards);
+    const fraction=mode==='end'?edge:mode==='start'?0:mode==='sample'||beam()? .45:joined?edge:0;
+    const t=cfg.startDelay+cfg.duration*(mode==='sample'&&cfg.finish!=='hold'? .25:fraction);
+    // Edit over the intact photo, including when the curtain starts open.
+    const pose=mode==='edit'?(beam()? .45:0):undefined;
+    controller?.update(cfg,t,pose);
+    if(!controller)display(0,false);
+    lines();
+}
+function refresh(force=false){
+    if(disposed)return;
+    const next=window.img1Data||window.imgData||'';
+    const other=cfg.revealImage?window.img2Data||'':'';
+    if(next===src&&other===second&&controller){if(force===true){fields();show('edit');}return;}
+    stopAudio();second=other;missing=false;revision++;resolveLoad?.();resolveLoad=null;controller?.();controller=null;
+    ready=false;src=next;$('warning').textContent='';fields();display(0,false);
+    if(!src)return;
+    const token=revision;
+    pending=new Promise(resolve=>{resolveLoad=resolve;});
+    const complete=ok=>{
+        if(token!==revision||disposed)return;
+        ready=ok;resolveLoad?.();resolveLoad=null;
+        if(!ok)$('warning').textContent='Cannot open this picture. Choose another image.';
+        fields();layout();
+        if(ok&&controller)show('edit');
+    };
+    controller=mount(canvas,canvas.getContext('2d'),{...cfg,imgSrc:src,imgSrc2:other,splitPreview:true,
+        previewTime:()=>audio&&!audio.loop&&!audio.ended&&!audio.paused?audio.currentTime:NaN,
+        previewLoop:()=>!!selectedTrack()?.loop,
+        preloadedImages:window.PlannerEffectImages,onReady:()=>complete(true),onError:back=>{if(back)missing=true;else complete(false);},onSplitTime:display});
+    if(ready)show('edit');
+}
+function choose(preset,reset=false){
+    drawing=false;stroke=[];
+    if(reset)cancelAnalysis();
+    const style=newPreset(preset);
+    const timing={duration:cfg.duration,startDelay:cfg.startDelay,finish:cfg.finish,holdSeconds:cfg.holdSeconds};
+    if(preset==='beams'&&timing.finish==='return')timing.finish='hold';
+    const samePair=opposite[preset]===cfg.preset||preset===cfg.preset;
+    cfg=splitSettings(reset?{...style,duration:cfg.duration}:
+        {...cfg,...timing,preset,...(samePair?{}:{motion:style.motion,distance:style.distance,
+            glow:style.glow,shadow:style.shadow,backwards:false,
+            edge:preset==='paper'||cfg.preset==='paper'?style.edge:cfg.edge})});
+    refresh(true);notify();
+}
+function run(){
+    if(!ready||drawing||reader)return;
+    if(playing){controller.pause();return;}
+    const resume=mode==='play'&&time<length()?time:0;
+    if(frame!==null)show('edit');
+    mode='play';previewAudio(resume);controller.play(resume);
+}
+function replay(){
+    if(!ready||reader||drawing)return;
+    if(frame!==null)show('edit');
+    stopAudio();mode='play';previewAudio(0);controller.play(0);
+}
+document.getElementById('runBtn').addEventListener('click', run);
+$('restart').onclick=replay;
+$('start').onclick=()=>show('start');$('end').onclick=()=>show('end');
+$('reverse').onclick=()=>{
+    if(beam()){cfg.reverseBeams=!cfg.reverseBeams;fields();show('edit');notify();}
+    else if(opposite[cfg.preset])choose(opposite[cfg.preset]);
+    else{cfg.backwards=!cfg.backwards;fields();show('edit');notify();}
+};
+$('reset').onclick=()=>choose(cfg.preset,true);
+$('center').onclick=()=>{cfg.x=cfg.y=.5;show('edit');notify();};
+$('timeline').oninput=e=>{
+    const t=+e.target.value;
+    if(frame!==null)show('edit');
+    mode='play';controller?.seek(t);
+};
+function queueEdit(next){
+    cancelEdit();frame=requestAnimationFrame(()=>show(next));
+}
+for(const id of ['axis','sections','motion','easing','finish','duration','holdSeconds','startDelay','responseMode']){
+    $(id).onchange=e=>{
+        const el=e.target;
+        const value=id==='sections'||el.type==='number'?Number(el.value):el.value;
+        if(el.value!=='')cfg=splitSettings({...cfg,[id]:value});
+        fields();show(id==='motion'?'sample':'edit');
+    };
+}
+for(const id of ['glow','distance','shadow','stagger','edgeColor','color1','color2','thickness','intensity']){
+    $(id).oninput=e=>{
+        const el=e.target;
+        cfg=splitSettings({...cfg,[id]:el.type==='color'?el.value:Number(el.value)});
+        fields();queueEdit(beam()?'edit':'sample');
+    };
+}
+function position(x,y){
+    const fraction=v=>Math.round(clamp(v)*1000)/1000;
+    const clamp=v=>Math.min(.95,Math.max(.05,v));
+    cfg.x=fraction(x);cfg.y=fraction(y);
+    queueEdit('edit');
+}
+function move(e){
+    const r=guide.getBoundingClientRect();
+    if(drawing){
+        if(stroke.length>=2048)return;
+        const x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+        const prev=stroke.at(-1);
+        if(!prev||Math.hypot(prev[0]-x,prev[1]-y)>.002)stroke.push([x,y]);
+        if(frame===null)frame=requestAnimationFrame(()=>{frame=null;lines();});
+        return;
+    }
+    position((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+}
+guide.onpointerdown=e=>{
+    if(e.button!==0||pointer!==null)return;
+    if(!drawing&&cfg.edge==='draw')return;
+    pointer=e.pointerId;guide.setPointerCapture(pointer);move(e);
+};
+guide.onpointermove=e=>{if(e.pointerId===pointer)move(e);};
+guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=e=>{
+    if(e.pointerId!==pointer)return;
+    pointer=null;
+    if(drawing){cancelEdit();finishDrawing(true);return;}
+    show('edit');notify();
+};
+guide.onkeydown=e=>{
+    if(drawing&&e.key==='Escape'){finishDrawing(false);return;}
+    if(drawing||cfg.edge==='draw')return;
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+    e.preventDefault();const step=e.shiftKey? .05:.01;
+    position(cfg.x+step*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),cfg.y+step*((e.key==='ArrowDown')-(e.key==='ArrowUp')));
+    notify();
+};
+function loadEditConfig(input){
+    cancelAnalysis();drawing=false;stroke=[];
+    saved=input.imgSrc||'';savedSecond=input.imgSrc2||'';cfg=splitSettings(input);
+    readTracks();refresh(true);
+    if(input.syncAudio){
+        if(tracks.some(t=>t.key===input.audioTrack))sync(true,input.audioTrack);
+        else{
+            cfg.syncAudio=false;delete cfg.rhythm;message='Audio track unavailable. Using manual timing.';
+            fields();show('edit');
         }
-
-        ['thickness', 'intensity', 'duration', 'startDelay'].forEach(id => {
-            const input = document.getElementById(id);
-            input.addEventListener('input', event => {
-                cfg[id] = Number.parseFloat(event.target.value);
-                run();
-            });
-        });
-
-        document.getElementById('axis').addEventListener('change', event => {
-            cfg.axis = event.target.value;
-            run();
-        });
-
-        ['color1', 'color2'].forEach(id => {
-            document.getElementById(id).addEventListener('input', event => {
-                cfg[id] = event.target.value;
-                run();
-            });
-        });
-
-        document.getElementById('runBtn').addEventListener('click', run);
-
-        function loadEditConfig(config) {
-            if (!config || typeof config !== 'object') return;
-            Object.keys(cfg).forEach(key => {
-                if (config[key] === undefined) return;
-                cfg[key] = typeof cfg[key] === 'number'
-                    ? Number.parseFloat(config[key])
-                    : String(config[key]);
-                const input = document.getElementById(key);
-                if (input) input.value = cfg[key];
-            });
-            run();
+    }
+}
+$('choose').onclick=$('openImage').onclick=()=>$('imgInput').click();
+$('library').onclick=()=>window.openMediaLibrary('img');
+$('export').hidden=window.parent!==window;
+$('imagePanel').hidden=!!window.PlannerEffectEngine;
+const observer=new ResizeObserver(layout);observer.observe($('stage'));
+try{
+    const background=window.top?.getMakerPreviewBackground?.();
+    if(background?.src){
+        $('reference').onload=()=>{$('reference').hidden=false;$('picture').classList.remove('grid');layout();fields();};
+        $('reference').src=background.src;
+    }
+}catch{}
+function runStressCheck(){
+    const layers=[];
+    try{
+        const options={...cfg,splitVersion:1,preset:'open',sections:8,motion:'fold',axis:'radial',glow:90,
+            edge:'torn',stagger:60,shadow:80,revealImage:true,imgSrc2:'sample',
+            imgSrc:'sample',preloadedImages:new Map([['sample',canvas]]),splitPreview:true};
+        for(const layerPlacement of ['background','foreground']){
+            const target=document.createElement('canvas');
+            layers.push(mount(target,target.getContext('2d'),{...options,layerPlacement}));
         }
-
-        window.MakerAPI = {
-            onImageLoaded: run,
-            run,
-            loadEditConfig,
-            getExportJSON: () => {
-                const imagePath = window.imgName ? `img/${window.imgName}` : '';
-                const configObj = {
-                    imgSrc: imagePath,
-                    axis: cfg.axis,
-                    color1: cfg.color1,
-                    color2: cfg.color2,
-                    thickness: cfg.thickness,
-                    intensity: cfg.intensity,
-                    duration: cfg.duration,
-                    startDelay: cfg.startDelay
-                };
-                return { engine: ENGINE, config: configObj };
+        for(let i=0;i<12;i++)for(const layer of layers){
+            layer.update({...options,x:.2+i*.04},i*.12);layer.play();layer.seek(i*.15);
+        }
+        const reports=layers.map(layer=>layer.inspect());
+        return {safe:reports.every(r=>r.surfacePixels>0&&r.surfacePixels<=2073600&&!r.frameScheduled&&!r.timerScheduled),reports};
+    }finally{for(const layer of layers)layer();}
+}
+window.MakerAPI={
+    run:refresh,replay,onImageLoaded:refresh,loadEditConfig,runStressCheck,
+    optionalConfigKeys:['imgSrc2','line','rhythm'],
+    get analyzingAudio(){return !!reader;},
+    get drawingLine(){return drawing;},
+    async whenMatched(){
+        let picture,sound;
+        do{picture=pending;sound=audioTask;await Promise.all([picture,sound]);}
+        while(picture!==pending||sound!==audioTask);
+        if(frame!==null)show('edit');
+    },
+    prepareExport(){
+        if(!ready)throw Error('Choose an image to preview first.');
+        if(drawing)throw Error('Draw your cut or cancel drawing first.');
+        if(cfg.revealImage&&(!second||missing))throw Error('Choose a second image or uncheck Reveal another image.');
+    },
+    getExportJSON: () => {
+                const name=window.name1||window.imgName;
+                const imgSrc=name?'img/'+name.replace(/^img\//,''):saved;
+                const effect={engine:'diverge',config:{...cfg,imgSrc}};
+                if(cfg.splitVersion===1)effect.name='Split & Join';
+                if(cfg.revealImage)effect.config.imgSrc2=window.name2?'img/'+window.name2.replace(/^img\//,''):savedSecond;
+                return effect;
             }
-        };
-
-        run();
-    </script>
-    <!-- GLOBAL MAKER ENGINE -->
-    <script src="studio/maker/maker-engine.js"></script>
+};
+window.run=window.runPreview=refresh;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)controller?.pause();});
+window.addEventListener('pagehide',()=>{
+    disposed=true;stopAudio();cancelAnalysis();revision++;resolveLoad?.();resolveLoad=null;cancelEdit();observer.disconnect();controller?.();
+},{once:true});
+readTracks();refresh();
+</script>
+<script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

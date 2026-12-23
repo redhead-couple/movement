@@ -1,0 +1,141 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
+const {app,BrowserWindow,session,shell,dialog}=require('electron');
+const root=path.resolve(__dirname,'../..'),fixture=process.env.MOVEMENT_VISUAL_TEXT_FIXTURE;
+if(!fixture||!path.isAbsolute(fixture)||fs.existsSync(fixture))throw Error('A new absolute MOVEMENT_TEXT_FIXTURE directory is required');
+fs.mkdirSync(fixture,{recursive:true});
+for(const p of ['userData','documents','downloads']){const dir=path.join(fixture,p);fs.mkdirSync(dir);app.setPath(p,dir);}
+app.disableHardwareAcceleration();app.getAppPath=()=>root;app.getVersion=()=>require(path.join(root,'package.json')).version;
+Object.defineProperty(app,'isPackaged',{value:true});
+const storage=require(path.join(root,'desktop/services/storage-location-service.cjs')),storageRoot=path.join(fixture,'workspaces');
+storage.resolvePortableStorageRoot=storage.resolvePackagedStorageRoot=()=>storageRoot;
+const archive=path.join(fixture,'text.zip'),errors=[],network=[],opened=[],report={cases:[]};
+shell.openExternal=async url=>opened.push(url);dialog.showSaveDialog=async()=>({canceled:false,filePath:archive});
+dialog.showOpenDialog=async()=>({canceled:false,filePaths:[archive]});dialog.showMessageBox=async()=>({response:0});dialog.showErrorBox=(t,m)=>errors.push(t+': '+m);
+app.on('web-contents-created',(_,c)=>{c.setBackgroundThrottling(false);c.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});});
+// Visual timing needs a rendered native window; profile and storage remain isolated.
+app.whenReady().then(()=>session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(d,cb)=>{network.push(d.url);cb({cancel:true})}));
+const js=(w,s)=>w.webContents.executeJavaScript(s,true).catch(e=>{e.stack+=' CODE: '+s.slice(0,300);throw e}),delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label){for(let i=0;i<300;i++){try{if(await fn())return}catch{}await delay(30)}throw Error('Timeout '+label+' '+errors.join('\n'));}
+require(path.join(root,'desktop/main.cjs'));
+app.whenReady().then(async()=>{
+setTimeout(()=>{console.error('TEXT_TIMEOUT');app.exit(2)},180000);
+let lib;await until(()=>lib=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/shared/frontend/index.html')),'library');
+const ws=await js(lib,"movementDesktop.createWorkspace('Text Test')"),dir=path.join(storageRoot,'Text Test','text');
+for(const folder of ['img','speech'])fs.mkdirSync(path.join(dir,folder),{recursive:true});
+const images=await js(lib,`['background','square'].map(name=>{const c=document.createElement('canvas');c.width=name==='background'?1000:100;c.height=name==='background'?560:100;const x=c.getContext('2d');x.fillStyle=name==='background'?'#0a2342':'#e09b45';x.fillRect(0,0,c.width,c.height);if(name==='background'){x.fillStyle='#235e80';x.fillRect(0,340,1000,220);x.fillStyle='#dad6c8';x.beginPath();x.moveTo(690,100);x.lineTo(690,360);x.lineTo(870,360);x.fill();x.fillStyle='#e09b45';x.fillRect(610,380,280,20);}return c.toDataURL()})`);
+['background','square'].forEach((n,i)=>fs.writeFileSync(path.join(dir,'img',n+'.png'),Buffer.from(images[i].split(',')[1],'base64')));
+const pcm=Buffer.alloc(8000*6*2),wav=Buffer.alloc(44+pcm.length);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(pcm.length,40);pcm.copy(wav,44);fs.writeFileSync(path.join(dir,'speech','tone.wav'),wav);
+const initial={schemaVersion:2,title:'Native text: sailing',defaultBeatSeconds:8,slides:['Sailing','Destination'].map((text,i)=>({id:'s'+i,text,seconds:8,transition:'none',background:{src:'background.png'},foregroundLayers:[],audioLayers:[]}))};
+initial.slides[0].foregroundLayers=[{name:'Image',src:'square.png',effect:{name:'Transform',engine:'transform',config:{imgSrc:'img/square.png',x:80,y:80,width:10,height:10,opacity:1}},link:{type:'slide',slideId:'s1'}}];
+initial.slides[0].textLinks=[{label:'Existing below-stage link',link:{type:'slide',slideId:'s1'}}];
+// Only this copied fixture is edited; production/example/collaborator workspaces are not used.
+fs.writeFileSync(path.join(fixture,'original-test-flow.json'),JSON.stringify(initial));fs.copyFileSync(path.join(fixture,'original-test-flow.json'),path.join(dir,'flow.json'));
+let editor;async function open(){await js(lib,`movementDesktop.openProjectEditor(${JSON.stringify(ws.id)},'text')`);await until(()=>editor=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/studio/editor/json-maker.html')),'editor');await until(()=>js(editor,"typeof activeProjectRevision!=='undefined'&&!!activeProjectRevision&&!!window.MovementText"),'ready');editor.setSize(1440,1050);}
+await open();
+// Real UI interactions; isolated main application bootstrap is shared with the text fixture.
+const snapshot = () => js(editor, 'generateFinalJSON()');
+const count = () => js(editor, "state.slides[0].foregroundLayers.filter(l=>l.kind==='text').length");
+const click = async (selector, rx = .5, ry = .5) => {
+  const p = await js(editor, `(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:Math.round(r.x+r.width*${rx}),y:Math.round(r.y+r.height*${ry})}})()`);
+  editor.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...p});
+  editor.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...p}); await delay(80);
+};
+const set = (key, value) => js(editor, `(()=>{const c=document.querySelector('[data-vte-field="${key}"]');${typeof false === typeof value ? `c.checked=${JSON.stringify(value)};` : `c.value=${JSON.stringify(value)};`}c.dispatchEvent(new Event(c.tagName==='SELECT'||['color','checkbox'].includes(c.type)?'change':'input',{bubbles:true}));c.dispatchEvent(new Event('blur'));})()`);
+const type = async text => { await until(()=>js(editor,"!!document.getElementById('vteTyping')"),'text insertion ready'); return js(editor, `(()=>{const c=document.getElementById('vteTyping');c.textContent=${JSON.stringify(text)};c.dispatchEvent(new Event('input',{bubbles:true}));})()`); };
+const apply = async () => { await js(editor,"document.getElementById('vteApply').click()"); await until(()=>js(editor,"!document.getElementById('foregroundTextEditor')"),'closed'); };
+const openText = async (index = -1) => { await js(editor, index < 0 ? "document.getElementById('addForegroundLayerBtn').click();openForegroundTextEditor(state.slides[activeSlideIndex].foregroundLayers.length-1)" : `openForegroundTextEditor(${index})`); await until(()=>js(editor,"document.getElementById('vteStage').clientWidth>100"),'stage'); await delay(200); };
+const field = key => js(editor, `document.querySelector('[data-vte-field="${key}"]').value`);
+const drag = async (selector, dx, dy) => {
+  const p=await js(editor,`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
+  editor.webContents.sendInputEvent({type:'mouseMove',...p});editor.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...p});
+  for(let n=1;n<=4;n++){editor.webContents.sendInputEvent({type:'mouseMove',x:p.x+Math.round(dx*n/4),y:p.y+Math.round(dy*n/4),button:'left'});await delay(30)}
+  editor.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,x:p.x+dx,y:p.y+dy});await delay(100);
+};
+await js(editor,"document.getElementById('addForegroundLayerBtn').click()");
+let savedBefore = await snapshot();
+await js(editor,"document.querySelector('[data-fg-text=\"1\"]').click();document.querySelector('[data-fg-text=\"1\"]').click()");
+assert.equal(await js(editor,"document.querySelectorAll('#foregroundTextEditor').length"),1);
+await js(editor,"document.getElementById('vteCancel').click()");assert.deepEqual(await snapshot(),savedBefore);
+assert.equal(await js(editor,"document.querySelectorAll('.foreground-text-fields').length"),0);
+report.cases.push('Explicit empty layer: repeated Text clicks open one dialog; Cancel adds no text');
+await js(editor,"document.querySelector('[data-fg-action=\"remove\"][data-fg-index=\"1\"]').click()");
+await openText(); await click('#vteStage',.12,.2); await type('First draft'); await type('שלום עולם\nHello 123 — plain <b>text</b>');
+await js(editor,"document.getElementById('vteTyping').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+await set('style.fontFamily','serif');await set('style.fontSize',42);await set('style.fontWeight','bold');await set('style.italic',true);await set('style.underline',true);await set('style.direction','rtl');await set('style.color','#ffffff');
+await js(editor,"document.querySelector('#vtePanel [aria-label=\"Use background\"]').click()");
+assert.equal(await js(editor,"document.querySelectorAll('#vtePanel details[open]').length"),0);
+await set('timing.startDelay',.4);await set('timing.duration',4);await set('timing.fadeIn',.2);
+// Keep the new layer plain; a second layer will carry a link.
+const firstX=Number(await field('layout.x')),firstSize=Number(await field('style.fontSize')),firstWidth=Number(await field('layout.width'));
+await drag('#vteSelection',35,20);assert.ok(Number(await field('layout.x'))>firstX);
+await js(editor,"document.getElementById('vteUndo').click()");assert.ok(Math.abs(Number(await field('layout.x'))-firstX)<.01);
+await drag('[data-handle=e]',35,0);assert.equal(Number(await field('style.fontSize')),firstSize);assert.ok(Number(await field('layout.width'))>firstWidth);
+await js(editor,"document.getElementById('vteUndo').click()");
+await drag('[data-handle=se]',30,20);assert.ok(Number(await field('style.fontSize'))>firstSize);assert.ok(Number(await field('layout.width'))>firstWidth);
+await js(editor,"document.getElementById('vteUndo').click();document.getElementById('vteStage').focus()");
+editor.webContents.sendInputEvent({type:'keyDown',keyCode:'Right'});editor.webContents.sendInputEvent({type:'keyUp',keyCode:'Right'});await delay(50);assert.ok(Number(await field('layout.x'))>firstX);
+editor.webContents.sendInputEvent({type:'keyDown',keyCode:'Z',modifiers:['control']});editor.webContents.sendInputEvent({type:'keyUp',keyCode:'Z',modifiers:['control']});await delay(70);assert.ok(Math.abs(Number(await field('layout.x'))-firstX)<.01);
+await js(editor,"document.getElementById('vteClose').click()");assert.equal(await js(editor,"document.querySelector('.vte-discard').hidden"),false);
+await js(editor,"[...document.querySelectorAll('.vte-discard button')].find(b=>b.textContent==='Keep editing').click()");
+await apply();assert.equal(await count(),1);
+const applied=await snapshot();assert.equal(applied.slides[0].foregroundLayers[1].style.fontFamily,'serif');assert.equal(applied.slides[0].foregroundLayers[1].style.fontWeight,'bold');assert.equal(applied.slides[0].foregroundLayers[1].style.italic,true);assert.equal(applied.slides[0].foregroundLayers[1].style.underline,true);
+assert.deepEqual(applied.slides[0].foregroundLayers[0],savedBefore.slides[0].foregroundLayers[0]);assert.deepEqual(applied.slides[0].textLinks,savedBefore.slides[0].textLinks);
+report.cases.push('Stage typing, RTL/plain text, all font styles, background, timing, native drag/side/corner resize, keyboard movement and undo');
+await openText(1);await js(editor,"document.getElementById('vteEditContent').click()");await type('Cancelled edit');await js(editor,"document.getElementById('vteCancel').click()");assert.deepEqual(await snapshot(),applied);
+await openText(1);editor.setSize(1050,800);await delay(200);const smaller=await js(editor,"({w:document.getElementById('vteStage').clientWidth,h:document.getElementById('vteStage').clientHeight})");assert.ok(Math.abs(smaller.w/smaller.h-1000/560)<.02);
+const smallFont=Number(await field('style.fontSize'));await drag('[data-handle=e]',20,0);assert.equal(Number(await field('style.fontSize')),smallFont);await drag('[data-handle=se]',15,10);assert.ok(Number(await field('style.fontSize'))>smallFont);await js(editor,"document.getElementById('vteCancel').click()");assert.deepEqual(await snapshot(),applied);editor.setSize(1440,1050);await delay(350);
+report.cases.push('Reopen and cancel preserve original; resizing at a smaller window keeps stage ratio and handle semantics');
+await openText();await click('#vteStage',.15,.72);await type('Go to destination');await js(editor,"document.getElementById('vteTyping').blur()");
+await set('style.fontFamily','mono');await set('style.fontSize',30);
+await js(editor,"(()=>{const c=document.querySelector('#vtePanel [aria-label=\"Link destination\"]');c.value='slide';c.dispatchEvent(new Event('change'));const t=document.querySelector('#vtePanel [aria-label=\"Target slide\"]');t.value='s1';t.dispatchEvent(new Event('change'));})()");
+await apply();assert.equal(await count(),2);
+// Exercise a second stage aspect ratio, using only an image in this copied fixture.
+const portrait=await js(lib,"(()=>{const c=document.createElement('canvas');c.width=600;c.height=900;const x=c.getContext('2d');x.fillStyle='#345144';x.fillRect(0,0,600,900);return c.toDataURL()})()");
+fs.writeFileSync(path.join(dir,'img','portrait.png'),Buffer.from(portrait.split(',')[1],'base64'));
+await js(editor,"selectSlide(1);state.slides[1].bgImage='portrait.png';markUnsaved();renderEditor()");await openText();
+await until(()=>js(editor,"Math.abs(document.getElementById('vteStage').clientWidth/document.getElementById('vteStage').clientHeight-2/3)<.02"),'portrait composition ratio');
+await click('#vteStage',.15,.2);await type('Portrait — שלום');await js(editor,"document.getElementById('vteTyping').blur()");await apply();await js(editor,'selectSlide(0)');
+report.cases.push('Portrait background produces a fitted 2:3 composition stage');
+let saved=await snapshot();await js(editor,'saveProject()');editor.destroy();await open();assert.deepEqual(await snapshot(),saved);
+await openText(1);const editPoint=await js(editor,"(()=>{const r=document.getElementById('vteSelection').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()");
+editor.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...editPoint});editor.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...editPoint});await delay(35);
+editor.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:2,...editPoint});editor.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:2,...editPoint});await type('Discard this edit');
+await js(editor,"document.getElementById('vteClose').click();[...document.querySelectorAll('.vte-discard button')].find(b=>b.textContent==='Discard changes').click()");assert.deepEqual(await snapshot(),saved);
+report.cases.push('Native double-click edits existing text; Close/Discard leaves saved data intact');
+await openText(1);await delay(250);
+assert.ok(await js(editor,"Math.abs(document.getElementById('vteSelection').getBoundingClientRect().height-document.querySelector('[data-text-index=\"1\"]').getBoundingClientRect().height)<2"),'selection handles enclose the full multiline text');
+fs.writeFileSync(path.join(fixture,'visual-editor.png'),(await editor.webContents.capturePage()).toPNG());await js(editor,"document.getElementById('vteCancel').click()");
+report.cases.push('Multiple separate text layers, optional slide link, exact save/close/reopen and preserved image/legacy links');
+const player="document.getElementById('playback-iframe').contentWindow";
+const ev=s=>js(editor,player+'.eval('+JSON.stringify(s)+')');
+await js(editor,"new Promise(resolve=>{const f=document.getElementById('playback-iframe');function ready(e){if(e.source===f.contentWindow&&e.data?.type==='movement-editor-preview-ready'){window.removeEventListener('message',ready);resolve()}}window.addEventListener('message',ready);openPlaybackModal({startSlide:0,autoPlay:0});})");
+await until(()=>ev("document.querySelector('.movement-foreground-text')&&document.getElementById('posLabel').textContent==='1'"),'player text');
+assert.equal(await ev("document.querySelector('.movement-foreground-text').style.visibility"),'hidden');
+await ev("document.getElementById('playPauseBtn').click()");await delay(1300);
+assert.equal(await ev("document.querySelector('.movement-foreground-text').style.visibility"),'visible');
+assert.equal(await ev("document.querySelector('.movement-foreground-text').style.fontWeight"),'bold');
+assert.equal(await ev("document.querySelector('.movement-foreground-text-content b')"),null);
+assert.equal(await ev("document.querySelectorAll('.vte-selection,.vte-handle,.vte-typing').length"),0);
+const stageRatio=await ev("(()=>{const e=document.getElementById('visual');return e.clientWidth/e.clientHeight})()");assert.ok(Math.abs(stageRatio-1000/560)<.02);
+fs.writeFileSync(path.join(fixture,'visual-player.png'),(await editor.webContents.capturePage()).toPNG());
+await ev("document.querySelectorAll('.movement-foreground-text')[1].querySelector('button').click()");await until(()=>ev("document.getElementById('posLabel').textContent==='2'"),'internal link');
+await until(()=>ev("(()=>{const e=document.getElementById('visual');return Math.abs(e.clientWidth/e.clientHeight-2/3)<.02})()"),'portrait playback ratio');await js(editor,'closePlaybackModal()');
+report.cases.push('Real playback: timed visibility, matching stage ratio, fonts and inert text, no editor handles, internal navigation');
+await js(editor,'exportDesktopPortableProject()');await until(()=>fs.existsSync(archive),'ZIP');
+const extracted=path.join(fixture,'exported');fs.mkdirSync(extracted);execFileSync('tar',['-xf',archive,'-C',extracted],{windowsHide:true});let html;
+function find(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())find(p);else if(e.name==='player.html')html=p}}find(extracted);assert.ok(html);
+const portable=new BrowserWindow({show:true,width:1200,height:900,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,backgroundThrottling:false}});await portable.loadFile(html);
+await until(()=>js(portable,"!!window.timelinePlayer?.ready"),'portable initialization');await js(portable,'window.timelinePlayer.ready');await js(portable,"document.getElementById('startBtn').click()");
+await until(()=>js(portable,"[...document.querySelectorAll('.slideLayer')].filter(l=>l.style.display==='block').some(l=>Number(l.querySelector('.movement-foreground-text')?.style.opacity)>.9)"),'portable timed text');await delay(250);await portable.webContents.capturePage();await delay(100);
+assert.equal(await js(portable,"document.querySelector('.movement-foreground-text').style.fontWeight"),'bold');assert.equal(await js(portable,"document.querySelector('.movement-foreground-text').style.fontStyle"),'italic');
+assert.equal(await js(portable,"document.querySelectorAll('.vte-handle,.vte-typing').length"),0);
+assert.ok(Math.abs(await js(portable,"(()=>{const e=document.getElementById('visual');return e.clientWidth/e.clientHeight})()")-1000/560)<.02);
+fs.writeFileSync(path.join(fixture,'visual-portable.png'),(await portable.webContents.capturePage()).toPNG());
+await js(portable,"document.querySelectorAll('.movement-foreground-text')[1].querySelector('button').click()");
+await until(()=>js(portable,"document.getElementById('posLabel').textContent==='2'&&Math.abs(document.getElementById('visual').clientWidth/document.getElementById('visual').clientHeight-2/3)<.02"),'portable portrait stage');portable.destroy();
+const ws2=await js(lib,"movementDesktop.createWorkspace('Visual Text Import')");await js(lib,`movementDesktop.importPortableProject(${JSON.stringify(ws2.id)})`);
+let imported;function findFlow(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())findFlow(p);else if(e.name==='flow.json')imported=JSON.parse(fs.readFileSync(p))}}findFlow(path.join(storageRoot,'Visual Text Import'));assert.deepEqual(imported.slides,saved.slides);
+report.cases.push('Real portable ZIP, offline playback and reimport preserve style/font/link data without editor markup');
+assert.deepEqual(errors,[]);assert.deepEqual(network,[]);Object.assign(report,{errors,network,saved,workspaceId:ws.id});fs.writeFileSync(path.join(fixture,'report.json'),JSON.stringify(report,null,2));console.log('VISUAL_TEXT_BROWSER_OK '+fixture);app.exit(0);
+
+}).catch(e=>{console.error(e.stack);fs.writeFileSync(path.join(fixture,'failure.json'),JSON.stringify({error:e.stack,report,errors,network},null,2));app.exit(1)});

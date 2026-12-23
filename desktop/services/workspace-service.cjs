@@ -1,6 +1,8 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { withProjectWriteLock } = require('./project-write-lock.cjs');
+const imageImport = require('../../studio/maker/image-import.js');
 const {
   createPortableProjectZip,
   extractPortableMedia,
@@ -203,6 +205,10 @@ function collectEffectImageUsage(value, usage, reference, rolePrefix) {
   const collectionKeys = /^(?:frames|images)$/i;
 
   for (const [key, item] of Object.entries(value)) {
+    if (key === 'src' && typeof item === 'string' && /^speech\/voice-[0-9a-f]{64}\.wav$/.test(item)) {
+      addMediaUsage(usage, 'speech', item, { ...reference, role: rolePrefix + ' voice' });
+      continue;
+    }
     if (typeof item === 'string' && singularKeys.test(key)) {
       addMediaUsage(usage, 'img', item, {
         ...reference,
@@ -473,6 +479,27 @@ function starterFlow(title) {
   };
 }
 
+function replaceTemporaryFile(temporaryPath, filePath) {
+  // A Windows reader can briefly deny renames. Retry the rename of the same
+  // completed file while the caller still holds the project write lock.
+  const delays = [25, 50, 100, 200];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(temporaryPath, filePath);
+      return;
+    } catch (error) {
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      if (attempt === delays.length) {
+        throw new Error(
+          `Windows could not replace ${path.basename(filePath)}. Check whether the file is open in another program or write-protected, then try saving again.`,
+          { cause: error }
+        );
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delays[attempt]);
+    }
+  }
+}
+
 function atomicWrite(filePath, contents) {
   const directory = path.dirname(filePath);
   const temporaryPath = path.join(
@@ -481,7 +508,7 @@ function atomicWrite(filePath, contents) {
   );
   fs.writeFileSync(temporaryPath, contents, { encoding: 'utf8', flag: 'wx' });
   try {
-    fs.renameSync(temporaryPath, filePath);
+    replaceTemporaryFile(temporaryPath, filePath);
   } finally {
     if (isFile(temporaryPath)) fs.unlinkSync(temporaryPath);
   }
@@ -632,7 +659,103 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     throw new Error('Workspace service paths must be absolute.');
   }
 
+  const selectionPath = path.join(storageRoot, '.movement-library.json');
   let selectedWorkspaceId = null;
+  try {
+    const saved = JSON.parse(fs.readFileSync(selectionPath, 'utf8'));
+    if (typeof saved?.selectedWorkspaceId === 'string') {
+      selectedWorkspaceId = saved.selectedWorkspaceId;
+    }
+  } catch {
+    // Missing or unreadable preferences use the normal first-run selection.
+  }
+  const pendingImages = new Map();
+
+  function rememberWorkspace(workspaceId) {
+    selectedWorkspaceId = workspaceId;
+    try {
+      fs.mkdirSync(storageRoot, { recursive: true });
+      atomicWrite(selectionPath, `${JSON.stringify({ selectedWorkspaceId: workspaceId })}\n`);
+    } catch {
+      // Preference storage must not prevent opening or creating a workspace.
+    }
+  }
+
+  function cancelImageImport(owner, token) {
+    const batch = pendingImages.get(token);
+    if (batch && batch.owner === owner) pendingImages.delete(token);
+  }
+
+  function prepareImageImport(owner, workspaceId, projectId, paths, decodeImage) {
+    resolveUserWorkspace(workspaceId);
+    const projectRoot = resolveProjectRoot(workspaceId, projectId, true);
+    if (!isFile(path.join(projectRoot, 'flow.json'))) throw new Error('Project not found.');
+    if (!Array.isArray(paths) || !paths.length || paths.length > 100) throw new Error('Choose between 1 and 100 images.');
+    for (const [token, batch] of pendingImages) if (batch.owner === owner || batch.expires < Date.now()) pendingImages.delete(token);
+    const mediaRoot = path.join(projectRoot, 'img');
+    const occupied = new Set((fs.existsSync(mediaRoot) ? fs.readdirSync(mediaRoot) : []).map(imageImport.key));
+    let total = 0;
+    const items = paths.map((sourcePath, id) => {
+      const item = { id, name: path.basename(sourcePath) };
+      try {
+        const { size } = validateMediaSource('img', sourcePath);
+        total += size;
+        if (total > 256 * 1024 * 1024) throw new Error('The batch exceeds 256 MB. Select fewer images.');
+        const bytes = fs.readFileSync(sourcePath);
+        if (bytes.length !== size || !hasMediaSignature(path.extname(sourcePath).toLowerCase(), bytes.subarray(0, 32))) throw new Error('Image changed while preparing the review. Select it again.');
+        const preview = decodeImage(bytes, item.name);
+        if (!preview) throw new Error('Image cannot be decoded.');
+        const clean = cleanMediaFilename(sourcePath);
+        item.filename = imageImport.reserveName(clean, occupied);
+        item.collision = item.filename !== clean;
+        item.url = preview;
+        item.bytes = bytes;
+      } catch (error) { item.error = error.message; }
+      return item;
+    });
+    const token = crypto.randomUUID();
+    pendingImages.set(token, { owner, workspaceId, projectId, mediaRoot, items, expires: Date.now() + 15 * 60 * 1000 });
+    return { token, items: items.map(({ bytes, ...item }) => item) };
+  }
+
+  function commitImageImport(owner, token, ids) {
+    const batch = pendingImages.get(token);
+    if (!batch || batch.owner !== owner || batch.expires < Date.now()) throw new Error('Import review expired. Select the images again.');
+    pendingImages.delete(token);
+    if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) throw new Error('Invalid image selection.');
+    const selected = ids.map(id => batch.items.find(item => item.id === id));
+    if (selected.some(item => !item || item.error || !item.bytes)) throw new Error('Invalid image selection.');
+    resolveUserWorkspace(batch.workspaceId);
+    const currentRoot = resolveProjectRoot(batch.workspaceId, batch.projectId, true);
+    if (path.join(currentRoot, 'img') !== batch.mediaRoot || !isFile(path.join(currentRoot, 'flow.json'))) throw new Error('Project changed during review.');
+    fs.mkdirSync(batch.mediaRoot, { recursive: true });
+    const occupied = new Set(fs.readdirSync(batch.mediaRoot).map(imageImport.key));
+    if (selected.some(item => occupied.has(imageImport.key(item.filename)))) throw new Error('A destination name appeared during review. Nothing imported; select the images again.');
+    const staged = [], committed = [];
+    try {
+      for (const item of selected) {
+        const temporary = path.join(batch.mediaRoot, `.image-import-${crypto.randomUUID()}`);
+        const handle = fs.openSync(temporary, 'wx');
+        staged.push({ temporary, item });
+        try { fs.writeFileSync(handle, item.bytes); } finally { fs.closeSync(handle); }
+      }
+      for (const entry of staged) {
+        const target = path.join(batch.mediaRoot, entry.item.filename);
+        // Hard-link a complete staged file: an existing destination can never be overwritten.
+        fs.linkSync(entry.temporary, target); committed.push({ ...entry, target });
+      }
+    } catch (error) {
+      for (const entry of committed) {
+        try {
+          if (fs.statSync(entry.target).ino === fs.statSync(entry.temporary).ino && fs.readFileSync(entry.target).equals(entry.item.bytes)) fs.unlinkSync(entry.target);
+        } catch { /* Do not remove a file another operation changed. */ }
+      }
+      throw new Error(`Image import failed without replacing existing files: ${error.message}`);
+    } finally {
+      for (const { temporary } of staged) { try { fs.unlinkSync(temporary); } catch { /* already removed */ } }
+    }
+    return { status: 'success', files: selected.map(({ id, name, filename }) => ({ id, name, filename })) };
+  }
 
   function internalWorkspaces() {
     if (!isDirectory(storageRoot)) return [];
@@ -685,8 +808,15 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
   function selectWorkspace(workspaceId) {
     const match = listWorkspaces().find(item => item.id === workspaceId);
     if (!match) throw workspaceError('NOT_FOUND', 'Workspace not found.');
-    selectedWorkspaceId = match.id;
+    rememberWorkspace(match.id);
     return match;
+  }
+
+  // Native folder dialogs only. Keep absolute paths out of renderer metadata.
+  function getCurrentWorkspaceDirectory() {
+    const selected = getCurrentWorkspace();
+    if (!selected || selected.readOnly) return null;
+    return resolveUserWorkspace(selected.id).rootPath;
   }
 
   function resolveUserWorkspace(workspaceId) {
@@ -745,11 +875,11 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       name,
       rootPath: destinationRoot
     });
-    selectedWorkspaceId = created.id;
+    rememberWorkspace(created.id);
     return created;
   }
 
-  function createProject(workspaceId, requestedTitle) {
+  function createProject(workspaceId, requestedTitle, { cover } = {}) {
     const workspace = resolveUserWorkspace(workspaceId);
     const title = cleanDisplayName(requestedTitle, 'slideshow name');
     const slug = slugifyProjectName(title);
@@ -767,10 +897,11 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       for (const folder of ['img', 'speech', 'audio', 'backups']) {
         fs.mkdirSync(path.join(temporaryRoot, folder));
       }
-      atomicWrite(
-        path.join(temporaryRoot, 'flow.json'),
-        validateAndSerializeFlow(starterFlow(title))
-      );
+      const flow = starterFlow(title);
+      const card = require('./starter-cover.cjs').prepareStarterCover(flow, cover);
+      if (card) atomicWrite(path.join(temporaryRoot, 'img', flow.openingImage), card);
+      const serialized = validateAndSerializeFlow(flow);
+      atomicWrite(path.join(temporaryRoot, 'flow.json'), serialized);
       fs.renameSync(temporaryRoot, destinationRoot);
     } catch (error) {
       removeTemporaryProject(workspace.rootPath, temporaryRoot);
@@ -795,6 +926,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
 
   function saveProjectFlow(workspaceId, projectId, flow, expectedRevision = null) {
     const projectRoot = resolveProjectRoot(workspaceId, projectId, true);
+    return withProjectWriteLock(projectRoot, () => {
     const flowPath = path.join(projectRoot, 'flow.json');
     if (!isFile(flowPath)) throw workspaceError('NOT_FOUND', 'Project flow not found.');
     const existingRaw = fs.readFileSync(flowPath, 'utf8');
@@ -814,6 +946,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       backupName,
       project: projectSummary(path.dirname(projectRoot), projectId, false)
     };
+    });
   }
 
   function readProjectBackup(projectRoot, backupName) {
@@ -1368,6 +1501,38 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     };
   }
 
+  // Makers send only short mono PCM clips. Never accept a path or overwrite a
+  // recording. The same recording can be shared by many slides in this project.
+  function storeVoiceClip(workspaceId, projectId, input) {
+    const root = resolveProjectRoot(workspaceId, projectId, true);
+    if (!isFile(path.join(root, 'flow.json')) || fs.lstatSync(root).isSymbolicLink()) {
+      throw workspaceError('NOT_FOUND', 'Project not found.');
+    }
+    if (!(input instanceof Uint8Array) || input.length < 46 || input.length > 44 + 15 * 48000
+        || input.length % 2) throw workspaceError('INVALID_MEDIA', 'Invalid recording length.');
+    const bytes = Buffer.from(input);
+    if (bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.readUInt32LE(4) !== bytes.length - 8
+        || bytes.toString('latin1', 8, 16) !== 'WAVEfmt ' || bytes.readUInt32LE(16) !== 16
+        || bytes.readUInt16LE(20) !== 1 || bytes.readUInt16LE(22) !== 1
+        || bytes.readUInt32LE(24) !== 24000 || bytes.readUInt32LE(28) !== 48000
+        || bytes.readUInt16LE(32) !== 2 || bytes.readUInt16LE(34) !== 16
+        || bytes.toString('latin1', 36, 40) !== 'data' || bytes.readUInt32LE(40) !== bytes.length - 44) {
+      throw workspaceError('INVALID_MEDIA', 'Expected a mono 24 kHz WAV recording.');
+    }
+    const folder = path.join(root, 'speech');
+    if (!fs.existsSync(folder)) fs.mkdirSync(folder);
+    if (!fs.lstatSync(folder).isDirectory()) throw workspaceError('INVALID_MEDIA', 'Invalid speech folder.');
+    const filename = 'voice-' + crypto.createHash('sha256').update(bytes).digest('hex') + '.wav';
+    const target = path.join(folder, filename);
+    try {
+      fs.writeFileSync(target, bytes, { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST' || !fs.lstatSync(target).isFile()
+          || fs.statSync(target).size !== bytes.length || !fs.readFileSync(target).equals(bytes)) throw error;
+    }
+    return 'speech/' + filename;
+  }
+
   function importProjectMedia(workspaceId, projectId, requestedType, selectedPath, replaceExisting = false) {
     resolveUserWorkspace(workspaceId);
     const type = mediaTypeOrThrow(requestedType);
@@ -1442,6 +1607,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
   return Object.freeze({
     listWorkspaces,
     getCurrentWorkspace,
+    getCurrentWorkspaceDirectory,
     selectWorkspace,
     createWorkspace,
     listProjects,
@@ -1470,6 +1636,10 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     inspectPortableProject,
     importPortableProject,
     importProjectMedia,
+    storeVoiceClip,
+    prepareImageImport,
+    commitImageImport,
+    cancelImageImport,
     getProjectThumbnail
   });
 }

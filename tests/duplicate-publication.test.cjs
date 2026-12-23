@@ -26,12 +26,12 @@ test('project duplication creates private drafts without changing the source', a
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, data);
   };
-  for (const file of ['duplicate-project.php', 'publish-project.php', 'player.php', 'media.php',
+  for (const file of ['duplicate-project.php', 'publish-project.php', 'player.php', 'media.php', 'server/core/player-image.php',
     '404.php', 'not-found.php', 'server/core/app-init.php', 'server/core/auth-check.php',
     'server/core/current-user.php', 'server/core/current-user-record.php', 'server/core/config-loader.php',
     'server/core/web-session.php', 'server/core/security-helpers.php', 'server/core/response.php',
     'server/core/project-paths.php', 'server/core/project-storage.php', 'server/core/storage-quota.php', 'server/core/published-projects.php',
-    'templates/player/player-page-template.php', 'studio/player/player-runtime.js', 'assets/app.css']) {
+    'templates/player/player-page-template.php', 'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css']) {
     write(file, fs.readFileSync(path.join(root, file)));
   }
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other' }));

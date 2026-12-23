@@ -22,11 +22,11 @@ test('every current public media file has exactly one conservative provenance ma
   assert.equal(result.fileCount, 389);
   assert.equal(result.mappedCount, 389);
   assert.equal(result.provenanceRecordCount, 9);
-  assert.equal(result.totalBytes, 90413173);
+  assert.equal(result.totalBytes, 91393590);
   assert.equal(result.uniqueSha256, 357);
   assert.equal(
     result.inventorySha256,
-    '01d2c7a46b04be1ed068d4749db487b5d58b3b0a755914c639dc349be4d5d6b9'
+    '2e22bb1d243b582942fcf3e09e8f67c84be711e8f8ce20f51918e3248e259dee'
   );
 });
 
@@ -214,4 +214,27 @@ test('manifest validation rejects private paths and false MIT coverage', () => {
     () => validateManifest(mitManifest),
     /incorrectly describes repository MIT coverage/
   );
+});
+
+test('only the reviewed local planning image is excluded, not neighboring media', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'movement-provenance-planning-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const folder = path.join(dir, 'movement-planner-html/outputs/slide-27-background-v1');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'background.png'), 'local planning');
+  fs.writeFileSync(path.join(folder, 'unreviewed.png'), 'must remain checked');
+  assert.deepEqual(listPublicMediaFiles(dir, manifest), ['movement-planner-html/outputs/slide-27-background-v1/unreviewed.png']);
+});
+
+test('local planning image is outside website, installer and authoring-kit selectors', () => {
+  const local = 'movement-planner-html/outputs/slide-27-background-v1/background.png';
+  const { websiteFiles } = require('../tools/web-files.cjs');
+  const minimatch = require('minimatch');
+  const match = typeof minimatch === 'function' ? minimatch : minimatch.minimatch;
+  assert.equal(websiteFiles(repositoryRoot).includes(local), false);
+  for (const patterns of [require('../package.json').build.files, require('../distribution/desktop-authoring-kit.manifest.json').files]) {
+    const included = patterns.filter(p => !p.startsWith('!')).some(p => match(local, p))
+      && !patterns.filter(p => p.startsWith('!')).some(p => match(local, p.slice(1)));
+    assert.equal(included, false);
+  }
 });

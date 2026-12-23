@@ -1,138 +1,728 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <base href="../">
-    <title>Ghost/Memory Generator</title>
-<meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Motion Trails &amp; Echoes</title>
     <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{font:14px "Segoe UI",sans-serif;grid-template-columns:340px minmax(0,1fr);background:#0b1323}
+        .sidebar{background:#122036;padding:15px;gap:12px;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+        h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+        .group{background:#0d192c;border-radius:11px;padding:12px;border:1px solid #314560}
+        .row,.bar{display:flex;align-items:center;gap:8px}
+        .row>*{flex:1;min-width:0}
+        .bar{justify-content:space-between}
+        .bar button{width:auto}
+        label,.hint{font-size:13px;color:#c8d5e7;line-height:1.4}
+        label{margin:10px 0 5px;align-items:center;gap:6px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input,button,select{accent-color:#55dcc9;font-family:inherit}
+        button,select,input[type=number],input[type=text]{font-size:13px;background:#192d49;border:1px solid #405778;color:#f4f8ff;border-radius:7px;padding:8px;margin:0}
+        button{font-weight:600}
+        button:hover:not(:disabled){background:#254875}
+        button:disabled{opacity:.55;cursor:default}
+        button.run{background:#2260df;border-color:#508cff}
+        button[aria-pressed=true]{color:#85f3df;background:#103948;border-color:#3dcfb8}
+        :focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+        input[type=checkbox]{width:15px;height:15px;margin:0}
+        input[type=number]{display:block;width:100%;margin-top:4px;font-size:15px;background:#101f34}
+        input[type=range]{margin:0}
+        output{color:#8af0df;font-variant-numeric:tabular-nums}
+        summary{cursor:pointer}summary::marker{color:#55dcc9}
+        .small{font-size:12px;padding:5px 9px;color:#9af0e2}
+        #endpoints button{padding:7px 2px}
+        #overrideContainer1{overflow-wrap:anywhere}
+        #timeFields label{display:block}
+        #status,#warning{color:#ffd18b;font-size:12px;line-height:1.45;margin-top:7px}
+        #status:empty,#warning:empty{display:none}
+        main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:16px;gap:12px}
+        #stage{flex:1;min-height:0;border-radius:12px;contain:size;background:radial-gradient(ellipse at center,#1e314a,#080f1a)}
+        #reference{position:absolute;object-fit:contain;width:97%;height:97%;pointer-events:none}
+        #cvs{position:relative;max-width:97%;max-height:97%;background:none;box-shadow:none;pointer-events:none}
+        #transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+        #transport button{width:auto;min-width:66px}
+        #timeline{flex:1;min-width:85px;width:auto}
+        #clock{font-size:12px;white-space:nowrap}
+        #help{font-size:13px;text-align:center;min-height:1.4em}
+        #modeTitle{font-size:16px;font-weight:650}
+        main>.bar{flex-wrap:wrap}
+        main>.bar .small{flex:none;white-space:nowrap}
+        #guide{position:absolute;touch-action:none;cursor:grab;max-width:97%;max-height:97%;box-shadow:none}
+        #presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+        #presets button{display:flex;align-items:center;gap:6px;font-size:12px;padding:5px;line-height:1.25;text-align:left}
+        #presets canvas{width:39px;height:31px;flex:none;box-shadow:none;border-radius:4px;object-fit:cover;background:#071022}
+        #keepRow,#loopRow{margin-bottom:0}
+        #timingHint{margin-top:7px}
+        #shadeName{color:#9beade;font-size:13px;min-width:0}
+        #toolButtons,#pathBar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+        #pathBar{padding:8px}
+        #pathBar .hint{flex:1}
+        #pathBar button{width:auto;padding:6px 10px}
+        #appearance,#tone,#blendMode,#easing,#landing,#trailEnd{width:100%}
+        #pointsBar,#cutBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px}
+        #pointsBar button,#cutBar button{width:auto;padding:6px 9px}
+        #pointInfo{flex:1;min-width:88px;color:#85f3df}
+        #pointsBar label,#cutBar label{margin:0;justify-content:flex-start}
+        #pointsBar select,#pauseAt{padding:5px;width:auto;margin:0}
+        #pauseAt{width:62px}
+        #cutBar label{flex:1;min-width:155px}
+        #cutBar input{min-width:45px}
+        #cutBar #cutDone{margin-left:auto}
+        #cutHint,#pointHint{width:100%;margin:0;font-size:12px}
+        #stage.picking #reference{visibility:hidden}
+        #stage.picking #cvs{background:repeating-conic-gradient(#304464 0 25%,#1b2b45 0 50%) 0 0/22px 22px}
+        #pickBackground{margin-top:10px}
+        #advancedControls>details{border-top:1px solid #314560;margin-top:10px;padding-top:10px}
+        #advancedControls>details>summary{font-size:13px;color:#c8d5e7}
+        #color{height:30px;width:72px;padding:2px;background:none;border:0}
+        #trailTitle{font-size:14px;color:#96f8e3}
+        #presetHint{margin-top:8px}
+        #center{margin-top:10px}
+        #guide:active{cursor:grabbing}
+        #guide.drawing{cursor:crosshair}
+        #downloadBtn{margin-top:8px}
+        #mode{width:100%}
+        @media(max-width:890px){body{grid-template-columns:286px minmax(0,1fr)}.sidebar,main{padding:9px}#timeline{order:10;flex-basis:100%}#presets button{font-size:11px;gap:4px}#presets canvas{width:32px}}
+        @media(max-width:590px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:50vh;gap:5px}#help{display:none}}
+    </style>
 </head>
-
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Ghost Studio</h2>
-
-        <div class="group">
-            <h4>1. Import / Image</h4>
-            <label>Target Image</label>
-
-            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
-                <input type="file" id="imgInput" accept="image/*" style="width: 150px;">
-                <button class="small" onclick="window.openMediaLibrary('img')" style="margin: 0;">Browse Lib</button>
+    <aside class="sidebar">
+        <h2>Motion Trails &amp; Echoes</h2>
+        <section class="group" id="presets" aria-label="Motion presets"></section>
+        <section class="group">
+            <label id="trailTitle" for="strength">Trail strength <output id="strengthValue"></output></label>
+            <input type="range" id="strength" min="0" max="100" value="62">
+            <label for="copies">Echoes <output id="copiesValue"></output></label>
+            <input type="range" id="copies" min="1" max="16" value="6">
+            <p class="hint" id="presetHint"></p>
+        </section>
+        <section class="group">
+            <div class="bar"><h3 id="editing">Start settings</h3><span id="shadeName">Drag on the picture</span></div>
+            <label for="size">Size <output id="sizeValue"></output></label>
+            <input type="range" id="size" min="5" max="250" value="36">
+            <label for="opacity">Opacity <output id="opacityValue"></output></label>
+            <input type="range" id="opacity" min="0" max="100" value="100">
+            <label class="check"><input type="checkbox" id="follow">Follow direction</label>
+            <label class="check"><input type="checkbox" id="keepOriginal">Keep original behind</label>
+        </section>
+        <section class="group">
+            <div class="bar"><h3>Timing</h3><button id="fit" class="small">Fit to slide</button></div>
+            <label for="mode">Movement</label>
+            <select id="mode"><option value="once">Play once</option><option value="return">There and back</option><option value="continuous">Continuous</option></select>
+            <div id="periodRow" hidden>
+                <label for="period">Cycle length <output id="periodValue"></output></label>
+                <input type="range" id="period" min="1" max="60" step=".5" value="7">
             </div>
-            <div id="overrideContainer"></div>
-
+            <div class="row" id="timeFields">
+                <label>Delay (s)<input type="number" id="startDelay" min="0" max="86400" step="any" value="0"></label>
+                <label>Duration (s)<input type="number" id="duration" min=".1" max="86400" step="any" value="5"></label>
+            </div>
+            <label id="loopRow" class="check" hidden><input id="keepUntilSlideEnd" type="checkbox" checked>Keep playing until slide ends</label>
+            <label id="keepRow" class="check"><input id="keepFinal" type="checkbox" checked>Keep final appearance</label>
+            <p class="hint" id="timingHint"></p><p role="status" id="status"></p>
+        </section>
+        <details class="group" id="advancedControls">
+            <summary>Advanced settings</summary>
+            <button class="small" id="pickBackground">Remove solid background</button>
+            <label for="landing">Landing</label>
+            <select id="landing"><option value="none">None</option><option value="bounce">Gentle bounce</option><option value="over">Overshoot and return</option><option value="soft">Soft landing</option><option value="spring">Elastic spring</option></select>
+            <div id="angleRow" hidden>
+                <label for="angle">Direction offset <output id="angleValue"></output></label>
+                <input type="range" id="angle" min="-180" max="180" step="1" value="0">
+            </div>
+            <label for="appearance">Visibility during movement</label>
+            <select id="appearance"><option value="steady">Use Start and End opacity</option><option value="in">Appear</option><option value="out">Disappear</option><option value="both">Appear and disappear</option></select>
+            <label for="sparkles">Sparkles <output id="sparklesValue"></output></label>
+            <input type="range" id="sparkles" min="0" max="60" value="0">
+            <label for="taper">Size of oldest echo <output id="taperValue"></output></label>
+            <input type="range" id="taper" min="5" max="240" value="100">
+            <label for="tone">Trail color</label>
+            <select id="tone"><option value="natural">Original colors</option><option value="color">Tint</option><option value="glow">Glow</option><option value="rainbow">Rainbow</option><option value="sepia">Sepia</option></select>
+            <label id="colorRow">Trail / sparkle color<input id="color" type="color" value="#68e2ff"></label>
+            <label class="check"><input type="checkbox" id="freeze">Freeze copies along the path</label>
+            <div id="tail">
+                <label for="span">Trail length <output id="spanValue"></output></label>
+                <input type="range" id="span" min="1" max="100" value="36">
+            </div>
+            <div id="endingRow">
+                <label for="trailEnd">When movement ends</label>
+                <select id="trailEnd"><option value="keep">Keep trail visible</option><option value="fade">Fade trail gradually</option><option value="remove">Remove trail immediately</option></select>
+                <div id="lingerRow">
+                    <label for="linger">Fade time <output id="lingerValue"></output></label>
+                    <input type="range" id="linger" min="1" max="60" value="20">
+                    <p class="hint">Reserve the last part of the duration for the trail to fade.</p>
+                </div>
+            </div>
+            <label for="blur">Trail blur <output id="blurValue"></output></label>
+            <input type="range" id="blur" min="0" max="20" value="0">
+            <label for="float">Floating movement <output id="floatValue"></output></label>
+            <input type="range" id="float" min="0" max="25" value="0">
+            <label for="pulse">Breathing <output id="pulseValue"></output></label>
+            <input type="range" id="pulse" min="0" max="30" value="0">
+            <label for="easing">Speed</label>
+            <select id="easing"><option value="smooth">Smooth start and end</option><option value="linear">Constant</option><option value="accelerate">Speed up</option><option value="slow">Slow down</option></select>
+            <label for="blendMode">Blend</label>
+            <select id="blendMode"><option value="source-over">Normal</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="multiply">Multiply</option><option value="lighter">Lighten</option></select>
+            <label class="check"><input type="checkbox" id="mirror">Mirror moving image</label>
+            <button id="center" class="small">Center selected position</button>
+        </details>
+        <p id="warning" role="status"></p>
+        <div class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Slide image</button><button id="library">Library</button></div>
+            <div id="overrideContainer1"></div>
         </div>
-
-        <div class="group">
-            <h4>2. Movement</h4>
-            <label>Drift Distance X <span id="val-driftX"></span></label>
-            <input type="range" id="driftX" min="0" max="200" value="20">
-
-            <label>Drift Distance Y <span id="val-driftY"></span></label>
-            <input type="range" id="driftY" min="0" max="200" value="0">
-
-            <label>Pulse (Breathing) <span id="val-scalePulse"></span></label>
-            <input type="range" id="scalePulse" min="0" max="0.5" step="0.01" value="0.05">
-
-            <label>Speed <span id="val-speed"></span></label>
-            <input type="range" id="speed" min="0.1" max="10" step="0.1" value="2">
-        </div>
-
-        <div class="group">
-            <h4>3. Style</h4>
-            <label>Ghost Opacity <span id="val-opacity"></span></label>
-            <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.5">
-
-            <label>Blend Mode</label>
-            <select id="blendMode">
-                <option value="source-over">Normal</option>
-                <option value="screen" selected>Screen (Light/Dreamy)</option>
-                <option value="overlay">Overlay (Contrast)</option>
-                <option value="multiply">Multiply (Dark/Gloomy)</option>
-            </select>
-
-            <div style="margin-top:10px; display:flex; align-items:center;">
-                <input type="checkbox" id="mirror">
-                <label for="mirror" style="margin:0; width:auto;">Mirror (Reflection)</label>
+        <div class="group" id="export"><input type="text" id="filename" aria-label="Filename" value="motion-trail.json"><button id="downloadBtn">Download effect</button></div>
+    </aside>
+    <main>
+        <div class="bar">
+            <span id="modeTitle"></span>
+            <div id="toolButtons">
+                <button class="small" id="points">Click points</button>
+                <button class="small" id="path">Draw path</button>
             </div>
         </div>
-
-        <div class="group">
-            <h4>4. Export</h4>
-            <input type="text" id="filename" value="ghost-memory.json">
-            <button id="downloadBtn">Download Effect</button>
+        <div id="pointsBar" class="group" hidden>
+            <span id="pointInfo" class="hint"></span>
+            <label id="speedRow">Speed to next <select id="speedAt"><option value="0.25">Very slow</option><option value="0.5">Slow</option><option value="1">Normal</option><option value="2">Fast</option><option value="4">Very fast</option></select></label>
+            <label id="pauseRow">Pause (s) <input type="number" min="0" max="60" step="any" id="pauseAt" value="0"></label>
+            <button id="removePoint">Delete point</button>
+            <button id="resetPoints">Clear</button>
+            <button id="cancelPoints">Cancel</button><button id="pointsDone" class="run">Done</button>
+            <p class="hint" id="pointHint"></p>
         </div>
-    </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
-
+        <div id="cutBar" class="group" hidden>
+            <label>Color tolerance <input id="tolerance" type="range" min="0" max="120" value="32"></label>
+            <button id="resetCut">Restore</button><button id="cancelCut">Cancel</button><button id="cutDone" class="run">Done</button>
+            <p class="hint" id="cutHint" role="status"></p>
+        </div>
+        <div id="pathBar" class="group" hidden>
+            <span class="hint">Drag to draw a path</span>
+            <button id="clearPath">Straight line</button><button id="pathDone" class="run">Done</button>
+        </div>
+        <div class="preview" id="stage">
+            <img id="reference" alt="" hidden><canvas id="cvs" width="960" height="540"></canvas>
+            <canvas id="guide" tabindex="0" aria-label="Drag the picture or use arrow keys to move it"></canvas>
+        </div>
+        <p id="help" class="hint"></p>
+        <div class="row" id="endpoints">
+            <button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
+        </div>
+        <div class="group" id="transport">
+            <button id="runBtn" class="run">▶ Play</button><button id="restart">Replay</button>
+            <input type="range" id="timeline" min="0" max="5" step="any" aria-label="Preview time">
+            <output id="clock"></output>
+        </div>
+    </main>
     <script type="module">
-        const ENGINE_PATH = '/effects/ghost-engine.js';
-        const ENGINE = 'ghost';
-        import { mount } from '/effects/ghost-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-        let cleanup = null;
-
-        const cfg = {
-            driftX: 20, driftY: 0, scalePulse: 0.05, speed: 2,
-            opacity: 0.5, blendMode: 'screen', mirror: false
+        import { mount, echoSettings, echoRoute, editGhost, ECHO_PRESETS } from './effects/ghost-engine.js';
+        const ENGINE='ghost';
+        const PREVIEW_DEBOUNCE_MS = 140;
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),ctx=canvas.getContext('2d');
+        const guide=$('guide'),ink=guide.getContext('2d');
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        const slideSeconds=Number(new URLSearchParams(location.search).get('soundSeconds'));
+        const slideLength=()=>Number(window.PlannerEffectTiming?.slideSeconds)||slideSeconds;
+        let background=null;
+        try{background=window.top?.getMakerPreviewBackground?.();}catch{}
+        const foreground=()=>!!background||window.PlannerEffectTiming?.layerPlacement==='foreground';
+        const ratio=()=>{const r=$('reference');return r.naturalWidth?r.naturalWidth/r.naturalHeight:0;};
+        let cfg=echoSettings({keepOriginal:!foreground(),duration:Math.min(slideLength()||5,5)});
+        let legacy=null,naturalWidth=0,naturalHeight=0;
+        let controller=null,previewTimer=null,src='',savedImageRef='',ready=false,disposed=false,previewRequest=0;
+        let playing=false,time=0,tool='',draft=null,guideFrame=null,drag=null,side='start',editing=false;
+        let durationBeforeLoop=0,editPending=false;
+        let anchors=[],active=-1,cut=null,pictureSize=[1,1],cutTimer=null;
+        let customRoute=false,grabX=0,grabY=0,dragBounds=null;
+        const endTime=()=>cfg.startDelay+cfg.duration;
+        const endpoint=()=>((side==='end')!==cfg.reverse?'end':'start');
+        const phase=()=>endpoint()==='start'?0:1;
+        const keys=['mode','period','duration','startDelay','keepFinal','keepUntilSlideEnd','keepOriginal','freeze',
+            'follow','angle','landing','taper','sparkles','trailEnd','tone','color','blur','copies','span','strength','linger','pulse','float','blendMode','mirror','appearance','easing'];
+        const notes={
+            trail:'Fading copies follow the movement.',
+            speed:'A tight streak follows the direction of travel.',
+            dream:'Soft copies drift and gently change size.',
+            memory:'Sepia echoes linger as the picture fades.',
+            ghost:'The image floats into view and fades away.',
+            magic:'A luminous trail follows the picture.',
+            rainbow:'Each echo leaves a different color.',
+            freeze:'Keep each pose visible as the subject moves.',
+            rise:'The subject rises and fades. Reverse to bring it back.',
+            cinema:'Short, soft echoes suggest motion blur.',
+            star:'A sparkling streak follows the flight.',
+            butterfly:'Glide around bends. Drag the numbered points to reshape the route.',
+            ball:'Drop and bounce with smaller hops at each landing.',
+            distance:'Shrink into the distance with larger echoes behind.'
         };
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
-            });
-            cleanup = mount(canvas, ctx, { ...cfg, imgSrc: window.imgData });
+        const buttons=new Map();
+        for(const [key,style] of Object.entries(ECHO_PRESETS)){
+            const b=document.createElement('button'),thumb=document.createElement('canvas');
+            thumb.width=90;thumb.height=70;thumb.setAttribute('aria-hidden','true');
+            b.dataset.preset=key;b.append(thumb,style.name);buttons.set(key,b);$('presets').append(b);
+            b.onclick=()=>{
+                const {startDelay,duration,fitSlide,keepUntilSlideEnd,period,keepFinal,keepOriginal,stageRatio,path}=cfg;
+                const next=echoSettings({preset:key,startDelay,duration,fitSlide,keepUntilSlideEnd,period,keepFinal,keepOriginal,stageRatio});
+                next.cutout=cfg.cutout;
+                if(customRoute&&cfg.points.length){
+                    next.points=cfg.points;
+                    next.start.splice(0,2,cfg.start[0],cfg.start[1]);next.end.splice(0,2,cfg.end[0],cfg.end[1]);
+                }else if(path.length){
+                    next.points=[];next.path=path;
+                    next.start.splice(0,2,path[0],path[1]);next.end.splice(0,2,path.at(-2),path.at(-1));
+                }
+                cfg=next;legacy=null;tool='';drag=draft=null;side='start';
+                restartPreview();
+            };
+        }
+        function thumbnails(){
+            const sample=document.createElement('canvas'),image=controller.inspect();
+            sample.width=90;sample.height=70;
+            const z=Math.min(90/image.width,70/image.height),w=image.width*z,h=image.height*z;
+            sample.getContext('2d').drawImage(image,(90-w)/2,(70-h)/2,w,h);
+            for(const [preset,b] of buttons){
+                const thumb=b.querySelector('canvas');
+                const stop=mount(thumb,thumb.getContext('2d'),{
+                    ...echoSettings({preset,keepOriginal:false}),sample,echoPreview:true
+                });
+                stop.seek(['dream','ghost'].includes(preset)?1.65:preset==='freeze'?4.8:3.1);stop();
+            }
+            sample.width=sample.height=1;
+        }
+        function normalize(){
+            cfg=echoSettings(cfg);
+            const loop=cfg.mode==='continuous'&&cfg.keepUntilSlideEnd;
+            if(loop){
+                if(!durationBeforeLoop)durationBeforeLoop=cfg.duration;
+                cfg.duration=slideLength()>0?Math.max(.1,slideLength()-cfg.startDelay):Math.max(cfg.period,durationBeforeLoop);
+            }else{
+                if(durationBeforeLoop){cfg.duration=durationBeforeLoop;durationBeforeLoop=0;}
+                if(cfg.fitSlide&&cfg.mode!=='continuous'&&slideLength()>0)cfg.duration=Math.max(.1,slideLength()-cfg.startDelay);
+            }
+            cfg.duration=Number(cfg.duration.toFixed(6));
+        }
+        function control(id,value){
+            const el=$(id);
+            if(el.type==='checkbox')el.checked=value;else el.value=value;
+            const out=$(id+'Value');
+            if(out)out.textContent=Number(value.toFixed(2))+(id==='angle'?'°':id==='copies'||id==='sparkles'?'':id==='period'?' s':id==='blur'?' px':'%');
+        }
+        function placement(){
+            const point=cfg[endpoint()];
+            $('editing').textContent=(side==='start'?'Start':'End')+' settings';
+            control('size',point[2]);control('opacity',point[3]);
+            for(const id of ['start','end'])$(id).setAttribute('aria-pressed',editing&&side===id);
+        }
+        function fields(){
+            const continuous=cfg.mode==='continuous';
+            for(const key of keys)control(key,cfg[key]);
+            for(const [id,b] of buttons)b.setAttribute('aria-pressed',cfg.preset===id);
+            $('modeTitle').textContent=ECHO_PRESETS[cfg.preset].name+(cfg.reverse?' · Reversed':'');
+            $('presetHint').textContent=notes[cfg.preset];
+            $('colorRow').hidden=!cfg.sparkles&&!['color','glow'].includes(cfg.tone);
+            $('angleRow').hidden=!cfg.follow;
+            $('pickBackground').textContent=cfg.cutout?'Edit background removal':'Remove solid background';
+            $('endingRow').hidden=continuous&&cfg.keepUntilSlideEnd;
+            $('tail').hidden=cfg.freeze;
+            $('lingerRow').hidden=cfg.trailEnd!=='fade';
+            $('loopRow').hidden=$('periodRow').hidden=!continuous;
+            $('keepRow').hidden=cfg.mode!=='once';
+            $('fit').hidden=continuous||!slideLength();$('fit').setAttribute('aria-pressed',cfg.fitSlide);
+            $('duration').disabled=continuous&&cfg.keepUntilSlideEnd;
+            $('timeline').max=endTime();$('reverse').setAttribute('aria-pressed',cfg.reverse);
+            $('timingHint').textContent=continuous&&cfg.keepUntilSlideEnd?'Repeats until the slide ends.':
+                (cfg.mode==='return'||cfg.mode==='once'&&!cfg.keepFinal?'Returns to start at ':'Ends at ')+Number(endTime().toFixed(2))+' s.';
+            $('status').textContent=slideLength()&&cfg.startDelay>=slideLength()?'Shorten Delay so the effect can start.':
+                slideLength()&&endTime()>slideLength()+.001?'The slide ends at '+Number(slideLength().toFixed(2))+' s.'+(continuous?'':' Choose Fit to slide.'):'';
+            $('toolButtons').hidden=!!tool;$('pathBar').hidden=tool!=='path';
+            $('pointsBar').hidden=tool!=='points';$('cutBar').hidden=tool!=='cut';
+            $('stage').classList.toggle('picking',tool==='cut');
+            $('points').textContent=cfg.points.length?'Edit points':'Click points';
+            for(const b of buttons.values())b.disabled=!!tool;
+            if(tool==='points')pointFields();
+            $('clearPath').disabled=!cfg.path.length&&!cfg.points.length;
+            $('path').textContent=cfg.path.length?'Edit path':'Draw path';
+            guide.classList.toggle('drawing',!!tool);
+            $('help').textContent=!ready?'Choose a picture to begin.':tool==='points'?'Click to add a point. Select or drag a number to adjust it.':
+                tool==='cut'?'Click a plain background. Only the connected color is removed.':
+                tool?'Draw from Start to End. A new line replaces the previous path.':
+                editing?'Drag the marker to place the picture. Use the arrow keys for small adjustments.':
+                'Choose Start or End and drag the picture, or draw a path.';
+            for(const id of ['points','pickBackground','path','center','start','end','reverse','runBtn','restart','timeline'])$(id).disabled=!!tool||!ready;
+            placement();showGuide();
+        }
+        function layout(){
+            const ref=$('reference');
+            let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+            if(!ref.hidden && ref.naturalWidth){
+                const s=Math.min(w/ref.naturalWidth,h/ref.naturalHeight);
+                w=ref.naturalWidth*s;h=ref.naturalHeight*s;
+            }
+            const scale=Math.min(w/canvas.width,h/canvas.height);
+            canvas.style.width=canvas.width*scale+'px';canvas.style.height=canvas.height*scale+'px';
+            guide.style.width=canvas.style.width;guide.style.height=canvas.style.height;
+            if(guide.width!==canvas.width||guide.height!==canvas.height){
+                guide.width=canvas.width;guide.height=canvas.height;showGuide();
+            }
+        }
+        function display(t,running){
+            time=t;playing=running;
+            $('timeline').value=t;
+            $('clock').textContent=t.toFixed(1)+' / '+endTime().toFixed(1)+' s';
+            $('runBtn').textContent=running?'Ⅱ Pause':'▶ Play';
         }
 
-        // Image preloading and upload wiring are handled centrally by maker-engine.js.
-        ['driftX', 'driftY', 'scalePulse', 'speed', 'opacity'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('input', (e) => {
-                cfg[id] = parseFloat(e.target.value);
-                run();
+        function convertDrift(){
+            if(!legacy||!naturalWidth)return;
+            const dx=Math.min(.5,Math.max(-.5,(Number(legacy.driftX??20)||0)/naturalWidth));
+            const dy=Math.min(.5,Math.max(-.5,(Number(legacy.driftY)||0)/naturalHeight));
+            cfg.start.splice(0,2,.5-dx,.5-dy);cfg.end.splice(0,2,.5+dx,.5+dy);
+            legacy=null;
+        }
+        function previewConfig(){
+            const request=previewRequest;
+            return {...cfg,imgSrc:src,echoPreview:true,onResize:layout,onEchoTime:display,
+                onError(){$('warning').textContent='Could not open this picture. Choose a different image.';},
+                onReady(w,h){
+                    queueMicrotask(()=>{
+                        if(disposed||request!==previewRequest||!controller)return;
+                        naturalWidth=w;naturalHeight=h;convertDrift();
+                        ready=true;thumbnails();fields();layout();controller.restart(cfg);
+                        if(reduced.matches)controller.seek(endTime());
+                    });
+                }};
+        }
+        function editFrame(){
+            if(!ready)return;
+            editing=true;
+            controller.edit(cfg,phase());
+            display(side==='start'?0:cfg.mode==='once'?endTime():cfg.startDelay+(cfg.mode==='continuous'?cfg.period:cfg.duration)*.5,false);
+            placement();showGuide();
+        }
+        function restartPreview(edit=false){
+            clearTimeout(previewTimer);previewTimer=null;editPending=false;
+            if(disposed)return;
+            normalize();editing=edit;
+            const next=window.img1Data||window.imgData||'';
+            if(next!==src){
+                if(src&&next&&cfg.cutout&&(!savedImageRef||savedImageRef!=='img/'+(window.name1||window.imgName))){
+                    cfg.cutout=cut=null;tool='';
+                }
+                previewRequest++;controller?.();controller=null;src=next;ready=false;
+                $('warning').textContent='';
+            }
+            fields();
+            if(!src)return;
+            if(!controller)controller=mount(canvas,ctx,previewConfig());
+            else if((edit||tool)&&ready){
+                if(tool==='cut')showCut();
+                else if(tool){controller.edit(cfg,phase());showGuide();}else editFrame();
+            }else{
+                controller.restart(previewConfig());
+                if(reduced.matches)controller.seek(endTime());
+            }
+        }
+        function schedulePreview(edit){
+            clearTimeout(previewTimer);editPending=edit;
+            previewTimer=setTimeout(()=>restartPreview(edit),PREVIEW_DEBOUNCE_MS);
+        }
+        function flush(){if(previewTimer!==null)restartPreview(editPending);}
+        function update(id){
+            const el=$(id),value=el.type==='checkbox'?el.checked:el.tagName==='SELECT'||el.type==='color'?el.value:Number(el.value);
+            const edit=id==='size'||id==='opacity';
+            if(edit)cfg[endpoint()][id==='size'?2:3]=value;
+            else cfg[id]=value;
+            if(id==='duration')cfg.fitSlide=false;
+            if(id==='trailEnd'&&cfg.trailEnd==='fade'&&!cfg.linger)cfg.linger=20;
+            if(el.type==='range'){
+                control(id,value);schedulePreview(edit);
+            }else restartPreview(edit);
+        }
+        for(const id of [...keys,'size','opacity']){
+            const el=$(id);
+            if(el.type==='range')el.oninput=()=>update(id);
+            else el.onchange=()=>update(id);
+            if(el.type==='number')el.onkeydown=e=>{if(e.key==='Enter')el.blur();};
+        }
+        for(const id of ['start','end'])$(id).onclick=()=>{flush();side=id;editFrame();};
+        $('reverse').onclick=()=>{cfg.reverse=!cfg.reverse;side='start';restartPreview();};
+        function play(offset){
+            flush();editing=false;placement();showGuide();controller.restart(previewConfig());
+            if(offset>0)controller.play(offset);
+        }
+        $('timeline').oninput=e=>{
+            const t=Number(e.target.value);flush();editing=false;placement();showGuide();controller.seek(t);
+        };
+        $('runBtn').onclick=()=>{
+            flush();if(playing){controller.pause();return;}
+            play(editing||time>=endTime()?0:time);
+        };
+        $('restart').onclick=()=>play(0);
+        $('fit').onclick=()=>{cfg.fitSlide=true;restartPreview();};
+        function move(x,y){
+            const key=endpoint(),p=cfg[key];p[0]=x;p[1]=y;
+            if(cfg.points.length){
+                customRoute=true;cfg.points[key==='start'?0:cfg.points.length-1].splice(0,2,x,y);
+            }
+            if(cfg.path.length){
+                const i=key==='start'?0:cfg.path.length-2;
+                cfg.path[i]=x;cfg.path[i+1]=y;
+            }
+        }
+        $('center').onclick=()=>{move(.5,.5);restartPreview(true);};
+        function showGuide(){
+            const w=guide.width,h=guide.height;
+            ink.clearRect(0,0,w,h);
+            if(!ready||(!editing&&!tool)||tool==='cut')return;
+            const scale=w/Math.max(1,guide.getBoundingClientRect().width);
+            ink.save();ink.scale(scale,scale);
+            const nodes=tool==='points'?anchors:cfg.points;
+            const points=draft||(nodes.length>1?echoRoute({points:nodes},w,h).line:cfg.path);
+            const a=cfg[endpoint()],b=cfg[phase()?'start':'end'];
+            const path=tool==='points'&&nodes.length<2?[0,0]:points.length?points:[a[0],a[1],b[0],b[1]];
+            ink.lineJoin=ink.lineCap='round';ink.beginPath();
+            ink.moveTo(path[0]*w/scale,path[1]*h/scale);
+            for(let i=2;i<path.length;i+=2)ink.lineTo(path[i]*w/scale,path[i+1]*h/scale);
+            ink.strokeStyle='#08101cab';ink.lineWidth=5;ink.stroke();
+            ink.strokeStyle='#77ffe0';ink.lineWidth=2;ink.stroke();
+            const marker=(x,y,label,active)=>{
+                const a=x*w/scale,b=y*h/scale;
+                ink.beginPath();ink.arc(a,b,active?12:10,0,Math.PI*2);
+                ink.strokeStyle=active?'#a1fff1':'white';ink.lineWidth=2;
+                ink.fillStyle=active?'#087664':'#1c3049';ink.fill();ink.stroke();
+                ink.fillStyle='white';ink.font='bold 12px sans-serif';ink.textAlign='center';ink.textBaseline='middle';
+                ink.fillText(label,a,b);
+            };
+            if(tool==='points'){
+                anchors.forEach((point,i)=>marker(point[0],point[1],i+1,i===active));
+            }else if(draft){
+                marker(draft[0],draft[1],'A',true);
+                if(draft.length>=4)marker(draft.at(-2),draft.at(-1),'B',false);
+            }else{
+                marker(b[0],b[1],side==='start'?'B':'A',false);
+                marker(a[0],a[1],side==='start'?'A':'B',true);
+            }
+            ink.restore();
+        }
+        function queueGuide(){
+            if(guideFrame!==null)return;
+            guideFrame=requestAnimationFrame(()=>{
+                guideFrame=null;
+                if(disposed)return;
+                if(drag!==null&&!tool)editFrame();else showGuide();
             });
-        });
-
-        document.getElementById('blendMode').addEventListener('change', (e) => {
-            cfg.blendMode = e.target.value;
-            run();
-        });
-
-        document.getElementById('mirror').addEventListener('change', (e) => {
-            cfg.mirror = e.target.checked;
-            run();
-        });
-
-        run();
-        window.MakerAPI = {
-            onImageLoaded: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); }},
-            run: () => { if(typeof run === 'function') { run(); } else { window.runPreview && window.runPreview(); } },
+        }
+        function closeTool(){
+            clearTimeout(cutTimer);
+            tool='';drag=draft=null;restartPreview();
+            guide.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        function reversePoints(list){
+            return list.map((_,i)=>{
+                const j=list.length-1-i,p=list[j];
+                return [p[0],p[1],list[(j+list.length-1)%list.length][2],p[3]];
+            });
+        }
+        function pointFields(){
+            const current=anchors[active];
+            $('pointInfo').textContent=current?'Point '+(active+1)+' of '+anchors.length:'Choose a start';
+            $('speedAt').disabled=!current||active===anchors.length-1;
+            $('pauseAt').disabled=!current;
+            if(current){$('speedAt').value=current[2];$('pauseAt').value=current[3];}
+            $('resetPoints').disabled=!anchors.length;$('removePoint').disabled=!current;
+            $('pointsDone').disabled=anchors.length<2;
+            const leg=cfg.mode==='continuous'?cfg.period/2:
+                cfg.duration*(cfg.trailEnd==='fade'?1-cfg.linger/100:1)/(cfg.mode==='return'?2:1);
+            const pauses=anchors.reduce((sum,p)=>sum+p[3],0);
+            $('pointHint').textContent=pauses>leg*.8?'Pauses will be shortened to leave time to move.':
+                anchors.length===24?'24 points reached. Drag a point or delete one.':
+                anchors.length<2?'Choose at least two points. Done replaces the previous route.':
+                'Speed is relative. The full trip still fits the duration.';
+        }
+        $('points').onclick=()=>{
+            flush();tool='points';side='start';editing=false;
+            anchors=cfg.reverse?reversePoints(cfg.points):cfg.points.map(p=>p.slice());
+            active=anchors.length?0:-1;
+            controller.edit(cfg,phase());fields();layout();guide.focus();
+        };
+        $('speedAt').onchange=e=>{if(active>=0)anchors[active][2]=Number(e.target.value);};
+        $('pauseAt').onchange=e=>{
+            if(active>=0)anchors[active][3]=Math.max(0,Math.min(60,Number(e.target.value)||0));
+            pointFields();
+        };
+        $('removePoint').onclick=()=>{
+            if(active>=0)anchors.splice(active,1);
+            active=Math.min(active,anchors.length-1);pointFields();showGuide();
+        };
+        $('resetPoints').onclick=()=>{active=-1;anchors=[];pointFields();showGuide();};
+        $('pointsDone').onclick=()=>{
+            if(anchors.length<2)return;
+            cfg.points=cfg.reverse?reversePoints(anchors):anchors;
+            cfg.path=[];customRoute=true;
+            cfg.start.splice(0,2,cfg.points[0][0],cfg.points[0][1]);
+            cfg.end.splice(0,2,cfg.points.at(-1)[0],cfg.points.at(-1)[1]);
+            closeTool();
+        };
+        $('cancelPoints').onclick=closeTool;
+        function showCut(){
+            clearTimeout(cutTimer);
+            if(tool!=='cut'||!ready)return;
+            if(cut&&!cut.bits){
+                try{cut=controller.pick(cut);}
+                catch{
+                    $('cutHint').textContent='Could not read this image. Choose a local picture and try again.';
+                    $('cutDone').disabled=true;return;
+                }
+            }
+            if(cut){
+                const total=cut.w*cut.h;
+                $('cutDone').disabled=!cut.count||cut.count===total;
+                $('cutHint').textContent=!cut.count?'Choose an opaque background color.':
+                    cut.count===total?'All pixels matched. Restore and try a lower tolerance.':
+                    'Removed '+Math.round(100*cut.count/total)+'% of the picture. Adjust tolerance to refine the edge.';
+            }
+            pictureSize=controller.picture({...cfg,cutout:cut});
+            $('resetCut').disabled=!cut;
+            if(!cut)$('cutDone').disabled=false;
+            if(!cut)$('cutHint').textContent='Click the background to remove it. The original file stays unchanged.';
+        }
+        $('pickBackground').onclick=()=>{
+            flush();tool='cut';editing=false;cut=cfg.cutout?{...cfg.cutout}:null;
+            $('tolerance').value=cut?.tolerance??32;
+            fields();layout();showCut();guide.focus();
+        };
+        $('tolerance').oninput=()=>{
+            if(!cut)return;
+            cut={x:cut.x,y:cut.y,tolerance:Number($('tolerance').value)};
+            clearTimeout(cutTimer);cutTimer=setTimeout(showCut,PREVIEW_DEBOUNCE_MS);
+        };
+        $('resetCut').onclick=()=>{cut=null;showCut();};
+        $('cancelCut').onclick=closeTool;
+        $('cutDone').onclick=()=>{
+            showCut();
+            if($('cutDone').disabled)return;
+            cfg.cutout=cut;
+            closeTool();thumbnails();
+        };
+        $('path').onclick=()=>{
+            flush();tool='path';side='start';editing=false;
+            controller.edit(cfg,phase());fields();layout();guide.focus();
+        };
+        $('pathDone').onclick=closeTool;
+        $('clearPath').onclick=()=>{cfg.path=[];cfg.points=[];customRoute=false;fields();};
+        const unit=n=>Math.round(Math.max(0,Math.min(1,n))*10000)/10000;
+        function position(e){
+            const r=dragBounds||guide.getBoundingClientRect();
+            return [unit((e.clientX-r.left)/r.width),unit((e.clientY-r.top)/r.height)];
+        }
+        guide.onkeydown=e=>{
+            if(tool&&e.key==='Enter'){
+                if(tool==='points')$('pointsDone').click();
+                else if(tool==='cut')$('cutDone').click();
+                else closeTool();
+                return;
+            }
+            if(tool&&e.key==='Escape'){closeTool();return;}
+            if(!ready||tool||!e.key.startsWith('Arrow'))return;
+            e.preventDefault();flush();
+            const [x,y]=cfg[endpoint()],d=e.shiftKey ? .05 : .01;
+            move(unit(x+(e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0)),
+                unit(y+(e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0)));
+            editFrame();guide.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        function extend(e){
+            const [x,y]=position(e);
+            if(!tool){move(x,y);queueGuide();return;}
+            if(tool==='points'){
+                anchors[active].splice(0,2,unit(x+grabX),unit(y+grabY));queueGuide();return;
+            }
+            if(draft.length&&Math.hypot(draft.at(-2)-x,draft.at(-1)-y)<.004)return;
+            if(draft.length>=256)draft=draft.filter((_,i)=>i%4<2);
+            draft.push(x,y);queueGuide();
+        }
+        guide.onpointerdown=e=>{
+            if(!ready||!e.isPrimary||e.button!==0)return;
+            flush();controller.pause();
+            if(tool==='cut'){
+                const [x,y]=position(e);
+                const u=(x-.5)/pictureSize[0]+.5,v=(y-.5)/pictureSize[1]+.5;
+                if(u<0||v<0||u>1||v>1){$('cutHint').textContent='Click inside the picture.';return;}
+                cut={x:u,y:v,tolerance:Number($('tolerance').value)};showCut();return;
+            }
+            if(tool==='points'){
+                const [x,y]=position(e),r=guide.getBoundingClientRect();
+                const index=anchors.findIndex(p=>Math.hypot((p[0]-x)*r.width,(p[1]-y)*r.height)<14);
+                if(index<0&&anchors.length>=24)return;
+                active=index>=0?index:anchors.push([x,y,1,0])-1;
+                grabX=anchors[active][0]-x;grabY=anchors[active][1]-y;
+                dragBounds=r;pointFields();
+            }else if(tool)draft=[];
+            drag=e.pointerId;guide.setPointerCapture(drag);extend(e);
+        };
+        guide.onpointermove=e=>{if(drag===e.pointerId)extend(e);};
+        guide.onpointerup=e=>{
+            if(drag!==e.pointerId)return;
+            extend(e);drag=null;dragBounds=null;
+            if(!tool)editFrame();
+            else if(tool==='points'){pointFields();showGuide();return;}
+            else{
+                if(draft.length>=4){
+                    const line=[];
+                    if(cfg.reverse)for(let i=draft.length-2;i>=0;i-=2)line.push(draft[i],draft[i+1]);
+                    else line.push(...draft);
+                    cfg.points=[];customRoute=true;cfg.path=line;cfg.start.splice(0,2,line[0],line[1]);cfg.end.splice(0,2,line.at(-2),line.at(-1));
+                }
+                draft=null;fields();
+            }
+            guide.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        guide.onlostpointercapture=()=>{dragBounds=drag=draft=null;showGuide();};
+        $('choose').onclick=()=>$('img1Input').click();
+        $('library').onclick=()=>window.openMediaLibrary('img','img1');
+        $('export').hidden=window.parent!==window;
+        const observer=new ResizeObserver(layout);
+        observer.observe($('stage'));
+        if(background?.src){
+            $('reference').onload=()=>{
+                $('reference').hidden=false;
+                if(!cfg.stageRatio){cfg.stageRatio=ratio();restartPreview();}
+                layout();
+            };
+            $('reference').src=background.src;
+        }
+        function loadEditConfig(input={}){
+            savedImageRef=typeof input.imgSrc==='string'&&input.imgSrc.startsWith('img/')?input.imgSrc:'';
+            cfg=editGhost(input,foreground());
+            customRoute=!!(cfg.points.length||cfg.path.length);
+            if(!cfg.stageRatio)cfg.stageRatio=ratio();
+            legacy=!input.echoVersion&&cfg.preset==='ghost'?input:null;
+            durationBeforeLoop=0;side='start';drag=draft=null;tool='';
+            if(src===(window.img1Data||window.imgData))convertDrift();
+            restartPreview();
+        }
+        window.MakerAPI={
+            run:()=>restartPreview(),onImageLoaded:()=>restartPreview(),loadEditConfig,
+            optionalConfigKeys:['opacity','driftX','driftY','scalePulse','speed'],
             getExportJSON: () => {
-                const configObj = {
-                    imgSrc: `img/${window.imgName}`,
-                    driftX: cfg.driftX, driftY: cfg.driftY,
-                    scalePulse: cfg.scalePulse, speed: cfg.speed,
-                    opacity: cfg.opacity, blendMode: cfg.blendMode,
-                    mirror: cfg.mirror
-                };
-                return { engine: ENGINE, config: configObj };
+                const name=window.name1||window.imgName;
+                const imgSrc=name?(name.startsWith('img/')?name:'img/'+name):savedImageRef;
+                return {engine:ENGINE,...(cfg.echoVersion?{name:'Motion Trails & Echoes',maker:'effects/ghost-maker.html'}:{}),config:{...cfg,imgSrc}};
             }
         };
+        window.run=window.runPreview=()=>restartPreview();
+        window.addEventListener('pagehide',()=>{
+            disposed=true;previewRequest++;observer.disconnect();clearTimeout(previewTimer);clearTimeout(cutTimer);
+            if(guideFrame!==null)cancelAnimationFrame(guideFrame);
+            controller?.();
+        },{once:true});
+        restartPreview();
     </script>
-    <!-- GLOBAL MAKER ENGINE -->
     <script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

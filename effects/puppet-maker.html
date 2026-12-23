@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<title>Puppet &amp; Pose</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="studio/maker/maker-theme.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323;color:#f0f7ff}
+.sidebar{padding:14px;gap:12px;background:#122036;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+main{display:flex;flex-direction:column;gap:12px;padding:15px;min-width:0;min-height:0}
+h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+summary{cursor:pointer}summary::marker{color:#64e7db}
+.group{border:1px solid #314560;background:#0d192c;border-radius:11px;padding:12px}
+.row,.bar{display:flex;gap:7px;align-items:center}
+.row>*{flex:1;min-width:0}
+.bar{justify-content:space-between;flex-wrap:wrap}
+label,p{font-size:13px;color:#c8d5e7;line-height:1.4}
+label{align-items:center;margin:10px 0 4px;gap:6px}
+button,select,input{accent-color:#64e7db;font-family:inherit}
+button,select,input[type=number]{background:#192d49;border:1px solid #405778;border-radius:7px;padding:8px;color:#f4f8ff;font-size:13px;margin:0}
+button:hover:not(:disabled){background:#254875}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+button.run{background:#2260df;border-color:#508cff}
+:focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+select{width:auto;max-width:66%}
+input[type=number]{width:84px}
+input[type=range]{margin:0}
+input[type=color]{width:54px;height:30px;background:none;border:0;cursor:pointer}
+output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
+#presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+#presets button{display:grid;gap:5px;padding:4px 3px 6px;font-size:12px;min-width:0}
+.check{justify-content:flex-start;cursor:pointer}
+.check input{width:15px;height:15px;margin:0}
+#stage{flex:1;min-height:0;contain:size;border-radius:12px;background:#070e1c}
+#reference{position:absolute;width:97%;height:97%;object-fit:contain;pointer-events:none}
+#picture{position:relative;flex:none;max-width:97%;max-height:97%}
+#picture.grid{background:repeating-conic-gradient(#253245 0 25%,#1d2839 0 50%) 0 0/26px 26px}
+#cvs,#guide,#ghostView,#maskView{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none}
+#guide{touch-action:none;cursor:crosshair;outline-offset:3px}
+#help{text-align:center}
+#description,#timingHint{font-size:12px;margin-top:9px}
+#transport{display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
+#timeline{flex:1;width:auto;min-width:80px}
+#clock{font-size:12px;white-space:nowrap}
+#transport button,.bar button,#controls button,#empty button{width:auto}
+#controls{display:flex;gap:6px;flex-wrap:wrap}
+#warning{color:#ffd18b}
+#warning:empty{display:none}
+#presets{grid-template-columns:repeat(6,minmax(0,1fr))}
+#presets button{grid-column:span 2;place-items:center;padding:6px 1px;gap:3px}
+
+#presets svg{width:54px;height:32px}
+#overrideContainer1{overflow-wrap:anywhere}
+#imageGroup .row,#advanced .row,#sync .row,#routeTools{margin-top:8px}
+
+#advanced p,#sync p,#secondary p,#help{font-size:12px;margin-top:7px}
+#speech{width:100%;height:36px;margin-top:8px}
+#stopList{display:flex;align-items:center;gap:6px;overflow:auto;scrollbar-width:thin;padding:3px 1px;min-height:44px}
+#stopList button{flex:none;width:auto;font-size:12px;font-variant-numeric:tabular-nums}
+#stopList span{color:#a5c2df}
+#stopList button[aria-pressed=true] span{color:#8cebe1}
+#guide{user-select:none}
+#guide path{stroke-linecap:round;stroke-linejoin:round;fill:none}
+#guide text{font:600 12px 'Segoe UI',sans-serif}
+#guide:focus-visible{outline-offset:0}
+#empty{max-width:260px;padding:18px;text-align:center}
+#openImage{margin-top:12px}
+#routeTools button{padding:8px 3px}
+#help{margin:0;min-height:18px}
+#status{font-size:12px;max-width:70%;overflow-wrap:anywhere}
+#guide .pin{cursor:grab}
+#ghostView{position:absolute;inset:0;width:100%;height:100%;opacity:.28;pointer-events:none}
+#ghostLabel{font-size:12px;margin:0}
+#limb,#timingPanel{margin-top:10px;padding-top:9px;border-top:1px solid #30425a}
+#limb summary,#timingPanel summary{color:#9deae0}
+#limb .row,#templates .row{margin-top:8px}
+#limb p,#templates p,#timingPanel p,#mirrorHint{font-size:12px;line-height:1.45;margin-top:7px}
+#templates input,#templates select{max-width:100%;width:100%;padding:7px;border:1px solid #405778;border-radius:7px;color:#eff6ff;background:#192d49}
+#templates label{display:block}#templates input,#templates select{margin-top:5px}
+#protect{color:#ffb6bd}#protect[aria-pressed=true]{background:#542533;border-color:#ff7380}
+#jointAdd{color:#d2b8ff}
+#templateNote{color:#8cebe1}
+#guide.drag{cursor:grabbing}
+#presets svg{width:46px;height:29px}
+#tools button,#pins button,#route button,#maskTools button{padding:7px 4px;font-size:12px}
+#tools,#pins .row,#maskTools .row,#advanced button{margin-top:8px}
+#guide .joint{stroke:#fff;stroke-dasharray:4 4;stroke-width:1.5}
+#pins p,#maskTools p{margin-top:7px;font-size:12px}
+#tools{display:flex;gap:5px}
+#addFixed{color:#8dcaff}#addMove{color:#ffcd76}
+#record[aria-pressed=true]{color:#ffbac1;background:#542533;border-color:#ff7380}
+#stopList{min-height:36px}
+#stopList:empty{display:none}
+#guide text{pointer-events:none}
+#help{color:#bcd9ed}
+#maskView{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.45}
+#pinSelect{max-width:100%;width:100%;margin-top:9px}
+#title{display:flex;gap:8px;align-items:center}
+#editTip{font-size:12px;color:#ffdc98}
+@media(max-width:910px){body{grid-template-columns:272px minmax(0,1fr)}.sidebar,main{padding:9px;gap:8px}.group{padding:9px}button,select,#presets button{font-size:12px}#presets button{font-size:11px}#controls{gap:4px}}
+@media(max-width:630px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:56vh}#help,#previewTitle{display:none}#transport{padding:4px}}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+    <h2 id="title"><svg width="26" height="26" viewBox="0 0 32 32" stroke="#7cded6" stroke-width="2.6" fill="#102538"><path d="M5 23L16 14L26 20 23 5"/><circle cx="5" cy="23" r="4"/><circle cx="16" cy="14" r="4"/><circle cx="26" cy="20" r="4"/><circle cx="23" cy="5" r="3" fill="#ffd282"/></svg>Puppet &amp; Pose</h2>
+    <section class="group" id="imageGroup">
+        <input id="img1Input" type="file" accept="image/*" hidden>
+        <div class="row" style="margin:0"><button id="choose1">Choose picture</button><button id="library1">Library</button></div>
+        <div id="overrideContainer1"></div>
+    </section>
+    <section class="group" id="pins">
+        <div class="bar"><h3>Place pins</h3><button id="setup">Edit pins</button></div>
+        <p id="description">Drag the blue joint to the shoulder and the gold pin to the hand.</p>
+        <div id="tools"><button id="addFixed">+ Fixed</button><button id="addMove">+ Moving</button><button id="deletePin">Remove</button></div>
+        <select id="pinSelect" aria-label="Selected pin"></select>
+        <div id="movement">
+            <div id="presets"></div>
+            <p id="editTip"></p>
+        </div>
+        <p id="mirrorHint" hidden></p>
+        <details id="limb">
+            <summary>Smart joints &amp; pin motion</summary>
+            <div id="jointEdit">
+                <p id="jointHint"></p>
+                <div class="row"><button id="jointAdd">+ Smart joint</button><button id="jointFlip">Flip bend</button></div>
+                <label>Pin speed<select id="pinRate"><option value=".25">¼×</option><option value=".5">½×</option><option value=".75">¾×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+                <label>Pin delay (s)<input id="pinDelay" type="number" min="0" step="any" max="3600"></label>
+            </div>
+            <div class="row"><button id="mirror">Mirror movement</button></div>
+            <p id="mirrorNote"></p>
+        </details>
+    </section>
+    <section class="group">
+        <h3>Playback</h3>
+        <label>Play<select id="mode"><option value="once">Once</option><option value="repeat">Repeat</option><option value="pingpong">Ping-pong</option></select></label>
+        <label id="cycleRow">Cycle (s)<input id="cycle" type="number" min=".25" max="120" step="any"></label>
+        <label class="check" id="endRow"><input id="untilEnd" type="checkbox">Keep playing until slide ends</label>
+        <label class="check" id="loopRow"><input id="seamless" type="checkbox">Seamless loop</label>
+        <label id="durationRow">Duration (s)<input id="duration" type="number" min=".25" max="86400" step="any"></label>
+        <label>Delay (s)<input id="startDelay" type="number" min="0" max="86400" step="any"></label>
+        <label for="strength">Movement<output id="strengthValue"></output></label>
+        <input id="strength" type="range" min="0" max="150">
+        <details id="timingPanel">
+            <summary id="timingTitle">Pose timing</summary>
+            <label>Hold here (s)<input id="poseHold" type="number" min="0" max="120" step="any"></label>
+            <label id="travelRow">To next pose<select id="poseSpeed"><option value=".25">Very slow</option><option value=".5">Slow</option><option value="1">Normal</option><option value="2">Fast</option><option value="4">Very fast</option></select></label>
+            <p id="timingNote"></p>
+        </details>
+    </section>
+    <details id="maskTools" class="group"><summary>Smart Brush</summary>
+        <p>Paint the moving area in green, or leave it empty for the whole picture. Protect keeps red areas still. Erase and Clear affect both.</p>
+        <div class="row"><button id="paint">Paint</button><button id="protect">Protect</button><button id="erase">Erase</button><button id="clearMask">Clear</button></div>
+        <label class="check"><input type="checkbox" id="smart" checked>Follow color edges</label>
+        <label for="brushSize">Brush size<output id="brushValue">14%</output></label>
+        <input id="brushSize" type="range" min="3" max="50" value="14">
+        <button id="doneMask">Done</button>
+    </details>
+    <details id="sync" class="group"><summary>Sync to audio</summary>
+        <label class="check"><input type="checkbox" id="syncAudio">Follow audio</label>
+        <label id="trackRow">Track<select id="audioTrack"></select></label>
+        <label>React to<select id="responseMode"><option value="speech">Speech</option><option value="music">Music</option></select></label>
+        <p id="audioHint"></p>
+    </details>
+    <details id="advanced" class="group"><summary>Advanced settings</summary>
+        <div id="jointTools">
+            <label>Rotate around<select id="joint"></select></label>
+            <label for="angle">Pose rotation<output id="angleValue"></output></label>
+            <input id="angle" type="range" min="-180" max="180">
+            <label for="radius">Pin reach<output id="radiusValue"></output></label>
+            <input id="radius" type="range" min="8" max="100">
+        </div>
+        <label for="ease">Easing<output id="easeValue"></output></label>
+        <input id="ease" type="range" min="0" max="100">
+        <label for="flex">Flexibility<output id="flexValue"></output></label>
+        <input id="flex" type="range" min="0" max="100">
+        <label for="follow">Follow-through<output id="followValue"></output></label>
+        <input id="follow" type="range" min="0" max="100">
+        <p>Small movements work best on photos. For wider gestures, try a transparent picture.</p>
+        <button id="reset">Reset pose and pins</button>
+    </details>
+    <details class="group" id="templates"><summary>Puppet templates</summary>
+        <p>Save pins and motion on this device. Your current picture, audio and brush areas stay in place when you apply a template.</p>
+        <label>Template name<input id="templateName" type="text" maxlength="48" placeholder="My waving character"></label>
+        <button id="saveTemplate">Save template</button>
+        <label>Saved templates<select id="templateList"></select></label>
+        <div class="row"><button id="useTemplate">Apply</button><button id="deleteTemplate">Delete</button></div>
+        <p id="templateNote" role="status"></p>
+    </details>
+    <div id="export" hidden><input id="filename" type="hidden" value="puppet.json"><button id="downloadBtn">Download effect</button></div>
+</aside>
+<main>
+    <div class="bar"><strong id="previewTitle">Preview</strong><label id="ghostLabel" class="check"><input id="ghost" type="checkbox">Ghost preview</label><output id="status"></output></div>
+    <div id="stage" class="preview">
+        <img id="reference" alt="" hidden>
+        <div id="empty"><h3>Animate a picture</h3><p>Choose a picture, then place the pins on the part you want to move.</p><button id="openImage" class="run">Choose picture</button></div>
+        <div id="picture" hidden>
+            <canvas id="cvs"></canvas>
+            <canvas id="ghostView" hidden></canvas>
+            <canvas id="maskView" width="81" height="81" hidden></canvas>
+            <svg id="guide" tabindex="0" role="group" aria-label="Drag pins or move the selected pin with the arrow keys."></svg>
+        </div>
+    </div>
+    <p id="help"></p><p id="warning" role="status"></p>
+    <div id="transport" class="group">
+        <button id="restart" title="Play from the beginning" aria-label="Replay">↺</button>
+        <button class="run" id="runBtn">▶ Play</button>
+        <input type="range" id="timeline" min="0" max="6" step=".001" value="0" aria-label="Preview time"><output id="clock"></output>
+    </div>
+    <section class="group" id="route">
+        <div class="bar"><h3>Poses</h3>
+            <div id="controls"><button id="start">Start</button><button id="end">End</button><button id="reverse">Reverse</button>
+            <button id="addPose">+ Pose</button><button id="removePose">Remove</button><button id="record">● Record</button><button id="undo">Undo</button></div>
+        </div>
+        <div id="stopList" aria-label="Edit a pose"></div>
+    </section>
+</main>
+<script type="module">
+import { mount, puppetSettings, puppetSample, puppetTarget, puppetLength, puppetKey, PUPPET_MOVES } from './effects/puppet-engine.js';
+import { readAudioRhythm, localRhythmSource } from './effects/effect-media.js';
+const $=id=>document.getElementById(id),canvas=$('cvs'),guide=$('guide'),planner=!!window.PlannerEffectEngine;
+const params=new URLSearchParams(location.search),voice=+params.get('puppetSpeech'),slide=+params.get('soundSeconds');
+const fmt=n=>String(Math.round(n*1000)/1000),unit=n=>Math.max(0,Math.min(1,n));
+const notify=()=>document.dispatchEvent(new Event('change',{bubbles:true}));
+let cfg=puppetSettings({duration:voice?Math.min(voice+2,slide||86400):slide||6});
+let selected=1,pose=-1,tool='',drag,history=[],request=null,time=0,playing=false;
+let controller,source='',saved='',disposed=false,ready=false,resolveLoad,pending=Promise.resolve();
+let analysis,audio,tracks=[],message='',mask,protect,revision=0,sampleAt;
+const length=()=>cfg.untilEnd?Math.max(cfg.startDelay+.25,slide||window.PlannerEffectTiming?.slideSeconds||cfg.duration+cfg.startDelay):puppetLength(cfg)+cfg.startDelay;
+const pin=()=>cfg.pins[selected],last=()=>cfg.poses.length-1;
+const current=()=>cfg.poses[pose<0?last():pose][selected];
+const brushing=()=>tool==='paint'||tool==='erase'||tool==='protect';
+const track=()=>tracks.find(t=>t.key===cfg.audioTrack);
+const zero=()=>({x:0,y:0,a:0});
+const pinCount=()=>cfg.pins.reduce((n,p)=>n+1+(p.bend?1:0),0);
+const linked=p=>p?.mirror!==undefined;
+const timingIndex=()=>pose<0?0:pose;
+const defaultTiming=()=>({hold:0,speed:1});
+function oppositePivot(p){
+    const q=cfg.pins[p.joint];
+    return q?cfg.pins.findIndex(r=>r.fixed&&Math.abs(r.x-(1-q.x))<.001&&Math.abs(r.y-q.y)<.001):-1;
+}
+function extraFields(){
+    const p=pin(),count=pinCount(),follower=linked(p);
+    $('limb').hidden=!p||p.fixed;
+    $('jointEdit').hidden=follower;
+    $('mirrorHint').hidden=!follower;
+    $('jointAdd').setAttribute('aria-pressed',String(tool==='jointAdd'));
+    if(p&&!p.fixed){
+        const need=1+(p.bend?1:0)+(p.joint>=0&&oppositePivot(p)<0?1:0);
+        $('mirrorHint').textContent=follower?'Mirrors pin '+(p.mirror+1)+'. Edit that pin to change the gesture.':'';
+        $('mirror').textContent=follower?'Unlink movement':'Mirror movement';
+        $('mirror').disabled=!follower&&count+need>12;
+        $('mirrorNote').textContent=follower?'Drag the copy in Edit pins to fit the other side.':
+            count+need>12?'Remove a pin to make space for the mirrored copy.':'Adds a linked copy on the opposite side. You can reposition it in Edit pins.';
+        $('jointHint').textContent=p.bend?'Drag the purple joint in Edit pins. Drag the gold tip in a pose to bend the limb.':
+            p.joint<0?'Choose a fixed pin under Advanced settings → Rotate around.':'Choose Smart joint, then click the elbow or knee between the blue and gold pins.';
+        $('jointAdd').textContent=p.bend?'Remove joint':tool==='jointAdd'?'Cancel':'+ Smart joint';
+        $('jointAdd').disabled=p.joint<0||(!p.bend&&count>=12);
+        $('jointFlip').hidden=!p.bend;
+        $('pinRate').value=String(p.rate||1).replace(/^0\./,'.');
+        $('pinDelay').value=p.delay||0;
+    }
+    for(const id of ['addFixed','addMove'])$(id).disabled=count>=12;
+    $('loopRow').hidden=cfg.mode!=='repeat';$('seamless').checked=!!cfg.seamless;
+    const i=timingIndex(),timing=cfg.timing?.[i]||defaultTiming();
+    $('timingTitle').textContent='Pose timing · '+(i===0?'Start':i===last()?'End':String(i+1));
+    $('poseHold').value=timing.hold;
+    $('poseSpeed').value=String(timing.speed).replace(/^0\./,'.');
+    const closing=cfg.mode==='repeat'&&cfg.seamless;
+    $('travelRow').hidden=(i===last()&&!closing)||(last()===1&&!closing);
+    $('timingNote').textContent='Select a pose below the picture. Holds and relative speeds share the available time. Long holds shorten to fit.';
+    if(cfg.mode==='once'&&puppetLength(cfg)>cfg.duration)$('timingNote').textContent+=' Slow or delayed pins finish at '+fmt(puppetLength(cfg)+cfg.startDelay)+' s.';
+}
+$('jointAdd').onclick=()=>{
+    if(pin().bend){
+        remember();delete pin().bend;delete pin().flip;selectPose(-1);
+    }else{
+        tool=tool==='jointAdd'?'':'jointAdd';pose=-1;edit();
+    }
+    notify();
+};
+$('jointFlip').onclick=()=>{
+    remember();pin().flip=!pin().flip;selectPose(pose<0?last():pose);notify();
+};
+function detach(i){
+    const p=cfg.pins[i],src=cfg.pins[p.mirror];
+    for(const row of cfg.poses){
+        const k=row[p.mirror];row[i]={x:-k.x,y:k.y,a:-k.a};
+    }
+    if(src.rate)p.rate=src.rate;
+    if(src.delay)p.delay=src.delay;
+    p.move='custom';delete p.mirror;
+}
+$('mirror').onclick=()=>{
+    const p=pin();remember();
+    if(linked(p))detach(selected);
+    else{
+        let joint=oppositePivot(p);
+        const pivot=cfg.pins[p.joint];
+        if(pivot&&joint<0){
+            joint=cfg.pins.length;cfg.pins.push({fixed:true,x:1-pivot.x,y:pivot.y});
+            for(const row of cfg.poses)row.push(null);
+        }
+        const q={x:1-p.x,y:p.y,fixed:false,move:'custom',joint,radius:p.radius,mirror:selected};
+        if(p.bend)q.bend={x:1-p.bend.x,y:p.bend.y};
+        if(p.flip)q.flip=true;
+        selected=cfg.pins.length;cfg.pins.push(q);
+        for(const row of cfg.poses)row.push(zero());
+    }
+    selectPose(-1);notify();
+};
+for(const id of ['pinRate','pinDelay','poseHold','poseSpeed','seamless']){
+    $(id).onchange=e=>{
+        const el=e.target;
+        if(!el.checkValidity()||el.value===''){fields();return;}
+        remember();
+        if(id==='seamless')cfg.seamless=el.checked;
+        else if(id==='pinRate'||id==='pinDelay'){
+            const k=id==='pinRate'?'rate':'delay';
+            if(+el.value===(k==='rate'?1:0))delete pin()[k];else pin()[k]=+el.value;
+        }else{
+            cfg.timing??=cfg.poses.map(defaultTiming);
+            cfg.timing[timingIndex()][id==='poseHold'?'hold':'speed']=+el.value;
+        }
+        edit();
+    };
+}
+$('ghost').onchange=()=>{
+    if($('ghost').checked&&pose<=0)selectPose(last());else edit();
+};
+function ghost(){
+    const view=$('ghostView');
+    view.hidden=!$('ghost').checked||pose<=0||brushing();
+    if(view.hidden)return;
+    if(drag&&drag.ghostReady)return;
+    controller.update(cfg,(pose-1)/last());
+    if(view.width!==canvas.width||view.height!==canvas.height){
+        view.width=canvas.width;view.height=canvas.height;
+    }
+    const g=view.getContext('2d');g.clearRect(0,0,view.width,view.height);g.drawImage(canvas,0,0);
+    if(drag)drag.ghostReady=true;
+}
+
+// Store only normalized motion data. Images, rhythm maps and brush selections
+// belong to the destination slide and are never copied to the library.
+const libraryKey='movement.puppet.templates.v1';
+const templateKeys=['pins','poses','timing','preset','cycle','mode','seamless','untilEnd','strength','ease','flex','follow','duration','startDelay'];
+function motionOnly(input){
+    const s=puppetSettings(input),result={};
+    for(const k of templateKeys)if(Object.hasOwn(s,k))result[k]=s[k];
+    return result;
+}
+function templates(){
+    try{
+        const data=JSON.parse(localStorage.getItem(libraryKey)||'[]');
+        if(Array.isArray(data))return data.slice(0,24).filter(t=>typeof t?.name==='string'&&t.motion?.pins?.length&&Array.isArray(t.motion.poses));
+    }catch{}
+    return [];
+}
+function reloadTemplates(name){
+    const list=templates(),el=$('templateList');
+    el.replaceChildren(...list.map(t=>new Option(t.name,t.name)));
+    if(!list.length)el.add(new Option('No saved templates',''));
+    if(name)el.value=name;
+    $('useTemplate').disabled=$('deleteTemplate').disabled=!el.value;
+    $('deleteTemplate').textContent='Delete';
+}
+function storeTemplates(list,name){
+    try{
+        localStorage.setItem(libraryKey,JSON.stringify(list));
+        reloadTemplates(name);return true;
+    }catch{
+        $('templateNote').textContent='Local storage is unavailable or full. This slide is unchanged.';return false;
+    }
+}
+$('saveTemplate').onclick=()=>{
+    const name=$('templateName').value.trim(),list=templates(),note=$('templateNote');
+    if(!name){note.textContent='Enter a name for this template.';return;}
+    if(!cfg.pins.some(p=>!p.fixed)){note.textContent='Add a moving pin first.';return;}
+    if(list.some(t=>t.name.toLowerCase()===name.toLowerCase())){note.textContent='That name is taken. Choose another name.';return;}
+    if(list.length>=24){note.textContent='Remove a template before saving another.';return;}
+    list.push({name,motion:motionOnly(cfg)});
+    if(storeTemplates(list,name)){note.textContent='Saved on this device.';$('templateName').value='';}
+};
+$('useTemplate').onclick=()=>{
+    const t=templates().find(t=>t.name===$('templateList').value);
+    if(!t){reloadTemplates();return;}
+    remember();cancelAnalysis();
+    const motion=motionOnly(t.motion);
+    if(planner)motion.duration=cfg.duration;
+    cfg=puppetSettings({...cfg,timing:undefined,seamless:false,...motion});
+    selected=cfg.pins.findIndex(p=>!p.fixed);
+    $('templateNote').textContent='Drag the pins to fit this picture. Undo restores your previous setup.';
+    $('deleteTemplate').textContent='Delete';selectPose(-1);notify();
+};
+$('templateList').onchange=()=>{$('deleteTemplate').textContent='Delete';$('templateNote').textContent='';};
+$('deleteTemplate').onclick=()=>{
+    if($('deleteTemplate').textContent==='Delete'){$('deleteTemplate').textContent='Confirm delete';return;}
+    const name=$('templateList').value;
+    if(storeTemplates(templates().filter(t=>t.name!==name)))$('templateNote').textContent='Template deleted.';
+};
+reloadTemplates();
+
+function remember(){
+    history.push({cfg:puppetSettings(cfg),pose,selected});
+    if(history.length>18)history.shift();
+    $('undo').disabled=false;
+}
+function restore(state){
+    if(!state)return;
+    cancelAnalysis();({cfg,pose,selected}=state);mask=protect=null;tool='';edit();notify();
+}
+$('undo').onclick=()=>restore(history.pop());
+$('reset').onclick=()=>{
+    remember();cfg=puppetSettings({duration:cfg.duration,startDelay:cfg.startDelay});
+    selected=1;pose=-1;tool='';mask=protect=null;cancelAnalysis();edit();notify();
+};
+const icons={
+    wave:'M8 23Q26 -7 44 20M35 19L44 20 43 11',
+    nod:'M12 6Q41 4 32 24M26 16L32 24 41 18',
+    breathe:'M26 26V4M18 11L26 4 34 11M8 22Q26 15 44 22',
+    bounce:'M4 7Q16 43 26 14Q36 -8 46 21M39 18L46 21 47 14',
+    flap:'M4 7L26 24 48 7M4 18L26 24 48 18',
+    wag:'M7 26Q28 23 24 10T45 8M37 11L45 8 42 2'
+};
+for(const [id,p] of Object.entries(PUPPET_MOVES)){
+    const b=document.createElement('button');b.dataset.preset=id;
+    b.innerHTML='<svg viewBox="0 0 52 30" fill="none" stroke="#8cebe1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path d="'+icons[id]+'"/></svg>'+p.label;
+    b.onclick=()=>{
+        if(!pin()||pin().fixed)return;
+        remember();cfg.preset=id;cfg.cycle=p.cycle;applyMove(selected);
+        pose=last();tool='';edit();notify();
+    };
+    $('presets').append(b);
+}
+function applyMove(i){
+    const p=cfg.pins[i],move=PUPPET_MOVES[cfg.preset];
+    p.move=cfg.preset;
+    const pivot=cfg.pins[p.joint];
+    const angle=pivot&&move.angle?move.angle*(p.x<pivot.x?-1:1):0;
+    cfg.poses.forEach((row,k)=>{
+        const f=k/last();
+        row[i]=angle?{x:0,y:0,a:angle*f}:{x:move.dx*f,y:move.dy*f,a:0};
+    });
+}
+function display(at,running){
+    time=at;playing=running;
+    $('timeline').value=at;$('clock').textContent=fmt(at)+' / '+fmt(length())+' s';
+    $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+    if(!running)stopSound();
+}
+function fields(){
+    const p=pin(),fixed=!p||p.fixed||linked(p);
+    extraFields();
+    $('pinSelect').replaceChildren(...cfg.pins.map((q,i)=>new Option((q.fixed?'Fixed ':linked(q)?'Mirror ':'Moving ')+(i+1),i)));
+    $('pinSelect').value=selected;
+    $('movement').hidden=$('jointTools').hidden=fixed;
+    $('description').textContent=linked(p)?'Green pins follow their gold partner. Drag them in Edit pins to adjust their placement.':!cfg.pins.length?'Add a fixed joint, then a moving pin.':
+        fixed?'Blue pins hold the picture still. Select a gold pin to choose its movement.':
+        'Drag a blue pin to a joint and a gold pin to the part that moves.';
+    $('editTip').textContent='Presets replace this pin’s movement. Use Undo to go back.';
+    for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.preset===p?.move));
+    for(const id of ['mode','duration','cycle','startDelay','responseMode'])$(id).value=cfg[id];
+    $('untilEnd').checked=cfg.untilEnd;
+    $('cycleRow').hidden=$('endRow').hidden=cfg.mode==='once';
+    $('durationRow').hidden=cfg.untilEnd;
+    $('record').disabled=!ready||fixed;
+    $('deletePin').disabled=!p;
+    for(const id of ['paint','protect','erase','addFixed','addMove','record'])$(id).setAttribute('aria-pressed',String(tool===id));
+    $('setup').setAttribute('aria-pressed',String(pose===-1&&!tool));
+    $('start').setAttribute('aria-pressed',String(pose===0));
+    $('end').setAttribute('aria-pressed',String(pose===last()));
+    $('undo').disabled=!history.length;
+    $('removePose').disabled=last()<2||pose<0;
+    $('addPose').disabled=last()>=31;
+    $('stopList').replaceChildren();
+    if(last()>1)cfg.poses.forEach((row,i)=>{
+        const b=document.createElement('button');b.textContent=i===0?'Start':i===last()?'End':'Pose '+(i+1);
+        b.setAttribute('aria-pressed',String(pose===i));b.onclick=()=>selectPose(i);$('stopList').append(b);
+    });
+    if(!fixed){
+        const el=$('joint');el.replaceChildren(new Option('Pin itself',-1));
+        cfg.pins.forEach((q,i)=>{if(q.fixed)el.add(new Option('Fixed '+(i+1),i));});
+        el.value=p.joint;
+        $('radius').value=p.radius;$('angle').value=current().a;
+    }
+    for(const id of ['flex','ease','follow','strength'])$(id).value=cfg[id];
+    for(const id of ['angle','radius','flex','ease','follow','strength'])$(id+'Value').textContent=$(id).value+(id==='angle'?'°':'%');
+    $('syncAudio').checked=!!analysis||cfg.syncAudio;
+    $('syncAudio').disabled=!tracks.length&&!cfg.syncAudio;
+    $('trackRow').hidden=!tracks.length;
+    $('audioTrack').value=cfg.audioTrack;
+    $('audioHint').textContent=analysis?'Reading the local track…':message||(cfg.syncAudio?'Audio controls how far the pins move.':tracks.length?'Choose speech or music already on the slide.':'Add speech or music to the slide first.');
+    $('timeline').max=length();
+    for(const id of ['timeline','restart','runBtn'])$(id).disabled=!ready;
+    $('picture').hidden=!ready;$('empty').hidden=ready;$('openImage').hidden=planner;
+    $('picture').classList.toggle('grid',$('reference').hidden);
+    $('status').textContent=pose===-2?'Preview':tool==='record'?'Recording ready':brushing()?'Brush selection':pose===-1?'Place pins':pose===0?'Start pose':pose===last()?'End pose':'Pose '+(pose+1);
+    $('help').textContent=!ready?'':tool==='jointAdd'?'Click the elbow or knee on the picture.':tool==='protect'?'Brush over details to keep them still.':tool==='record'?'Drag the gold pin to record its movement. Release to finish.':
+        brushing()?'Brush over the area that should move. Choose Done when finished.':
+        tool?'Click the picture to place a pin.':pose===-2?'Choose Edit pins or a pose to make changes.':
+        pose<0?'Drag pins to position them. Choose End to change the movement.':'Drag a gold pin to change this pose. Use Advanced settings to rotate it.';
+    layout();
+}
+function layout(){
+    if(!ready)return;
+    const bg=$('reference');
+    let w=$('stage').clientWidth*.97,h=$('stage').clientHeight*.97;
+    if(!bg.hidden&&bg.naturalWidth){
+        const z=Math.min(w/bg.naturalWidth,h/bg.naturalHeight);
+        w=bg.naturalWidth*z;h=bg.naturalHeight*z;
+    }
+    const z=Math.min(w/canvas.width,h/canvas.height);
+    $('picture').style.width=canvas.width*z+'px';$('picture').style.height=canvas.height*z+'px';
+    overlay();
+}
+
+function point(i){
+    return pose<0?cfg.pins[i]:puppetSample(cfg,i,pose/last(),canvas.width,canvas.height);
+}
+function overlay(){
+    guide.replaceChildren();$('maskView').hidden=!brushing();
+    if(!ready||pose===-2)return;
+    const {width:w,height:h}=guide.getBoundingClientRect();
+    const add=(tag,attrs)=>{
+        const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+        for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+        guide.append(e);return e;
+    };
+    const p=pin();
+    if(p&&!p.fixed&&!brushing()){
+        const a=point(selected),j=cfg.pins[p.joint];
+        if(j){
+            const b=a.bend||a;
+            add('line',{x1:j.x*w,y1:j.y*h,x2:b.x*w,y2:b.y*h,class:'joint'});
+            if(a.bend)add('line',{x1:b.x*w,y1:b.y*h,x2:a.x*w,y2:a.y*h,class:'joint'});
+        }
+        if(pose>=0){
+            const path=cfg.poses.map((_,k)=>puppetSample(cfg,selected,k/last(),canvas.width,canvas.height));
+            add('path',{d:'M'+path.map(v=>v.x*w+' '+v.y*h).join('L'),stroke:'#ffe2a0','stroke-width':2,'stroke-dasharray':'4 5'});
+        }
+    }
+    cfg.pins.forEach((q,i)=>{
+        const pt=point(i),cx=unit(pt.x)*w,cy=unit(pt.y)*h;
+        if(pt.bend)add('circle',{cx:pt.bend.x*w,cy:pt.bend.y*h,r:9,fill:'#bf98ff',stroke:'#32195b','stroke-width':2,class:'pin'});
+        if(i===selected)add('circle',{cx,cy,r:16,fill:'none',stroke:'#fff','stroke-width':2});
+        add('circle',{cx,cy,r:11,fill:q.fixed?'#75c3ff':linked(q)?'#85f2d5':'#ffd077',stroke:'#11223e','stroke-width':2,class:'pin'});
+        add('text',{x:cx,y:cy+4,'text-anchor':'middle',fill:'#10213a'}).textContent=i+1;
+    });
+}
+function stopSound(){if(audio){audio.pause();audio.removeAttribute('src');audio=null;}}
+function pause(){controller?.pause();stopSound();display(time,false);}
+function paint(){
+    if(request!==null)cancelAnimationFrame(request);
+    request=null;
+    if(!ready||disposed)return;
+    ghost();
+    controller.update(cfg,pose<0?-1:pose/last(),pose===-2?sampleAt:undefined);
+    sampleAt=undefined;
+    overlay();
+}
+function queue(){if(request===null)request=requestAnimationFrame(paint);}
+function edit(){pause();if(pose===-2)pose=-1;fields();paint();}
+function selectPose(i){pose=i;tool='';edit();$('stopList').children[i]?.scrollIntoView({block:'nearest',inline:'nearest'});}
+function play(at=0,seek=false){
+    if(!ready)return;
+    pause();tool='';pose=-2;sampleAt=undefined;fields();paint();
+    if(seek){controller.seek(at);return;}
+    if(cfg.syncAudio&&track()){
+        const t=track();audio=new Audio(t.url);audio.loop=cfg.audioLoop;audio.volume=unit(t.volume??1);
+        audio.currentTime=cfg.audioLoop?at%cfg.rhythm.duration:at;
+        const local=audio;
+        audio.play().catch(()=>{if(audio===local)$('warning').textContent='Playing the saved rhythm without sound.';});
+    }
+    controller.play(at);
+}
+$('restart').onclick=()=>play();
+$('runBtn').onclick=()=>playing?pause():play(pose!==-2||time>=length()?0:time);
+$('timeline').oninput=e=>play(+e.target.value,true);
+$('setup').onclick=()=>selectPose(-1);
+$('start').onclick=()=>selectPose(0);
+$('end').onclick=()=>selectPose(last());
+$('reverse').onclick=()=>{
+    remember();cfg.poses.reverse();
+    if(cfg.timing){
+        const t=cfg.timing,n=t.length;
+        cfg.timing=t.map((_,i)=>({hold:t[n-1-i].hold,speed:t[(n-2-i+n)%n].speed}));
+    }
+    selectPose(0);notify();
+};
+$('addPose').onclick=()=>{
+    remember();const i=Math.max(0,Math.min(last()-1,pose));
+    const row=cfg.pins.map((p,j)=>p.fixed?null:puppetKey(cfg,j,(i+.5)/last()));
+    if(cfg.timing)cfg.timing.splice(i+1,0,{hold:0,speed:cfg.timing[i].speed});
+    cfg.poses.splice(i+1,0,row);selectPose(i+1);notify();
+};
+$('removePose').onclick=()=>{
+    remember();cfg.timing?.splice(pose,1);cfg.poses.splice(pose,1);selectPose(Math.min(pose,last()));notify();
+};
+$('pinSelect').onchange=e=>{selected=+e.target.value;tool='';edit();};
+$('deletePin').onclick=()=>{
+    remember();
+    cfg.pins.forEach((p,i)=>{if(p.mirror===selected)detach(i);});
+    cfg.pins.splice(selected,1);
+    for(const row of cfg.poses)row.splice(selected,1);
+    for(const p of cfg.pins){
+        if(p.mirror>selected)p.mirror--;
+        if(p.joint===selected){p.joint=-1;delete p.bend;delete p.flip;}
+        else if(p.joint>selected)p.joint--;
+    }
+    selected=Math.min(selected,cfg.pins.length-1);selectPose(-1);notify();
+};
+function newPin(p,fixed){
+    let joint=-1,distance=Infinity;
+    cfg.pins.forEach((q,i)=>{
+        const d=Math.hypot((p.x-q.x)*canvas.width,(p.y-q.y)*canvas.height);
+        if(q.fixed&&d<distance){joint=i;distance=d;}
+    });
+    selected=cfg.pins.length;
+    cfg.pins.push(fixed?{...p,fixed}:{...p,fixed,radius:48,joint});
+    for(const row of cfg.poses)row.push(fixed?null:zero());
+    if(!fixed)applyMove(selected);
+    tool='';
+}
+$('joint').onchange=e=>{remember();pin().joint=+e.target.value;if(pin().joint<0){delete pin().bend;delete pin().flip;}pin().move='custom';selectPose(pose<0?last():pose);};
+for(const id of ['strength','ease','flex','follow','radius','angle']){
+    const el=$(id);
+    el.onpointerdown=remember;
+    el.onkeydown=e=>{if(!e.repeat)remember();};
+    el.oninput=()=>{
+        const showMotion=id!=='angle'&&id!=='radius';
+        const previousPose=pose;
+        if(id==='angle'){if(pose<0)pose=last();current().a=+el.value;pin().move='custom';}
+        else if(id==='radius'){pin().radius=+el.value;if(pose<0)pose=last();}
+        else cfg[id]=+el.value;
+        if(showMotion){
+            pose=-2;
+            const travel=cfg.mode==='once'?cfg.duration:cfg.cycle*(cfg.mode==='pingpong'?.5:1);
+            const fraction=id==='strength'?.93:.32;
+            sampleAt=Math.min(length(),cfg.startDelay+travel*fraction);
+        }
+        if(playing||tool||previousPose!==pose){
+            tool='';pause();fields();
+        }
+        $(id+'Value').textContent=el.value+(id==='angle'?'°':'%');queue();
+    };
+}
+for(const id of ['cycle','duration','startDelay','mode','untilEnd','responseMode']){
+    $(id).onchange=e=>{
+        const el=e.target;
+        if(el.type==='number'&&(!el.value||!el.checkValidity())){fields();return;}
+        remember();cfg[id]=el.type==='number'?+el.value:el.type==='checkbox'?el.checked:el.value;
+        if(id==='mode')cfg.untilEnd=cfg.mode!=='once';
+        edit();
+    };
+}
+for(const id of ['addFixed','addMove','paint','protect','erase','record']){
+    $(id).onclick=()=>{
+        tool=tool===id?'':id;pose=tool==='record'?0:-1;
+        if(brushing())showMask();
+        edit();notify();
+    };
+}
+$('doneMask').onclick=()=>selectPose(-1);
+$('maskTools').ontoggle=()=>{if(!$('maskTools').open&&brushing())selectPose(-1);};
+$('brushSize').oninput=e=>$('brushValue').textContent=e.target.value+'%';
+$('clearMask').onclick=()=>{remember();cfg.mask=[];delete cfg.protect;mask=protect=null;showMask();edit();notify();};
+function showMask(){
+    function cells(rows){
+        return rows?.length?rows.map(row=>Array.from(row,Number)):Array.from({length:81},()=>Array(81).fill(0));
+    }
+    mask??=cells(cfg.mask);protect??=cells(cfg.protect);
+    const g=$('maskView').getContext('2d');
+    g.clearRect(0,0,81,81);
+    for(const layer of [mask,protect]){
+        g.fillStyle=layer===mask?'#36f5cf':'#ff445d';
+        for(let y=0;y<=80;y++)for(let x=0;x<=80;x++)if(layer[y][x])g.fillRect(x,y,1,1);
+    }
+}
+// Follow local color and opacity, flood-filling only connected cells under the brush.
+function dab(p){
+    const w=canvas.width,h=canvas.height,r=+$('brushSize').value*Math.min(w,h)/200;
+    const image=controller.source(),data=image?.data;
+    const smart=$('smart').checked&&tool!=='erase'&&data;
+    if(!data&&$('smart').checked)$('warning').textContent='Color sampling unavailable. Using a regular brush.';
+    const index=(x,y)=>4*(Math.round(y*(h-1)/80)*w+Math.round(x*(w-1)/80));
+    const x0=Math.round(p.x*80),y0=Math.round(p.y*80),seed=index(x0,y0);
+    const visited=new Set(),list=[y0*81+x0];
+    for(let k=0;k<list.length;k++){
+        const n=list[k];if(visited.has(n))continue;visited.add(n);
+        const x=n%81,y=Math.floor(n/81);
+        if(Math.hypot((x-x0)*w,(y-y0)*h)>80*r)continue;
+        if(smart){
+            const j=index(x,y);
+            if(Math.max(Math.abs(data[seed]-data[j]),Math.abs(data[seed+1]-data[j+1]),
+                Math.abs(data[seed+2]-data[j+2]),Math.abs(data[seed+3]-data[j+3]))>76)continue;
+        }
+        if(tool!=='protect')mask[y][x]=tool==='paint'?1:0;
+        protect[y][x]=tool==='protect'?1:0;
+        if(x)list.push(n-1);if(x<80)list.push(n+1);
+        if(y)list.push(n-81);if(y<80)list.push(n+81);
+    }
+}
+function stroke(p){
+    const prev=drag.last||p,count=Math.max(1,Math.ceil(Math.hypot(p.x-prev.x,p.y-prev.y)*80));
+    for(let i=1;i<=count;i++)dab({x:prev.x+(p.x-prev.x)*i/count,y:prev.y+(p.y-prev.y)*i/count});
+    drag.last=p;showMask();
+}
+function position(e){
+    const r=guide.getBoundingClientRect();
+    return {x:unit((e.clientX-r.left)/r.width),y:unit((e.clientY-r.top)/r.height)};
+}
+function move(p){
+    if(drag?.elbow){
+        if([cfg.pins[pin().joint],pin()].some(v=>Math.hypot((v.x-p.x)*canvas.width,(v.y-p.y)*canvas.height)<2))return;
+        pin().bend={x:p.x,y:p.y};
+    }
+    else if(pose<0)Object.assign(pin(),p);
+    else if(pin()&&!pin().fixed&&!linked(pin())){
+        const key=current(),q=puppetTarget(cfg,selected,key,canvas.width,canvas.height);
+        key.x=Math.max(-2,Math.min(2,key.x+p.x-q.x));
+        key.y=Math.max(-2,Math.min(2,key.y+p.y-q.y));pin().move='custom';
+    }
+    queue();
+}
+guide.onpointerdown=e=>{
+    if(e.button!==0||drag||!ready||pose===-2)return;
+    const p=position(e),r=guide.getBoundingClientRect();
+    let near=-1,distance=19,elbow=false;
+    cfg.pins.forEach((q,i)=>{
+        const a=point(i),d=Math.hypot((unit(a.x)-p.x)*r.width,(unit(a.y)-p.y)*r.height);
+        if(d<distance){distance=d;near=i;elbow=false;}
+        if(a.bend&&pose===-1&&!tool){
+            const b=Math.hypot((a.bend.x-p.x)*r.width,(a.bend.y-p.y)*r.height);
+            if(b<distance){distance=b;near=i;elbow=true;}
+        }
+    });
+    if(tool==='jointAdd'){
+        const root=cfg.pins[pin().joint];
+        if(!root||[pin(),root].some(v=>Math.hypot((p.x-v.x)*r.width,(p.y-v.y)*r.height)<10)){
+            $('help').textContent='Choose a bend point away from the blue and gold pins.';return;
+        }
+    }
+    if(tool==='record'&&(near<0||cfg.pins[near].fixed||linked(cfg.pins[near])))return;
+    if(!tool&&pose>=0&&linked(cfg.pins[near])){
+        selected=cfg.pins[near].mirror;fields();overlay();return;
+    }
+    if(!tool&&near<0)return;
+    remember();drag={id:e.pointerId};
+    if(brushing())stroke(p);
+    else{
+        if(tool==='addFixed'||tool==='addMove')newPin(p,tool==='addFixed');
+        else if(tool==='jointAdd'){
+            pin().bend={x:p.x,y:p.y};elbow=true;tool='';
+        }else selected=near;
+        drag.elbow=elbow;
+        const a=elbow?pin().bend:point(selected);
+        drag.dx=unit(a.x)-p.x;drag.dy=unit(a.y)-p.y;
+        if(tool==='record'){
+            drag.started=performance.now();drag.samples=[{x:a.x,y:a.y,t:0}];
+        }
+        fields();queue();
+    }
+    guide.setPointerCapture(e.pointerId);guide.classList.add('drag');
+};
+guide.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const p=position(e);
+    if(brushing()){stroke(p);return;}
+    p.x=unit(p.x+drag.dx);p.y=unit(p.y+drag.dy);
+    if(drag.samples){
+        const t=performance.now()-drag.started;
+        if(drag.samples.length>=512)drag.samples=drag.samples.filter((_,i)=>i%2===0);
+        drag.samples.push({...p,t});
+    }
+    move(p);
+};
+function recording(samples,ms){
+    const old=history.at(-1).cfg;pin().move='custom';
+    const n=Math.min(32,Math.max(old.poses.length,Math.ceil(ms/85)+1,Math.min(10,samples.length)));
+    let j=1;
+    delete cfg.timing;
+    cfg.poses=Array.from({length:n},(_,i)=>{
+        const f=i/(n-1),t=f*ms;
+        while(j<samples.length-1&&samples[j].t<t)j++;
+        const a=samples[j-1],b=samples[j],u=unit((t-a.t)/(b.t-a.t||1));
+        return cfg.pins.map((p,k)=>p.fixed?null:k===selected?
+            {x:a.x+(b.x-a.x)*u-p.x,y:a.y+(b.y-a.y)*u-p.y,a:0}:puppetKey(old,k,f));
+    });
+    if(cfg.mode==='once'&&!planner)cfg.duration=Math.min(120,Math.max(.25,ms/1000));
+    else cfg.cycle=Math.min(120,Math.max(.25,ms/1000*(cfg.mode==='pingpong'?2:1)));
+    pose=last();tool='';
+}
+function finish(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    const d=drag;drag=null;guide.classList.remove('drag');
+    if(e.type==='pointercancel'){restore(history.pop());return;}
+    if(brushing()){
+        cfg.mask=mask.some(row=>row.includes(1))?mask.map(row=>row.join('')):[];
+        if(protect.some(row=>row.includes(1)))cfg.protect=protect.map(row=>row.join(''));
+        else delete cfg.protect;
+    }
+    if(d.samples){
+        if(d.samples.length>1)recording(d.samples,performance.now()-d.started);
+        else tool='';
+    }
+    edit();notify();
+}
+guide.onpointerup=guide.onpointercancel=guide.onlostpointercapture=finish;
+guide.onkeydown=e=>{
+    if(e.key==='Escape'){
+        if(drag){drag=null;restore(history.pop());}
+        else selectPose(-1);
+        return;
+    }
+    const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!dir||!pin()||drag||pose===-2||brushing())return;
+    e.preventDefault();remember();
+    const a=point(selected),step=e.shiftKey?.03:.005;
+    move({x:unit(a.x+dir[0]*step),y:unit(a.y+dir[1]*step)});notify();
+};
+function cancelAnalysis(){analysis?.abort();analysis=null;message='';}
+function loadTracks(){
+    try{tracks=(window.PlannerAudioTracks||window.top?.getMakerAudioTracks?.()||[]).filter(t=>localRhythmSource(t.url));}
+    catch{tracks=[];}
+    if(!track()&&!cfg.syncAudio)cfg.audioTrack=tracks[0]?.key??0;
+    $('audioTrack').replaceChildren(...tracks.map(t=>new Option(t.label,t.key)));
+}
+async function sync(enabled,key){
+    pause();cancelAnalysis();remember();
+    cfg.audioTrack=key;cfg.syncAudio=false;delete cfg.rhythm;cfg.audioLoop=false;
+    const t=track();
+    if(!enabled||!t){edit();notify();return;}
+    const job=analysis=new AbortController();
+    edit();notify();
+    try{
+        const rhythm=await readAudioRhythm(t.url,job.signal);
+        if(job.signal.aborted||disposed)return;
+        if(!rhythm)throw Error('No audio');
+        cfg.rhythm=rhythm;cfg.syncAudio=true;cfg.audioLoop=!!t.loop;
+    }catch{
+        if(!job.signal.aborted)message='Audio could not be read. Playing the original motion.';
+    }finally{
+        if(analysis===job){analysis=null;edit();notify();}
+    }
+}
+$('syncAudio').onchange=e=>sync(e.target.checked,cfg.audioTrack);
+$('audioTrack').onchange=e=>{
+    const id=+e.target.value;cfg.responseMode=id===0?'speech':'music';
+    sync(true,id);
+};
+const observer=new ResizeObserver(layout);observer.observe($('stage'));
+function refresh(force=false){
+    if(disposed)return;
+    const src=window.img1Data||window.imgData||'';
+    if(controller&&source===src){if(force===true)edit();return;}
+    pause();cancelAnalysis();resolveLoad?.();resolveLoad=null;controller?.();controller=null;
+    const token=++revision;source=src;ready=false;pose=-1;tool='';drag=null;
+    $('warning').textContent='';fields();
+    if(!src)return;
+    pending=new Promise(resolve=>resolveLoad=resolve);
+    function complete(ok){
+        if(disposed||token!==revision)return;
+        ready=ok;resolveLoad?.();resolveLoad=null;
+        if(!ok)$('warning').textContent='Could not open the picture.';
+        fields();if(ready&&controller)paint();
+    }
+    controller=mount(canvas,canvas.getContext('2d',{willReadFrequently:true}),{...cfg,imgSrc:src,
+        puppetPreview:true,preloadedImages:window.PlannerEffectImages,onPuppetTime:display,
+        previewLength:length,onReady:()=>complete(true),onError:()=>complete(false)});
+    if(ready)paint();
+}
+$('choose1').onclick=$('openImage').onclick=()=>$('img1Input').click();
+$('library1').onclick=()=>window.openMediaLibrary('img','img1');
+$('export').hidden=window.parent!==window;
+try{
+    const background=window.top?.getMakerPreviewBackground?.();
+    if(background?.src){
+        $('reference').onload=()=>{$('reference').hidden=false;layout();};
+        $('reference').src=background.src;
+    }
+}catch{}
+function loadEditConfig(input={}){
+    cancelAnalysis();cfg=puppetSettings(input);saved=input.imgSrc||'';pose=-1;tool='';
+    history=[];mask=protect=null;selected=Math.max(0,cfg.pins.findIndex(p=>!p.fixed));loadTracks();refresh(true);
+}
+window.MakerAPI={
+    run:refresh,onImageLoaded:refresh,replay:()=>play(),loadEditConfig,optionalConfigKeys:['rhythm','protect','timing','seamless'],
+    get drawingLine(){return !!drag||tool==='record'||tool==='jointAdd';},
+    get analyzingAudio(){return !!analysis;},
+    async whenMatched(){while(resolveLoad)await pending;if(request!==null)paint();},
+    prepareExport(){
+        if(!ready)throw Error('Choose a picture first.');
+        if(analysis)throw Error('Wait for the audio to finish loading.');
+        if(drag||tool==='record'||tool==='jointAdd')throw Error('Finish placing the joint or recording, or press Escape.');
+        if(!cfg.pins.some(p=>!p.fixed))throw Error('Add a moving pin first.');
+        pause();
+    },
+    getExportJSON: () => {
+        const imgSrc=window.name1?'img/'+window.name1.replace(/^img\//,''):saved;
+        return {engine:'puppet',name:'Puppet & Pose',maker:'effects/puppet-maker.html',config:{...puppetSettings(cfg),imgSrc}};
+    }
+};
+window.run=window.runPreview=refresh;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+window.addEventListener('pagehide',()=>{
+    disposed=true;revision++;pause();cancelAnalysis();resolveLoad?.();resolveLoad=null;
+    if(request!==null)cancelAnimationFrame(request);observer.disconnect();controller?.();
+},{once:true});
+loadTracks();refresh();
+</script>
+<script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

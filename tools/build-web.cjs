@@ -22,7 +22,7 @@ function buildWeb(root = sourceRoot, destination = outputRoot) {
   }
   fs.rmSync(destination, { recursive: true, force: true });
   const upload = path.join(destination, 'upload');
-  const manifest = { format: 1, files: {}, expectations: {
+  const manifest = { format: 1, version: JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, files: {}, expectations: {
     config: '../app-config.php', privateData: 'private-data', examples: 'examples',
   } };
   for (const relative of files) {

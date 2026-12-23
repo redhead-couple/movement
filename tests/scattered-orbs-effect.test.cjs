@@ -60,8 +60,7 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
     }
   };
 
-  const source = fs.readFileSync(enginePath, 'utf8')
-    .replace(/\bexport\s+(?=(?:const|function)\b)/g, '')
+  const source = require('./helpers/effect-engine-source.cjs').loadEffectEngineSource(enginePath)
     + '\n;globalThis.__scatteredOrbs = {'
     + 'MAX_TOTAL_SURFACE_PIXELS, SPRITE_CELL_SIZE, SPRITE_VARIANT_COUNT, '
     + 'SPRITE_ATLAS_PIXELS, MAX_ANIMATED_PIXELS, TARGET_FPS, MAX_ORB_COUNT, '

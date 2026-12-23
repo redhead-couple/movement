@@ -1,7 +1,7 @@
 [
     {
         "Category": "Camera & Image",
-        "engines": "transform, zoom, blur"
+        "engines": "transform, zoom, blur, appear, depth, puppet"
     },
     {
         "Category": "Color & Light",
@@ -13,7 +13,7 @@
     },
     {
         "Category": "Reveals & Transitions",
-        "engines": "wipe, slide, morph"
+        "engines": "wipe, slide, morph, reveal"
     },
     {
         "Category": "Atmosphere & Emotion",
@@ -21,22 +21,22 @@
     },
     {
         "Category": "Focus & Emphasis",
-        "engines": "highlight, pulses, focus-formation"
+        "engines": "highlight, pulses, magnify"
     },
     {
         "Category": "Particles & Dispersion",
-        "engines": "scattered-idea, scattered-orbs"
+        "engines": "focus-formation, scattered-idea, scattered-orbs"
     },
     {
         "Category": "Paths & Guided Motion",
-        "engines": "diverge, route, cursor-move-and-click"
+        "engines": "diverge, route, travel, cursor-move-and-click"
     },
     {
         "Category": "Flow & Distortion",
-        "engines": "ripple, wave"
+        "engines": "ripple, wave, reflections"
     },
     {
         "Category": "Experimental",
-        "engines": "soft-glow"
+        "engines": "soft-glow, adding-items-into-area"
     }
 ]

@@ -1,0 +1,12 @@
+Movement offline depth estimation (editor only)
+
+Depth Anything V2 Small, Apache License 2.0 (LICENSE-2.0.txt)
+https://github.com/DepthAnything/Depth-Anything-V2
+Unmodified ONNX Community quantized model, saved here as depth-small.onnx
+https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx
+SHA-256 fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d
+
+ONNX Runtime Web 1.22.0, Microsoft Corporation, MIT (ORT-LICENSE.txt)
+https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.22.0.tgz
+dist/ort.wasm.min.mjs, dist/ort-wasm-simd-threaded.mjs and
+dist/ort-wasm-simd-threaded.wasm. See ThirdPartyNotices.txt.

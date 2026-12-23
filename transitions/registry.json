@@ -1,7 +1,7 @@
 [
     {
         "Category": "Wipes",
-        "engines": "soft-wipe, split-wipe"
+        "engines": "soft-wipe, split-wipe, wipe-compare"
     },
     {
         "Category": "Reveals",
@@ -9,7 +9,7 @@
     },
     {
         "Category": "Cinematic",
-        "engines": "blur-crossfade, light-sweep"
+        "engines": "blur-crossfade, light-sweep, slide-push"
     },
     {
         "Category": "Experimental",

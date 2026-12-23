@@ -68,7 +68,7 @@ function loadEngineHarness({ hidden = false, reducedMotion = false } = {}) {
   const source = loadEffectEngineSource(enginePath)
     + '\n;globalThis.__cursorEffect = {'
     + 'MAX_TOTAL_SURFACE_PIXELS, CURSOR_ATLAS_PIXELS, MAX_ANIMATED_PIXELS, TARGET_FPS, '
-    + 'MAX_REPEATED_OBJECTS, DEFAULTS, normalizeConfig, calculateCappedSize, mount};';
+    + 'MAX_REPEATED_OBJECTS, DEFAULTS, normalizeConfig, cursorPlan, cursorAt, calculateCappedSize, mount};';
   const sandbox = {
     Image: FakeImage,
     Math, Number, Object,
@@ -280,6 +280,89 @@ test('large and missing media, stale loads, replay, reduced motion, and two inst
   reduced();
 });
 
+test('new actions use eased curves, proportional timing and recorded paths',()=>{
+  const {api:{cursorPlan,cursorAt}}=loadEngineHarness();
+  const manual=cursorPlan({duration:8,startPosition:{x:.1,y:.4},
+    actions:[{x:.9,y:.4,type:'hover'},{x:.85,y:.6,type:'right'}]});
+  const mid=cursorAt(manual,manual.steps[0].at/2);
+  assert.equal(mid.x,.5);
+  assert.ok(mid.y>.4,'natural movement curves');
+  assert.equal(cursorAt(manual,manual.steps[0].at+.05).down,false);
+  assert.equal(cursorAt(manual,manual.steps[1].at+.05).down,true);
+  assert.ok(Math.abs(manual.steps[1].end-8)<1e-9);
+  assert.equal(cursorAt(manual,8).alpha,0);
+
+  const saved={duration:4,startPosition:{x:.1,y:.2},disappearAfterClick:false,
+    actions:[{x:.6,y:.7,travel:1,hold:1,type:'double',gap:.2,path:[[.5,.4,.3]]},
+      {type:'drag',travel:.5,hold:1.5,x:.7,y:.75,to:{x:.9,y:.1},dragPath:[[.5,.5,.5]]}]};
+  const plan=cursorPlan(saved);
+  assert.equal(cursorAt(plan,.5).x,.4);
+  assert.equal(plan.steps[0].second,1.2);
+  assert.equal(cursorAt(plan,1.25).down,true);
+  assert.equal(cursorAt(plan,3.25).x,.5);
+  assert.equal(cursorAt(plan,3.25).down,true);
+  assert.equal(cursorAt(plan,4).alpha,1);
+  assert.equal(cursorAt(plan,4).x,.9);
+  const fit=cursorPlan({...saved,plannerDuration:10});
+  assert.equal(fit.steps[1].end,10);
+  assert.equal(cursorAt(fit,3.25*2.5).x,.5);
+});
+
+test('visible pauses, transitions, hand switches and movement bends use one clock',()=>{
+  const {api:{cursorPlan,cursorAt}}=loadEngineHarness();
+  const cfg={duration:8,startDelay:1,pauseBefore:2,pauseAfter:1,autoPointer:true,
+    startPosition:{x:.1,y:.3},actions:[{type:'click',x:.9,y:.3,curve:{x:.5,y:.7}}]};
+  const plan=cursorPlan(cfg),s=plan.steps[0];
+  assert.equal(s.begin,2);
+  assert.equal(s.end,6.75);
+  assert.equal(cursorAt(plan,0).alpha,1);
+  assert.equal(cursorAt(plan,1.9).x,.1);
+  assert.equal(cursorAt(plan,1.9).hand,false);
+  assert.ok(Math.abs(cursorAt(plan,(s.at+s.begin)/2).y-.7)<1e-6);
+  assert.equal(cursorAt(plan,s.at-.1).hand,true);
+  assert.equal(cursorAt(plan,s.at+.1).hand,true);
+  assert.equal(cursorAt(plan,7.5).hand,false);
+  assert.equal(cursorAt(plan,7.5).x,.9);
+  assert.equal(cursorAt(plan,7.5).alpha,1);
+  assert.equal(cursorAt(plan,7.875).alpha,.5);
+  assert.equal(cursorAt(plan,8).alpha,0);
+  const pop=cursorPlan({...cfg,entrance:'pop',exit:'pop'});
+  assert.equal(cursorAt(pop,0).size,0);
+  assert.ok(cursorAt(pop,.15).size>1);
+  assert.ok(cursorAt(pop,7.985).size<1);
+  const instant=cursorPlan({...cfg,entrance:'fade',exit:'instant'});
+  assert.equal(cursorAt(instant,.125).alpha,.5);
+  assert.equal(cursorAt(instant,7.99).alpha,1);
+  assert.equal(cursorAt(instant,8).alpha,0);
+  const keep=cursorPlan({...cfg,disappearAfterClick:false});
+  assert.equal(cursorAt(keep,8).alpha,1);
+  const constrained=cursorPlan({...cfg,plannerDuration:3,pauseBefore:20,pauseAfter:20});
+  assert.ok(constrained.steps[0].at>constrained.pauseBefore && constrained.steps[0].end<3);
+  const drag=cursorPlan({...cfg,actions:[{type:'drag',x:.5,y:.2,to:{x:.9,y:.2},dragCurve:{x:.7,y:.75}}]});
+  const d=drag.steps[0];
+  assert.equal(cursorAt(drag,(d.at+d.end)/2).y,.75);
+});
+
+test('sequences bound imported actions and keep foreground frames transparent outside the pointer',()=>{
+  const h=loadEngineHarness();
+  const cfg={actions:Array(150).fill({type:'hold',x:.8,y:.4,path:Array.from({length:300},(_,i)=>[(i+1)/301,1,-1])}),
+    duration:6,layerPlacement:'foreground',startDelay:0,slideBackgroundImage:{width:1920,height:1080}};
+  const plan=h.api.cursorPlan(cfg);
+  assert.equal(plan.steps.length,120);
+  assert.equal(plan.steps[0].path.length,240);
+  assert.equal(plan.steps[0].path[0][2],0);
+  assert.equal(h.api.cursorAt(plan,plan.steps[0].at+.001).down,true);
+  const ctx=createContextRecorder(),canvas={};
+  const dispose=h.api.mount(canvas,ctx,cfg);
+  h.fireFrame(40);
+  assert.ok(ctx.drawCalls.length);
+  assert.ok(ctx.drawCalls.every(call=>call.length===9),'foreground must not repaint the slide background');
+  h.fireFrame(6100);
+  assert.equal(h.animationFrames.size,0);
+  dispose();dispose();
+  assert.equal(h.listeners.size,0);
+});
+
 test('maker controls, debounced preview, and behavioral edit restoration match engine defaults', () => {
   const maker = fs.readFileSync(makerPath, 'utf8');
   const { api } = loadEngineHarness();
@@ -296,11 +379,12 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
       assert.match(input[0], new RegExp(`${attribute}=["']${values[index].replace('.', '\\.')}["']`));
     }
   }
-  for (const id of ['highlightColor', 'disappearAfterClick', 'startMarker', 'clickMarker', 'runBtn']) {
+  for (const id of ['highlightColor', 'disappearAfterClick', 'pins', 'order', 'actionType', 'record', 'runBtn']) {
     assert.match(maker, new RegExp(`id=["']${id}["']`));
   }
-  assert.match(maker, /Positions are saved as percentages/);
-  assert.match(maker, /const PREVIEW_DEBOUNCE_MS = 140/);
+  assert.match(maker, /btn.id='startMarker'/);
+  assert.match(maker, /btn.id='clickMarker'/);
+  assert.match(maker, /PREVIEW_DEBOUNCE_MS=140/);
   assert.match(maker, /if \(!controller\) controller = mount/);
   assert.match(maker, /controller\.restart\(previewConfig\(\)\)/);
   assert.match(maker, /if \(request !== previewRequest\) return/);
@@ -309,6 +393,10 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
   function element(id) {
     const target = {
       id, value: '', checked: false, textContent: '', style: {},
+      children: [], dataset: {}, clientWidth: 800, clientHeight: 450,
+      firstElementChild: {setAttribute(){}}, setAttribute() {},
+      appendChild(child) { this.children.push(child); },
+      replaceChildren(...children) { this.children=children; },
       classList: { toggle() {} },
       addEventListener() {}, setPointerCapture() {}, releasePointerCapture() {},
       getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 450 }; }
@@ -326,6 +414,7 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
   const previewCalls = [];
   function mountStub(_canvas, _ctx, config) {
     const controller = () => {};
+    controller.paint = () => {};
     controller.restart = next => previewCalls.push(next);
     previewCalls.push(config);
     return controller;
@@ -340,7 +429,10 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
     MAX_TOTAL_SURFACE_PIXELS: api.MAX_TOTAL_SURFACE_PIXELS,
     mount: mountStub,
     normalizeConfig: api.normalizeConfig,
-    document: { getElementById: id => elements.get(id) || null },
+    cursorPlan: api.cursorPlan, location: {search:''}, URLSearchParams,
+    ResizeObserver: class { observe(){} disconnect(){} }, cancelAnimationFrame(){},
+    document: { getElementById: id => elements.get(id) || element(id), createElement:element,
+      addEventListener(){},querySelectorAll(){return []} },
     window: makerWindow,
     setTimeout: () => 1,
     clearTimeout() {},
@@ -424,4 +516,25 @@ test('PHP portable exporter inlines Cursor Move and Click without module syntax'
   });
   assert.equal(result.status, 0, `PHP portable test failed.\n${result.stdout}\n${result.stderr}`);
   assert.match(result.stdout, /CURSOR_MOVE_AND_CLICK_PHP_PORTABLE_OK/);
+});
+
+test('Cursor & Actions gestures, large images and portable playback without network access', {
+    skip: process.env.MOVEMENT_TEST_CURSOR_BROWSER !== '1'
+}, () => {
+    const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE;
+    const result = spawnSync(require('electron'), [path.join(__dirname, 'fixtures/cursor-actions-browser.cjs')],
+        {env, encoding:'utf8', windowsHide:true, timeout:45000});
+    assert.equal(result.status,0,result.stdout+result.stderr);
+    assert.match(result.stdout,/CURSOR_OFFLINE_OK/);
+});
+
+test('Cursor & Actions opens in the desktop hub, uses slide length plus two seconds and reopens after Apply', {
+    skip:process.env.MOVEMENT_TEST_CURSOR_BROWSER!=='1'
+},()=>{
+    const fixture=path.join(require('node:os').tmpdir(),'movement-cursor-'+Date.now());
+    const env={...process.env,MOVEMENT_CURSOR_FIXTURE:fixture};delete env.ELECTRON_RUN_AS_NODE;
+    const result=spawnSync(require('electron'),[path.join(__dirname,'fixtures/cursor-actions-hub.cjs')],
+        {env,encoding:'utf8',windowsHide:true,timeout:60000});
+    assert.equal(result.status,0,result.stdout+result.stderr);
+    assert.match(result.stdout,/CURSOR_HUB_OK/);
 });

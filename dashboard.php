@@ -257,7 +257,7 @@ usort($projects, function ($a, $b) {
                     <?php foreach ($projects as $project): ?>
                         <?php
                         $projectSlug = rawurlencode($project['slug']);
-                        $playUrl = $project['webDir'];
+                        $playUrl = $project['webDir'] . '&fromLibrary=1';
                         $editUrl = '/edit/' . $projectSlug . '/';
                         $description = $project['description'] !== ''
                             ? $project['description']

@@ -80,6 +80,7 @@
             margin-bottom: 4px;
         }
 
+        .effect-btn[hidden] { display: none; }
         .effect-btn {
             display: block;
             width: 100%;
@@ -246,6 +247,33 @@
         });
 
         function cleanName(filename) {
+            if (filename === 'wipe') return 'Wipe & Compare';
+            if (filename === 'slide') return 'Slide & Push';
+            if (filename === 'slideshow') return 'Photo Story';
+            if (filename === 'puppet') return 'Puppet & Pose';
+            if (filename === 'magnify') return 'Magnify & Explore';
+            if (filename === 'highlight') return 'Draw & Annotate';
+            if (filename === 'appear') return 'Appear & Disappear';
+            if (filename === 'depth') return 'Depth & Parallax';
+            if (filename === 'pulses') return 'Pulse & Rhythm';
+            if (filename === 'focus-formation') return 'Particles & Energy';
+            if (filename === 'diverge') return 'Split & Join';
+            if (filename === 'scattered-orbs') return 'Scattered Orbs (original)';
+            if (filename === 'flash') return 'Light Sweeps & Flares';
+            if (filename === 'reflections') return 'Reflections & Mirrors';
+            if (filename === 'reveal') return 'Reveal & Hide';
+            if (filename === 'rain') return 'Weather & Atmosphere';
+            if (filename === 'affection') return 'Magic & Celebration';
+            if (filename === 'scattered-idea') return 'Assemble & Scatter';
+            if (filename === 'color-spread') return 'Color & Mood';
+            if (filename === 'darken') return 'Spotlight & Shadows';
+            if (filename === 'ghost') return 'Motion Trails & Echoes';
+            if (filename === 'travel') return 'Travel & Routes';
+            if (filename === 'route') return 'Symbols & Expressions';
+            if (filename === 'cursor-move-and-click') return 'Cursor & Actions';
+            if (filename === 'wave') return 'Wind & Flow';
+            if (filename === 'soft-glow') return 'Glow & Light';
+            if (filename === 'adding-items-into-area') return 'Count & Calculate';
             // "effects/wipe-maker.html" -> "Wipe"
             return filename
                 .split('/')
@@ -279,6 +307,8 @@
 
                     const btn = document.createElement('button');
                     btn.className = 'effect-btn';
+                    // Keep the legacy engine registered for edit, playback and export.
+                    if (engine === 'scattered-orbs') btn.hidden = true;
                     btn.textContent = cleanName(engine);
 
                     btn.addEventListener('click', () => {
@@ -292,10 +322,86 @@
             });
         }
 
-        function loadEffect(url, activeBtn) {
+        async function loadEffect(url, activeBtn) {
             // 1. Update Visuals
             document.querySelectorAll('.effect-btn').forEach(b => b.classList.remove('active'));
             activeBtn.classList.add('active');
+            if (url === '/effects/scattered-orbs-maker.html' && new URLSearchParams(location.search).get('mode') === 'edit') {
+                activeBtn.hidden = false;
+            }
+
+            const makerUrl = new URL(url + window.location.search, window.location.href);
+            // Only load legacy settings when reopening the corresponding maker.
+            const selectedEngine = url.split('/').pop().replace('-maker.html', '');
+            if (['focus-formation', 'diverge', 'wipe', 'slide', 'slideshow', 'puppet','magnify'].includes(selectedEngine) && makerUrl.searchParams.get('mode') === 'edit') {
+                try {
+                    const saved = JSON.parse(sessionStorage.getItem('effectEditData') || 'null');
+                    if (saved?.engine !== selectedEngine) makerUrl.searchParams.delete('mode');
+                } catch { makerUrl.searchParams.delete('mode'); }
+            }
+            const durationSource = {
+                '/effects/slideshow-maker.html': 'getFullSlideDuration',
+                '/effects/puppet-maker.html': 'getFullSlideDuration',
+                '/effects/magnify-maker.html': 'getFullSlideDuration',
+                '/effects/appear-maker.html': 'getBlurSlideDuration',
+                '/effects/reveal-maker.html': 'getBlurSlideDuration',
+                '/effects/rain-maker.html': 'getFullSlideDuration',
+                '/effects/affection-maker.html': 'getFullSlideDuration',
+                '/effects/scattered-idea-maker.html': 'getFullSlideDuration',
+                '/effects/color-spread-maker.html': 'getFullSlideDuration',
+                '/effects/darken-maker.html': 'getFullSlideDuration',
+                '/effects/ghost-maker.html': 'getFullSlideDuration',
+                '/effects/travel-maker.html': 'getFullSlideDuration',
+                '/effects/depth-maker.html': 'getFullSlideDuration',
+                '/effects/pulses-maker.html': 'getFullSlideDuration',
+                '/effects/focus-formation-maker.html': 'getFullSlideDuration',
+                '/effects/flash-maker.html': 'getFullSlideDuration',
+                '/effects/reflections-maker.html': 'getFullSlideDuration',
+                '/effects/route-maker.html': 'getFullSlideDuration',
+                '/effects/blur-maker.html': 'getBlurSlideDuration',
+                '/effects/frame-animation-maker.html': 'getFrameSpeechDuration',
+                '/effects/sequencer-maker.html': 'getFrameSpeechDuration',
+                '/effects/cursor-move-and-click-maker.html': 'getFrameSpeechDuration',
+                '/effects/ripple-maker.html': 'getFrameSpeechDuration',
+                '/effects/wave-maker.html': 'getFrameSpeechDuration',
+                '/effects/soft-glow-maker.html': 'getFrameSpeechDuration',
+                '/effects/adding-items-into-area-maker.html': 'getCountLessonDuration',
+                '/effects/highlight-maker.html': 'getFrameSpeechDuration',
+                '/effects/zoom-maker.html': 'getSlideSoundDuration'
+            }[url];
+            const needsSlideLength = ['/effects/puppet-maker.html', '/effects/magnify-maker.html', '/effects/slideshow-maker.html', '/effects/appear-maker.html', '/effects/reveal-maker.html',
+                '/effects/rain-maker.html', '/effects/affection-maker.html', '/effects/scattered-idea-maker.html',
+                '/effects/pulses-maker.html',
+                '/effects/focus-formation-maker.html',
+                '/effects/flash-maker.html',
+                '/effects/reflections-maker.html',
+                '/effects/color-spread-maker.html', '/effects/depth-maker.html', '/effects/travel-maker.html', '/effects/route-maker.html', '/effects/ghost-maker.html', '/effects/darken-maker.html'].includes(url);
+            if (durationSource && (makerUrl.searchParams.get('mode') !== 'edit' || needsSlideLength || durationSource === 'getCountLessonDuration') && window.frameElement) {
+                frame.style.display = 'none';
+                document.getElementById('globalApplyBtn').style.display = 'none';
+                const seconds = await window.parent[durationSource]?.();
+                const speechKey = {
+                    '/effects/slideshow-maker.html': 'storySpeech',
+                    '/effects/puppet-maker.html': 'puppetSpeech',
+                    '/effects/magnify-maker.html': 'lensSpeech',
+                    '/effects/depth-maker.html': 'depthSpeech',
+                    '/effects/travel-maker.html': 'travelSpeech',
+                    '/effects/pulses-maker.html': 'pulsesSpeech',
+                    '/effects/focus-formation-maker.html': 'energySpeech',
+                    '/effects/flash-maker.html': 'flashSpeech',
+                    '/effects/reflections-maker.html': 'reflectionsSpeech'
+                }[url];
+                if (speechKey) {
+                    const speech = await window.parent.getCountNarrationDuration?.();
+                    if (Number.isFinite(speech) && speech > 0) makerUrl.searchParams.set(speechKey, speech);
+                }
+                if (durationSource === 'getCountLessonDuration') {
+                    const narration = await window.parent.getCountNarrationDuration?.();
+                    if (Number.isFinite(narration) && narration > 0) makerUrl.searchParams.set('countNarration', narration);
+                }
+                if (!activeBtn.classList.contains('active')) return;
+                if (Number.isFinite(seconds) && seconds > 0) makerUrl.searchParams.set('soundSeconds', seconds);
+            }
 
             // 2. Hide Welcome, Show Frame and Header Button
             welcome.style.display = 'none';
@@ -303,7 +409,7 @@
             document.getElementById('globalApplyBtn').style.display = 'block';
 
             // 3. Load URL with inherited query params (e.g. ?img=bg.jpg)
-            frame.src = url + window.location.search;
+            frame.src = makerUrl.href;
         }
 
         async function runSmokeCheck() {
@@ -471,6 +577,7 @@
             // Only explicitly forward valid effect objects.
             // Browser extensions constantly fire random postMessage events that would otherwise crash the relay.
             if (!event.data || !event.data.engine) return;
+            if (event.data.exercises && event.source !== frame.contentWindow) return;
 
             // Forward the effect definition up to the main json-maker.php window
             if (window.parent && window.parent !== window) {

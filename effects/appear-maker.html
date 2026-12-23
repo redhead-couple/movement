@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <base href="../">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Appear &amp; Disappear</title>
+    <link rel="stylesheet" href="studio/maker/maker-theme.css">
+    <style>
+        *{box-sizing:border-box}
+        [hidden]{display:none!important}
+        body{grid-template-columns:clamp(266px,27vw,320px) minmax(0,1fr);background:#0b1322;font:14px "Segoe UI",sans-serif}
+        .sidebar{background:#142034;padding:14px;gap:10px;scrollbar-color:#445773 transparent;scrollbar-width:thin}
+        h2,h3,p{margin:0}
+        h2{font-size:19px}
+        h3,summary{font-size:14px;font-weight:650}
+        summary{cursor:pointer}
+        .group{background:#0c1628;border-color:#30415a;border-radius:10px;padding:12px}
+        .row{display:flex;align-items:center;gap:7px}
+        .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        button,input[type=text],input[type=number],select{width:100%;min-width:0;margin:0;padding:7px 8px;background:#182941;border:1px solid #3c5370;border-radius:6px;color:#f1f6ff;font:500 13px "Segoe UI",sans-serif}
+        input[type=number]{background:#101e34;font-variant-numeric:tabular-nums}
+        button{font-weight:600;white-space:nowrap}
+        button:hover:not(:disabled){background:#254568;border-color:#5880a4}
+        button:disabled,select:disabled{cursor:default;opacity:.45;background:#182941}
+        button[aria-pressed=true]{background:#104252;color:#8affec;border-color:#34d4c6}
+        button.run{background:#2563eb;min-width:78px}
+        button.run:hover:not(:disabled){background:#3475ff}
+        :focus-visible{outline:2px solid #75f8ef;outline-offset:2px}
+        .phase{display:flex;align-items:center;gap:8px}
+        .phase:before{content:'';height:10px;width:10px;border-radius:50%;background:var(--tone)}
+        label{display:flex;align-items:center;gap:6px;margin:9px 0 5px;font-size:13px}
+        label.check{justify-content:flex-start;cursor:pointer}
+        input{accent-color:#36d5c3}
+        input[type=range]{margin:0}
+        select,.space{margin-top:9px}
+        output{color:#78eadd;font-size:13px;font-variant-numeric:tabular-nums}
+        p,small{font-size:12px;color:#b6c6db;line-height:1.45}
+        #tip{margin-top:7px}
+        main{display:flex;flex-direction:column;padding:14px 18px;gap:12px;min-width:0}
+        main button{width:auto}
+        .bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+        #undo{margin-left:auto}
+        #stage{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px;touch-action:none;user-select:none}
+        #surface{position:relative;flex:none;background:repeating-conic-gradient(#243147 0 25%,#1d283a 0 50%) 0 0/22px 22px;outline:1px solid #405069}
+        #reference,#cvs{max-width:none;max-height:none;width:100%;height:100%;position:absolute;inset:0;display:block;box-shadow:none;pointer-events:none;object-fit:contain}
+        #box{position:absolute;transform:translate(-50%,-50%) rotate(var(--angle));border:1.5px solid #78abff;outline:1px solid #0e244555;cursor:move}
+        #box button{position:absolute;width:14px;height:14px;border:2px solid #fff;background:#2964e8;transform:translate(-50%,-50%);padding:0;border-radius:3px}
+        #box button:nth-child(1){left:0;top:0;cursor:nwse-resize}
+        #box button:nth-child(2){left:100%;top:0;cursor:nesw-resize}
+        #box button:nth-child(3){left:100%;top:100%;cursor:nwse-resize}
+        #box button:nth-child(4){left:0;top:100%;cursor:nesw-resize}
+        #box #rotate{left:50%;top:-30px;width:26px;height:26px;border-radius:50%;background:#18477d;cursor:grab;font-size:17px}
+        #rotate:after{content:'';position:absolute;height:16px;width:1px;top:24px;left:50%;background:#78abff}
+        #hint{text-align:center;min-height:18px}
+        #timeline{padding:12px;background:#111e32;border:1px solid #2e405b;border-radius:10px}
+        #track{height:32px;position:relative;background:#26344c;border-radius:6px;cursor:pointer;touch-action:none;user-select:none;margin-bottom:13px}
+        .segment{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;overflow:hidden;position:absolute;inset-block:0;border-radius:5px;white-space:nowrap}
+        #enter{background:#2355a7}#stay{background:#12615f}#leave{background:#784798}
+        #track button{width:12px;height:36px;position:absolute;top:-2px;transform:translateX(-50%);cursor:ew-resize;padding:0;border-color:#92accc;background:#203958}
+        #track button:before{content:'Ⅱ';font-size:10px}
+        #needle{position:absolute;top:-4px;bottom:-4px;background:white;width:2px;pointer-events:none;box-shadow:0 0 3px #000}
+        #scrub{flex:1;min-width:55px}
+        #clock{font-size:13px;color:#d8e6fa;font-variant-numeric:tabular-nums}
+        #export input,#export button{width:50%;font-size:12px}
+        @media(max-width:850px){main{padding:9px}.bar{gap:5px}.sidebar{padding:9px}#scrub{order:6;flex-basis:100%}}
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <h2>Appear &amp; Disappear</h2>
+        <section class="group" id="imageGroup">
+            <input type="file" id="img1Input" accept="image/*" hidden>
+            <div class="row"><button id="choose">Choose image</button><button onclick="window.openMediaLibrary('img')">Library</button></div>
+            <div id="overrideContainer"></div>
+        </section>
+        <div class="row"><select id="preset" style="margin:0" aria-label="Quick presets">
+            <option value="">Quick presets…</option><option value="gentle">Gentle fade</option>
+            <option value="fly">Fly across</option><option value="jump">Jump and breathe</option>
+            <option value="photo">Scrapbook photo</option><option value="answer">Reveal an answer</option>
+            <option value="spin">Spin and sway</option>
+        </select></div>
+        <section class="group">
+            <h3 class="phase" style="--tone:#71a8ff">Entrance</h3>
+            <select id="style" aria-label="Entrance style">
+                <option value="fade">Fade in</option><option value="grow">Grow in</option><option value="slide">Slide in</option>
+                <option value="bounce">Bounce in</option><option value="pop">Pop in</option><option value="spin">Spin in</option>
+                <option value="fly">Fly in</option><option value="rise">Rise up</option><option value="paste">Paste</option>
+                <option value="assemble">Assemble</option><option value="none">Instant</option>
+            </select>
+            <select id="direction" aria-label="Enter from" hidden>
+                <option value="left">From left</option><option value="right">From right</option>
+                <option value="top">From top</option><option value="bottom">From bottom</option>
+            </select>
+            <div class="pair">
+                <div><label for="delay">Starts at (s)</label><input id="delay" type="number" min="0" max="86400" step="any"></div>
+                <div id="enterTime"><label for="duration">Duration (s)</label><input id="duration" type="number" min=".05" max="86400" step="any"></div>
+            </div>
+        </section>
+        <section class="group">
+            <h3 class="phase" style="--tone:#46dac5">Stay</h3>
+            <select id="motion" aria-label="Natural movement">
+                <option value="none">Still</option><option value="float">Float</option>
+                <option value="breathe">Breathe</option><option value="sway">Sway</option>
+            </select>
+            <label class="check"><input type="checkbox" id="stayVisible">Stay visible until slide ends</label>
+        </section>
+        <section class="group">
+            <h3 class="phase" style="--tone:#d59bf4">Exit</h3>
+            <select id="exitStyle" aria-label="Exit style">
+                <option value="none">None</option><option value="fade">Fade out</option><option value="grow">Shrink</option>
+                <option value="slide">Slide out</option><option value="bounce">Bounce out</option>
+                <option value="pop">Pop out</option><option value="spin">Spin out</option><option value="fly">Fly out</option>
+                <option value="rise">Lower</option><option value="paste">Lift away</option><option value="assemble">Scatter</option>
+            </select>
+            <select id="exitDirection" aria-label="Exit toward" hidden>
+                <option value="left">To left</option><option value="right">To right</option>
+                <option value="top">To top</option><option value="bottom">To bottom</option>
+            </select>
+            <div class="pair" id="exitTime" hidden>
+                <div><label for="until">Starts at (s)</label><input id="until" type="number" min="0" max="86400" step="any"></div>
+                <div><label for="exitDuration">Duration (s)</label><input id="exitDuration" type="number" min=".05" max="86400" step="any"></div>
+            </div>
+        </section>
+        <details class="group">
+            <summary>Advanced</summary>
+            <label class="check"><input id="shadow" type="checkbox">Animated shadow</label>
+            <div id="shadowSettings"><label for="shadowStrength">Shadow darkness <output id="shadowStrengthValue"></output></label>
+                <input type="range" id="shadowStrength" min="0" max="100"></div>
+            <div id="strengthSettings"><label for="strength">Movement strength <output id="strengthValue"></output></label>
+                <input type="range" id="strength" min="0" max="100"></div>
+            <label for="opacity">Opacity <output id="opacityValue"></output></label><input type="range" id="opacity" min="0" max="100">
+            <div class="pair">
+                <div><label for="x">Horizontal (%)</label><input id="x" type="number" min="-50" max="150" step="any"></div>
+                <div><label for="y">Vertical (%)</label><input id="y" type="number" min="-50" max="150" step="any"></div>
+                <div><label for="size">Size (%)</label><input id="size" type="number" min="1" max="200" step="any"></div>
+                <div><label for="rotation">Rotation (°)</label><input id="rotation" type="number" min="-360" max="360" step="any"></div>
+            </div>
+            <button id="link" class="space">Match End to Start</button>
+            <label for="windowSeconds">Preview length (s)</label><input id="windowSeconds" type="number" min=".1" max="86400" step="any">
+            <p id="tip">The preview length sets how long movement lasts when there is no exit.</p>
+        </details>
+        <div class="group row" id="export"><input type="text" id="filename" aria-label="Filename" value="appear.json"><button id="downloadBtn">Download effect</button></div>
+        <small>Original Appear by Laura de Lange with Claude Code (2026).</small>
+    </aside>
+    <main>
+        <div class="bar">
+            <button id="start">Start</button><button id="end">End</button>
+            <button id="reverse" title="Swap the entrance, exit and positions">⇄ Reverse</button>
+            <button id="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl+Y)">↷ Redo</button>
+            <button id="fit">Fit</button>
+        </div>
+        <div class="preview" id="stage">
+            <p id="emptyHint">Choose an image to begin</p>
+            <div id="surface" hidden>
+                <img id="reference" alt="" hidden>
+                <canvas id="cvs" aria-label="Appear and Disappear preview"></canvas>
+                <div id="box">
+                    <button aria-label="Resize top left"></button><button aria-label="Resize top right"></button>
+                    <button aria-label="Resize bottom right"></button><button aria-label="Resize bottom left"></button>
+                    <button id="rotate" aria-label="Rotate" title="Rotate · Shift snaps to 15° · Double-click to reset">↻</button>
+                </div>
+            </div>
+        </div>
+        <p id="hint"></p>
+        <div id="timeline">
+            <div id="track">
+                <div class="segment" id="enter">Entrance</div><div class="segment" id="stay">Stay</div><div class="segment" id="leave">Exit</div>
+                <button id="inMark" aria-label="Adjust entrance duration" title="Drag to adjust entrance duration"></button>
+                <button id="outMark" aria-label="Adjust exit start" title="Drag to move the exit"></button>
+                <div id="needle"></div>
+            </div>
+            <div class="bar">
+                <button class="run" id="runBtn">▶ Play</button><button id="restart">↺ Restart</button>
+                <input id="scrub" type="range" min="0" step="any" value="0" aria-label="Preview time">
+                <span id="clock"></span>
+                <label class="check"><input type="checkbox" id="loopPreview"> Loop</label>
+            </div>
+        </div>
+    </main>
+    <script type="module">
+        import { mount, normalizeConfig, appearTiming } from '/effects/appear-engine.js';
+        const $=id=>document.getElementById(id);
+        const canvas=$('cvs'),box=$('box'),track=$('track'),surface=$('surface');
+        const params=new URLSearchParams(location.search);
+        const slide=Number(params.get('soundSeconds'))||5;
+        const fields=['style','direction','delay','duration','motion','exitStyle','until','exitDuration','exitDirection',
+            'shadow','shadowStrength','strength','opacity','windowSeconds'];
+        const poseFields=['x','y','size','rotation'];
+        const endKey=k=>'end'+k[0].toUpperCase()+k.slice(1);
+        const round=n=>Number(n.toFixed(4));
+        const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+        let cfg=normalizeConfig({delay:0,windowSeconds:slide,exitStyle:'none'}), timing=appearTiming(cfg);
+        let source='',savedImageRef='',renderer,ready=false,aspect=1,loaded=false;
+        let editing=0,playing=false,position=0,origin=0,last=0,frame=null,drag=null,pending=null;
+        const history=[],future=[];
+        const linked=()=>poseFields.every(k=>cfg[k]===cfg[endKey(k)]);
+        const keyFor=k=>editing===1 && poseFields.includes(k)?endKey(k):k;
+        const snapshot=()=>JSON.stringify(exportSettings());
+
+        function imageReference(value) {
+            if (typeof value!=='string' || !value || /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(value)) return '';
+            const filename=value.startsWith('img/')?value.slice(4):value;
+            return filename && !/[\\/]/.test(filename) && filename!=='.' && filename!=='..'?'img/'+filename:'';
+        }
+        function exportSettings() {
+            const result={};
+            for (const k of [...fields,...poseFields,...poseFields.map(endKey)]) result[k]=cfg[k];
+            return result;
+        }
+        function remember(before) {
+            if (!before || before===snapshot()) return;
+            history.push(before);
+            if (history.length>75) history.shift();
+            future.length=0;
+            buttons();
+        }
+        function restore(from,to) {
+            if (drag || !from.length) return;
+            to.push(snapshot());
+            cfg=normalizeConfig(JSON.parse(from.pop()));
+            refresh(editing??0);
+        }
+        function change(fn,endpoint=editing??0) {
+            const before=snapshot();fn();refresh(endpoint);remember(before);
+        }
+        function clock() {
+            $('clock').textContent=position.toFixed(1)+' / '+timing.total.toFixed(1)+' s';
+            $('scrub').value=position;
+            $('needle').style.left=100*position/timing.total+'%';
+        }
+        function segment(id,start,finish) {
+            const bar=$(id),percent=100/timing.total;
+            bar.style.left=start*percent+'%';
+            bar.style.width=(finish-start)*percent+'%';
+            bar.title=id==='enter'?'Entrance':id==='stay'?'Stay':'Exit';
+            bar.title+=' · '+round(finish-start)+' s';
+            bar.style.color=(finish-start)*percent*track.clientWidth/100<55?'transparent':'white';
+        }
+        function timeline() {
+            const {entered,leave,done,total,exits}=timing;
+            segment('enter',cfg.delay,entered);segment('stay',entered,leave);segment('leave',leave,done);
+            $('inMark').hidden=cfg.style==='none';
+            $('inMark').style.left=100*entered/total+'%';
+            $('outMark').hidden=!exits;
+            $('outMark').style.left=100*leave/total+'%';
+            $('scrub').max=total;
+            clock();
+        }
+        function layout() {
+            if (!ready) return;
+            const scale=Math.max(.001,Math.min(($('stage').clientWidth-48)/canvas.width,($('stage').clientHeight-100)/canvas.height));
+            surface.style.width=canvas.width*scale+'px';
+            surface.style.height=canvas.height*scale+'px';
+            timeline();
+        }
+        function handles() {
+            box.hidden=!ready || editing===null;
+            if (box.hidden) return;
+            const width=cfg[keyFor('size')];
+            box.style.width=width+'%';
+            box.style.height=width*aspect*canvas.width/canvas.height+'%';
+            box.style.left=cfg[keyFor('x')]+'%';
+            box.style.top=cfg[keyFor('y')]+'%';
+            box.style.setProperty('--angle',cfg[keyFor('rotation')]+'deg');
+        }
+        function buttons() {
+            $('undo').disabled=!history.length;
+            $('redo').disabled=!future.length;
+            $('start').setAttribute('aria-pressed',editing===0);
+            $('end').setAttribute('aria-pressed',editing===1);
+            $('runBtn').disabled=$('restart').disabled=$('scrub').disabled=$('fit').disabled=!ready;
+            $('runBtn').textContent=playing?'Ⅱ Pause':position>=timing.total?'▶ Replay':'▶ Play';
+            $('hint').textContent=editing===null?'Choose Start or End to edit the image':
+                editing===1?'Drag to set the final position · Match End to Start removes travel':
+                'Drag to move · Corners resize · ↻ rotates · Choose End to add travel';
+            if (timing.done>cfg.windowSeconds+.001)
+                $('hint').textContent='Animation exceeds the preview length of '+round(cfg.windowSeconds)+' s. Shorten the timing to fit.';
+        }
+        function controls() {
+            for(const key of [...fields,...poseFields]) {
+                const el=$(key),v=cfg[keyFor(key)];
+                if (el.type==='checkbox') el.checked=v;
+                else el.value=typeof v==='number'?round(v):v;
+            }
+            $('windowSeconds').disabled=!!window.PlannerEffectTiming;
+            $('stayVisible').checked=!timing.exits;
+            $('exitTime').hidden=!timing.exits;
+            $('enterTime').hidden=cfg.style==='none';
+            $('direction').hidden=!['slide','fly'].includes(cfg.style);
+            $('exitDirection').hidden=!['slide','fly'].includes(cfg.exitStyle);
+            $('shadowSettings').hidden=!cfg.shadow;
+            $('strengthSettings').hidden=cfg.motion==='none';
+            $('link').disabled=linked();
+            for(const key of ['strength','shadowStrength','opacity']) $(key+'Value').textContent=cfg[key]+'%';
+            buttons();handles();timeline();
+        }
+        function cancel() {
+            if(frame!==null) cancelAnimationFrame(frame);
+            frame=null;playing=false;
+        }
+        function refresh(endpoint) {
+            cancel();editing=endpoint;
+            cfg=normalizeConfig(cfg);
+            timing=appearTiming(cfg);
+            cfg.until=timing.exits?round(timing.leave):0;
+            position=endpoint===1?timing.leave:timing.entered;
+            renderer?.update(cfg,position,editing);
+            controls();
+        }
+        function fitSize() {
+            return round(Math.max(1,Math.min(100,100*canvas.height/(aspect*canvas.width))));
+        }
+        function run() {
+            const src=window.img1Data||window.imgData||'';
+            if (!src || src===source) return;
+            cancel();renderer?.();source=src;ready=false;
+            surface.hidden=true;$('emptyHint').hidden=false;$('emptyHint').textContent='Loading image…';
+            renderer=mount(canvas,canvas.getContext('2d'),{
+                ...cfg,imgSrc:src,appearPreview:true,
+                onReady(ratio) {
+                    aspect=ratio;ready=true;surface.hidden=false;$('emptyHint').hidden=true;
+                    if (!loaded && cfg.size===100 && linked()) cfg.size=cfg.endSize=fitSize();
+                    loaded=true;layout();
+                    queueMicrotask(()=>{if(source===src && !playing)refresh(editing??0);});
+                },
+                onError() {source='';$('emptyHint').textContent='Could not open this image. Choose another one.';}
+            });
+        }
+        window.run=run;
+        function tick(now) {
+            frame=null;
+            if (!playing) return;
+            if(now-last>=1000/30-.5) {
+                position=clamp((now-origin)/1000,0,timing.total);last=now;
+                renderer.paint(position);clock();
+                if(position>=timing.total) {
+                    if(!$('loopPreview').checked) {cancel();buttons();return;}
+                    origin=now;
+                }
+            }
+            frame=requestAnimationFrame(tick);
+        }
+        function seek(t) {
+            cancel();editing=null;position=clamp(t,0,timing.total);
+            renderer?.paint(position);buttons();handles();clock();
+        }
+        function play(restart) {
+            if (!ready) return;
+            seek(restart || editing!==null || position>=timing.total?0:position);
+            playing=true;origin=performance.now()-position*1000;last=-Infinity;
+            buttons();frame=requestAnimationFrame(tick);
+        }
+        $('start').onclick=()=>refresh(0);
+        $('end').onclick=()=>refresh(1);
+        $('choose').onclick=()=>$('img1Input').click();
+        $('runBtn').onclick=()=>{if(playing){cancel();buttons();}else play(false);};
+        $('restart').onclick=()=>play(true);
+        $('scrub').oninput=e=>seek(Number(e.target.value));
+        $('undo').onclick=()=>restore(history,future);
+        $('redo').onclick=()=>restore(future,history);
+        $('link').onclick=()=>change(()=>{for(const k of poseFields) cfg[endKey(k)]=cfg[k];});
+        $('fit').onclick=()=>change(()=>setPose({x:50,y:50,size:fitSize(),rotation:0}));
+        $('reverse').onclick=()=>change(()=>{
+            for(const k of poseFields) [cfg[k],cfg[endKey(k)]]=[cfg[endKey(k)],cfg[k]];
+            [cfg.style,cfg.exitStyle]=[cfg.exitStyle,cfg.style];
+            [cfg.direction,cfg.exitDirection]=[cfg.exitDirection,cfg.direction];
+            [cfg.duration,cfg.exitDuration]=[cfg.exitDuration,cfg.duration];
+            cfg.delay=round(timing.total-timing.done);
+            cfg.until=round(timing.total-timing.entered);
+        },0);
+        function setPose(changes,both=editing!==1 && linked()) {
+            for (const [k,v] of Object.entries(changes)) {
+                cfg[keyFor(k)]=round(v);
+                if (both) cfg[endKey(k)]=round(v);
+            }
+        }
+        function setExit(style) {
+            if (!timing.exits && style!=='none') cfg.until=round(Math.max(timing.entered,cfg.windowSeconds-cfg.exitDuration));
+            cfg.exitStyle=style;
+        }
+        $('stayVisible').onchange=e=>change(()=>setExit(e.target.checked?'none':'fade'));
+        for(const id of [...fields,...poseFields]) {
+            const el=$(id);
+            function apply() {
+                const v=el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.value:Number(el.value);
+                if (poseFields.includes(id)) setPose({[id]:v});
+                else if (id==='exitStyle') setExit(v);
+                else {
+                    // Keep an exit aligned to the end when its length changes.
+                    const anchored=timing.exits && Math.abs(timing.done-cfg.windowSeconds)<.0001;
+                    cfg[id]=v;
+                    if (anchored && (id==='exitDuration'||id==='windowSeconds')) {
+                        cfg.until=round(Math.max(timing.entered,cfg.windowSeconds-clamp(cfg.exitDuration,.05,86400)));
+                    }
+                }
+            }
+            if(el.type==='range') el.oninput=()=>{pending??=snapshot();apply();refresh(editing??0);};
+            el.onchange=()=>{
+                if (el.value==='') {controls();return;}
+                const before=pending??snapshot();pending=null;apply();refresh(editing??0);remember(before);
+            };
+        }
+        $('preset').onchange=e=>{
+            const presets={
+                gentle:['fade','none','none',false],fly:['fly','fly','float',true],
+                jump:['bounce','none','breathe',true],photo:['paste','paste','none',true],
+                answer:['pop','fade','none',false],spin:['spin','spin','sway',true]
+            };
+            if(!presets[e.target.value])return;
+            const [style,exitStyle,motion,shadow]=presets[e.target.value];
+            change(()=>{
+                const d=round(Math.min(.8,cfg.windowSeconds/4));
+                Object.assign(cfg,{style,exitStyle,motion,shadow,delay:0,duration:d,exitDuration:d,
+                    until:round(cfg.windowSeconds-d),direction:'left',exitDirection:'right'});
+            },0);
+            e.target.value='';
+        };
+
+        function begin(e,type,rect) {
+            e.preventDefault();
+            const {x,y,size,rotation}=Object.fromEntries(poseFields.map(k=>[k,cfg[keyFor(k)]]));
+            const cx=rect.left+x*rect.width/100,cy=rect.top+y*rect.height/100;
+            drag={type,id:e.pointerId,before:snapshot(),rect,x,y,size,rotation,cx,cy,
+                both:editing===0&&linked(),px:e.clientX,py:e.clientY,total:timing.total,
+                angle:Math.atan2(e.clientY-cy,e.clientX-cx),
+                radius:Math.max(1,Math.hypot(e.clientX-cx,e.clientY-cy))};
+            e.currentTarget.setPointerCapture(e.pointerId);
+        }
+        box.onpointerdown=e=>{
+            if(e.button || drag)return;
+            begin(e,e.target===box?'move':e.target===$('rotate')?'rotate':'resize',surface.getBoundingClientRect());
+        };
+        track.onpointerdown=e=>{
+            if(e.button || drag || !ready)return;
+            const type=['inMark','outMark'].includes(e.target.id)?e.target.id:'seek';
+            begin(e,type,track.getBoundingClientRect());
+            if(type==='seek')move(e);
+        };
+        function mark(type,t) {
+            if (type==='inMark') cfg.duration=round(clamp(t-cfg.delay,.05,timing.leave-cfg.delay));
+            else cfg.until=round(clamp(t,timing.entered,timing.total-cfg.exitDuration));
+            refresh(type==='inMark'?0:1);
+        }
+        function move(e) {
+            const d=drag;
+            if (!d || d.id!==e.pointerId)return;
+            const x=e.clientX,y=e.clientY;
+            const t=(x-d.rect.left)/d.rect.width*d.total;
+            if(d.type==='seek')return seek(t);
+            if(d.type.endsWith('Mark')) return mark(d.type,t);
+            if(d.type==='move')setPose({x:d.x+(x-d.px)*100/d.rect.width,y:d.y+(y-d.py)*100/d.rect.height},d.both);
+            if(d.type==='resize')setPose({size:d.size*Math.hypot(x-d.cx,y-d.cy)/d.radius},d.both);
+            if(d.type==='rotate') {
+                const delta=Math.atan2(y-d.cy,x-d.cx)-d.angle;
+                const a=d.rotation+Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI;
+                setPose({rotation:e.shiftKey?Math.round(a/15)*15:a},d.both);
+            }
+            refresh(editing);
+        }
+        function finish(e) {
+            if (drag?.id!==e.pointerId)return;
+            const before=drag.before;drag=null;remember(before);
+            if(before!==snapshot())canvas.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        for (const el of [box,track]) {
+            el.onpointermove=move;
+            el.onpointerup=e=>{move(e);finish(e);};
+            el.onlostpointercapture=finish;
+        }
+        for(const id of ['inMark','outMark']) $(id).onkeydown=e=>{
+            if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+            e.preventDefault();const before=snapshot();
+            mark(id,(id==='inMark'?timing.entered:timing.leave)+(e.key==='ArrowLeft'?-.1:.1));
+            remember(before);
+        };
+        $('rotate').ondblclick=()=>change(()=>setPose({rotation:0}));
+        document.addEventListener('keydown',e=>{
+            if (drag || e.target.matches('input,select,textarea'))return;
+            const key=e.key.toLowerCase();
+            if ((e.ctrlKey||e.metaKey) && ['z','y'].includes(key)) {
+                e.preventDefault();$(key==='y'||e.shiftKey?'redo':'undo').click();
+            }
+        });
+        let layoutFrame;
+        const observer=new ResizeObserver(()=>{
+            cancelAnimationFrame(layoutFrame);
+            layoutFrame=requestAnimationFrame(layout);
+        });
+        observer.observe($('stage'));
+        try {
+            const ref=window.top?.getMakerPreviewBackground?.();
+            if (ref?.src) {
+                $('reference').onload=()=>{$('reference').hidden=false;};
+                $('reference').src=ref.src;
+            }
+        } catch { /* Standalone without a slide reference. */ }
+        document.addEventListener('visibilitychange',()=>{if(document.hidden && playing){cancel();buttons();}});
+        window.addEventListener('pagehide',()=>{cancel();observer.disconnect();cancelAnimationFrame(layoutFrame);renderer?.();});
+        window.MakerAPI={
+            run(){run();if(window.PlannerEffectTiming && ready)play(true);},
+            onImageLoaded:run,
+            loadEditConfig(input) {
+                loaded=true;history.length=future.length=0;pending=drag=null;
+                savedImageRef=imageReference(input?.imgSrc);
+                const delay=input?.style && !input?.exitStyle ? 1 : 0;
+                cfg=normalizeConfig({delay,windowSeconds:slide,...input});
+                run();refresh(0);
+            },
+            getExportJSON() {
+                return {enabled:true,name:'Appear & Disappear',engine:'appear',maker:'effects/appear-maker.html',
+                    config:{imgSrc:imageReference(window.imgName||window.name1)||savedImageRef,...exportSettings()}};
+            }
+        };
+        if (window.parent!==window) $('export').hidden=true;
+        refresh(0);run();
+    </script>
+    <script src="studio/maker/maker-engine.js"></script>
+</body>
+</html>

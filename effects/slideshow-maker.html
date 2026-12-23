@@ -1,141 +1,106 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <base href="../">
-    <title>Slideshow Maker</title>
+<meta charset="utf-8">
+<base href="../">
+<title>Photo Story</title>
 <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="studio/maker/maker-theme.css">
-    <style>
-        .upload-panel {
-            border: 1px dashed #475569;
-            border-radius: 12px;
-            padding: 12px;
-            background: rgba(15, 23, 42, 0.45);
-            margin-bottom: 10px;
-        }
-        .upload-panel p {
-            margin: 0 0 10px;
-            color: #cbd5e1;
-            font-size: 0.84rem;
-            line-height: 1.45;
-        }
-        .upload-actions {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-        .upload-button {
-            margin: 0;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .upload-actions input[type="file"] {
-            display: none;
-        }
-        .upload-note {
-            margin-top: 8px;
-            color: #94a3b8;
-            font-size: 0.78rem;
-        }
-        .sequence-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            margin: 8px 0 6px;
-            color: #94a3b8;
-            font-size: 0.78rem;
-        }
-        .img-item {
-            display: grid;
-            grid-template-columns: 48px minmax(0, 1fr);
-            gap: 10px 12px;
-            padding: 8px;
-            border: 1px solid #334155;
-            border-radius: 10px;
-            background: rgba(15, 23, 42, 0.75);
-            margin-bottom: 8px;
-            align-items: center;
-        }
-        .img-thumb {
-            width: 48px;
-            height: 48px;
-            border-radius: 8px;
-            object-fit: cover;
-            background: #0f172a;
-            border: 1px solid #334155;
-            flex-shrink: 0;
-        }
-        .img-name {
-            min-width: 0;
-            color: #e2e8f0;
-            font-size: 0.84rem;
-            line-height: 1.35;
-            word-break: break-word;
-        }
-        .img-item-actions {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            grid-column: 2;
-        }
-        .img-item-actions button {
-            margin: 0;
-            padding: 6px 8px;
-            min-width: 34px;
-        }
-        .seq-btn {
-            background: #1d4ed8;
-        }
-        .seq-btn:disabled {
-            opacity: 0.35;
-            cursor: not-allowed;
-        }
-        .remove-btn {
-            background: #b91c1c;
-        }
-    </style>
+<link rel="stylesheet" href="studio/maker/maker-theme.css">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{font:14px "Segoe UI",sans-serif;grid-template-columns:322px minmax(0,1fr);background:#0b1323;color:#f0f7ff}
+.sidebar{padding:14px;gap:12px;background:#122036;scrollbar-width:thin;scrollbar-color:#466484 transparent}
+main{display:flex;flex-direction:column;gap:12px;padding:15px;min-width:0;min-height:0}
+h2,h3,p{margin:0}h2{font-size:19px}h3,summary{font-size:14px;font-weight:650}
+summary{cursor:pointer}summary::marker{color:#64e7db}
+.group{border:1px solid #314560;background:#0d192c;border-radius:11px;padding:12px}
+.row,.bar{display:flex;gap:7px;align-items:center}
+.row>*{flex:1;min-width:0}
+.bar{justify-content:space-between;flex-wrap:wrap}
+label,p{font-size:13px;color:#c8d5e7;line-height:1.4}
+label{align-items:center;margin:10px 0 4px;gap:6px}
+button,select,input{accent-color:#64e7db;font-family:inherit}
+button,select,input[type=number]{background:#192d49;border:1px solid #405778;border-radius:7px;padding:8px;color:#f4f8ff;font-size:13px;margin:0}
+button:hover:not(:disabled){background:#254875}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{color:#8cebe1;background:#103f48;border-color:#56e8de}
+button.run{background:#2260df;border-color:#508cff}
+:focus-visible{outline:2px solid #7ff3e1;outline-offset:2px}
+select{width:auto;max-width:66%}
+input[type=number]{width:84px}
+input[type=range]{margin:0}
+input[type=color]{width:54px;height:30px;background:none;border:0;cursor:pointer}
+output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
+#stage{flex:1;min-height:0;contain:size;border-radius:12px;background:#070e1c}
+#cvs{cursor:grab;touch-action:none;max-width:100%;max-height:100%;box-shadow:none}
+#cvs:active{cursor:grabbing}
+#empty{text-align:center;max-width:300px;padding:14px}
+#empty h3{font-size:20px;margin-bottom:8px}
+#clock{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}
+#transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px}
+#timeline{flex:1;width:auto;min-width:80px}
+.bar button,#transport button,.tools button{width:auto}
+#strip{display:flex;align-items:center;gap:7px;overflow-x:auto;min-height:106px;scrollbar-width:thin;padding:5px 2px;scrollbar-color:#486589 transparent}
+#strip:empty{display:none}
+.thumb{flex:none;width:110px;padding:4px;font-weight:500;cursor:grab}
+.thumb img{width:100%;height:60px;object-fit:cover;display:block;border-radius:4px;margin-bottom:4px}
+.thumb span{display:flex;justify-content:space-between;padding:0 3px;font-size:12px}
+.thumb.drop{border-color:#ffce83}
+.thumb.current img{outline:2px solid #6ce7db}
+.join{width:32px;flex:none;border-radius:50%;padding:6px;font-size:15px;color:#8cebe1}
+#strip .join:hover{background:#103f48}
+#preset{max-width:100%;width:100%;margin-top:8px}
+.check{justify-content:flex-start;cursor:pointer}
+.check input{margin:0;accent-color:#64e7db}
+p{font-size:12px;margin-top:7px}
+#warning,#legacy,#lengthNote{color:#ffd18b}
+#warning:empty{display:none}
+#speech{width:100%;height:36px;margin:8px 0}
+#soundPicker{border-top:1px solid #314560;margin-top:10px}
+#soundTools .row,.group .row{margin-top:8px}
+#selectedName{max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#stripHint{margin:0}
+#changePreview{margin-top:8px}
+#picturePanel{border-color:#327174}
+#mark{color:#8cebe1}
+#picturePanel details,#timing details{margin-top:12px;border-top:1px solid #314560;padding-top:10px}
+#caption{margin:0;border-radius:6px;font:inherit}
+#poses button,#timing .row button{padding:8px 2px;font-size:12px}
+#fitSlide{color:#8cebe1}
+#track{min-width:0;margin:0 7px}
+#wave{position:relative;cursor:crosshair;height:46px;border-radius:6px;background:#142841;touch-action:none}
+#levels{display:block;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none}
+#needle{position:absolute;top:0;bottom:0;width:2px;background:#ffce83;pointer-events:none}
+.boundary{position:absolute;top:0;width:17px;height:100%;padding:0;transform:translateX(-50%);cursor:ew-resize;touch-action:none;border:0;background:linear-gradient(to right,transparent 45%,#fff 45% 55%,transparent 55%)}
+.boundary::after{content:"";display:block;width:8px;height:15px;border-radius:3px;border:1px solid #0b1323;background:#ecfbff;margin:auto}
+.boundary:hover:not(:disabled),.boundary:focus-visible{background:#68e7da55;z-index:2}
+#track p{margin:0 0 5px;font-size:12px}
+#track .bar{flex-wrap:nowrap}
+#boundaryTime{font-size:12px;white-space:nowrap}
+#track[data-small] #wave{height:30px}
+#smartHint,#wholeHint,#applyHint{color:#9edbd6}
+@media(max-height:680px){main{gap:6px;padding:8px}#strip{min-height:82px}.thumb img{height:40px}#wave{height:30px}#previewLabel,#stripHint{display:none}}
+@media(max-width:880px){body{grid-template-columns:266px minmax(0,1fr)}.sidebar,main{padding:9px;gap:8px}.group{padding:9px}button{font-size:12px}}
+@media(max-width:610px){body{display:flex;flex-direction:column-reverse}.sidebar{flex:1}main{height:55vh}#stripHint,#previewLabel{display:none}#transport{padding:4px}.thumb img{height:42px}#strip{min-height:82px}}
+</style>
 </head>
 <body>
-
-    <div class="sidebar">
-        <h2 style="margin-top:0">Slideshow Maker</h2>
-
-        <div class="group">
-            <h4>1. Select Images</h4>
-            <div class="upload-panel">
-                <p>Choose one or more images, then choose more anytime to add to the slideshow.</p>
-                <div class="upload-actions">
-                    <label class="small upload-button" for="slideshowFilesInput">Choose Images</label>
-                    <input type="file" id="slideshowFilesInput" accept="image/*" multiple>
-                    <button class="small" type="button" onclick="document.getElementById('slideshowFilesInput').click()" style="margin: 0;">Add More</button>
-                    <button class="small" type="button" onclick="window.openMediaLibrary('img', 'slideshow')" style="margin: 0;">Browse Lib</button>
-                </div>
-                <div class="upload-note">Every chosen image adds to the sequence below. Use the Up and Down buttons to reorder the slideshow.</div>
-            </div>
-            <div id="overrideContainer"></div>
-            <div class="sequence-meta">
-                <span id="imageCountLabel">0 images in sequence</span>
-                <span>First image plays first</span>
-            </div>
-            <div class="img-list" id="imgList">
-                <div style="color:#64748b; font-size:0.8rem; padding:5px;">No images selected</div>
-            </div>
-            <button id="clearBtn" style="background:#b91c1c; margin-top:8px;">Clear All</button>
-        </div>
-
-        <div class="group">
-            <button id="runBtn" class="run">Play Slideshow</button>
-        </div>
-
-        <div class="group">
-            <h4>2. Transition</h4>
-            <label>Style</label>
-            <select id="transition">
+<aside class="sidebar">
+    <div class="bar"><h2>Photo Story</h2><output id="count"></output></div>
+    <section id="imageGroup" class="group">
+        <input id="replaceFile" type="file" accept="image/*" hidden>
+        <input id="storyFiles" type="file" accept="image/*" multiple hidden>
+        <div class="row" style="margin:0"><button id="choose" class="run">+ Pictures</button><button id="library">Library</button></div>
+    </section>
+    <section class="group">
+        <h3>Story style</h3>
+        <select id="preset" aria-label="Story style"></select>
+        <p id="description"></p>
+        <p id="legacy" hidden>Original Slideshow · Choose a story style to upgrade. Keep Original to save the existing timing and transitions.</p>
+        <div id="original" hidden>
+            <label>Display (s)<input type="number" id="interval" min=".1" max="86400" step="any"></label>
+            <label>Transition<select id="originalStyle">
                 <option value="fade">Fade / Dissolve</option>
                 <option value="push-left">Push Left</option>
                 <option value="push-right">Push Right</option>
@@ -146,233 +111,756 @@
                 <option value="wipe-up">Wipe Up</option>
                 <option value="wipe-down">Wipe Down</option>
                 <option value="zoom">Zoom Crossfade</option>
-            </select>
-
-            <label>Duration (Sec) <span id="val-transDuration"></span></label>
-            <input type="range" id="transDuration" min="0.5" max="3.0" step="0.1" value="1.0">
+            </select></label>
         </div>
-
-        <div class="group">
-            <h4>3. Timing</h4>
-            <label>Display Time (Sec) <span id="val-interval"></span></label>
-            <div style="font-size:0.75rem; color:#64748b; margin-bottom:4px;">How long to show each image</div>
-            <input type="range" id="interval" min="1.0" max="10.0" step="0.5" value="3.0">
+        <div id="style">
+            <label>Transition<select id="transition"></select></label>
+            <p id="smartHint" hidden>Varies transitions to match this style. Individual choices take priority.</p>
+            <label>Smart Fit<select id="frameFit"><option value="cover">Fill frame</option><option value="contain">Whole picture</option><option value="blur">Whole + blur</option></select></label>
+            <label>Movement<select id="motion"><option value="gentle">Gentle zoom</option><option value="pan">Slow pan</option><option value="in">Zoom in</option><option value="out">Zoom out</option><option value="still">Still</option></select></label>
         </div>
-
-        <div class="group">
-            <h4>4. Export</h4>
-            <input type="text" id="filename" value="slideshow.json">
-            <button id="downloadBtn">Download Effect</button>
+        <label>Transition (s)<input type="number" id="transDuration" min="0" max="60" step="any"></label>
+    </section>
+    <section class="group" id="timing">
+        <h3>Timing</h3>
+        <label>Start delay (s)<input type="number" id="startDelay" min="0" max="86400" step="any"></label>
+        <label>Duration (s)<input type="number" id="duration" min=".1" max="86400" step="any"></label>
+        <p id="timingHint"></p>
+        <p id="lengthNote" hidden></p>
+        <div class="row"><button id="autoTime">Auto timing</button><button id="fitSlide">Fit to slide</button><button id="reverse">Reverse</button></div>
+        <label class="check"><input type="checkbox" id="loop">Loop until slide ends</label>
+        <label class="check"><input type="checkbox" id="holdLast">Keep last picture until slide ends</label>
+        <details id="edges"><summary>Opening &amp; closing</summary>
+            <label>Opening<select id="opening"><option value="">None</option><option value="fade">Fade in</option><option value="dark">From black</option></select></label>
+            <label>Closing<select id="closing"><option value="">Keep still</option><option value="fade">Fade out</option><option value="zoom">Gentle zoom</option></select></label>
+            <p id="edgeHint"></p>
+            <div class="row"><button id="tryOpen">▶ Opening</button><button id="tryClose">▶ Closing</button></div>
+        </details>
+    </section>
+    <section class="group" id="picturePanel" hidden>
+        <div class="bar"><h3 id="selected"></h3><output id="selectedName"></output></div>
+        <div class="row"><button id="left" title="Move earlier">← Earlier</button><button id="right" title="Move later">Later →</button><button id="remove">Remove</button></div>
+        <div id="framing">
+            <label>Picture time (s)<input id="seconds" type="number" min=".01" max="86400" step="any"></label>
+            <label>Framing<select id="pictureFit"><option value="">Story fit</option><option value="cover">Fill frame</option><option value="contain">Whole picture</option><option value="blur">Whole + blur</option></select></label>
+            <p id="wholeHint" hidden>Whole picture keeps every edge visible. Choose Fill frame to zoom or pan.</p>
+            <div id="crop">
+            <label>Movement<select id="camera" aria-label="Picture movement"></select></label>
+            <div class="row" id="poses"><button id="camStart">Start</button><button id="camEnd">End</button><button id="camReverse">Reverse</button></div>
+            <label for="zoom">Zoom<output id="scale"></output></label>
+            <input id="zoom" type="range" min="100" max="500" value="100">
+            <p id="poseHint">Zoom in, then drag the picture in the preview to frame it.</p>
+            <div class="row"><button id="reset">Reset framing</button><button id="camPlay">▶ Motion</button></div>
+            </div>
+            <details id="captionPanel"><summary>Caption</summary>
+                <label for="caption">Picture text</label>
+                <input type="text" id="caption" dir="auto" maxlength="100" placeholder="Add a short caption">
+                <label>Position<select id="captionPosition"><option value="bottom">Bottom</option><option value="middle">Center</option><option value="top">Top</option></select></label>
+                <label>Style<select id="captionStyle"><option value="dark">Dark strip</option><option value="paper">Paper</option><option value="shadow">White shadow</option></select></label>
+                <label class="check"><input type="checkbox" id="captionFade">Fade caption</label>
+            </details>
+            <div id="connection">
+                <label><span id="pair">To next</span><select id="change"></select></label>
+                <label>Sound<select id="cue"><option value="">Story sound</option><option value="off">Off</option><option value="page">Page turn</option><option value="card">Card slide</option><option value="swoosh">Swoosh</option></select></label>
+                <button id="changePreview">▶ Preview transition</button>
+                <p id="changeHint"></p>
+            </div>
+            <details id="pictureTools"><summary>Duplicate, replace &amp; copy settings</summary>
+                <div class="row"><button id="duplicate">Duplicate</button><button id="replacePicture">Replace…</button></div>
+                <div id="replacement" hidden>
+                    <div class="row" id="replacementButtons"><button id="replaceLocal">From file</button><button id="replaceLibrary">From library</button></div>
+                    <label id="plannerReplacement" hidden>Picture<select id="replacementAsset"></select></label>
+                </div>
+                <button id="applyAll">Apply settings to all pictures</button>
+                <p id="applyHint">Copies framing, movement, caption style, transitions and sound. Each picture keeps its own text and timing.</p>
+            </details>
+        </div>
+    </section>
+    <details class="group" id="audio">
+        <summary>Speech &amp; sound</summary>
+        <p id="speechNote">Add narration to this slide to mark picture changes.</p>
+        <div id="speechTools" hidden>
+            <audio id="speech" controls preload="metadata"></audio>
+            <div class="row"><button id="listen">▶ With speech</button><button id="mark">Mark next</button></div>
+            <p id="cueHint"></p>
+        </div>
+        <div id="soundPicker"></div>
+    </details>
+    <div id="export" hidden><input id="filename" type="hidden" value="slideshow.json"><button id="downloadBtn">Download effect</button></div>
+</aside>
+<main>
+    <div class="bar"><strong id="previewLabel">Preview</strong><output id="position"></output></div>
+    <div id="stage" class="preview">
+        <div id="empty"><h3>Tell a story in pictures</h3><p>Choose pictures, pick a style and press Play.</p></div>
+        <canvas id="cvs" hidden></canvas>
+    </div>
+    <p id="warning" role="status"></p>
+    <div class="group" id="transport">
+        <button id="start">Start</button><button class="run" id="runBtn">▶ Play</button><button id="end">End</button>
+        <input type="range" id="timeline" min="0" max="1" step=".001" value="0" aria-label="Story time"><output id="clock"></output>
+    </div>
+    <div class="bar"><h3>Pictures</h3><p id="stripHint">Select to edit · Drag to reorder · Click › to preview a transition</p></div>
+    <div id="strip" aria-label="Story pictures"></div>
+    <div id="track" hidden>
+        <div class="bar"><p id="waveHint">Drag a divider to adjust picture times</p><output id="boundaryTime"></output></div>
+        <div id="wave">
+            <canvas id="levels" width="1200" height="70" aria-label="Narration waveform and picture times"></canvas>
+            <div id="dividers"></div><span id="needle"></span>
         </div>
     </div>
-
-    <div class="preview" id="stage">
-        <canvas id="cvs"></canvas>
-    </div>
-
-    <script type="module">
-        const ENGINE_PATH = 'effects/slideshow-engine.js';
-        const ENGINE = 'slideshow';
-        import { mount } from './effects/slideshow-engine.js';
-
-        const canvas = document.getElementById('cvs');
-        const ctx = canvas.getContext('2d');
-
-        let cleanup = null;
-        window.localImages = window.localImages || [];
-        window.fileNames = window.fileNames || [];
-
-        const cfg = {
-            interval: 3.0,
-            transDuration: 1.0,
-            transition: 'fade'
-        };
-
-        window.run = run;
-        function run() {
-            if (cleanup) cleanup();
-
-            Object.keys(cfg).forEach(k => {
-                const el = document.getElementById('val-' + k);
-                if (el) el.textContent = cfg[k];
-            });
-
-            cleanup = mount(canvas, ctx, {
-                ...cfg,
-                images: window.localImages
-            });
+</main>
+<script type="module">
+import { mount, STORY_CHANGES, STORY_PRESETS, storyPlan } from './effects/slideshow-engine.js';
+import { movementSoundPicker } from './effects/movement-sound-picker.js';
+import { movementSound } from './effects/movement-sound.js';
+import { localRhythmSource, readAudioRhythm } from './effects/effect-media.js';
+const ENGINE='slideshow';
+const $=id=>document.getElementById(id);
+const canvas=$('cvs'),speech=$('speech'),strip=$('strip');
+const fmt=n=>String(Math.round(n*1000)/1000);
+const params=new URLSearchParams(location.search);
+const planner=!!window.PlannerEffectEngine;
+window.localImages=[];window.fileNames=[];
+let cameraSide='start',replaceTarget=null;
+let levels=null,waveRequest=null,waveSource='',waveStatus='';
+let cfg,shots=[],selected=0,plan,controller,ready=false,failed=false,loading=false;
+let playing=false,listening=false,at=0,active=-1,markIndex=0,drag=null,dragIndex=null;
+let audioFrame=null,revision=0,loaded=Promise.resolve(),finishLoad;
+let speechLength=Number(params.get('storySpeech'))||0;
+const presetInfo={
+    storybook:'Gentle zoom, turning pages and a quiet paper sound.',
+    cinematic:'Slow camera pans and long dissolves.',
+    album:'A stack of pictures with a soft sliding sound.',
+    memories:'Ink spreads across the next picture with a gentle zoom.',
+    classic:'Still pictures with a simple dissolve.'
+};
+const picker=movementSoundPicker($('soundPicker'),sound=>{cfg.sound=sound;refresh();});
+function option(id,value,name){$(id).add(new Option(name,value));}
+option('preset','original','Original Slideshow');
+for(const [key,value] of Object.entries(STORY_PRESETS))option('preset',key,value.name);
+option('change','','Story transition');
+option('transition','smart','Smart transitions');
+for(const [key,value] of Object.entries(STORY_CHANGES)){
+    option('transition',key,value);option('change',key,value);
+}
+option('camera','','Story motion');
+option('camera','custom','Start & End');
+for(const o of $('motion').options)option('camera',o.value,o.text);
+const legacy=()=>cfg.storyVersion!==1;
+const settings=()=>({...cfg,shots});
+function slideLength(){
+    return Number(window.PlannerEffectTiming?.slideSeconds||params.get('soundSeconds'))||0;
+}
+function remaining(){
+    return Math.min(86400,Math.max(.1,slideLength()-(cfg.startDelay||0)));
+}
+$('fitSlide').onclick=()=>{
+    cfg.auto=false;cfg.fitSlide=true;cfg.duration=remaining();
+    refresh(0);inform();
+};
+$('tryOpen').onclick=()=>{pause();controller?.play(0,plan.pictures[0].changeAt);};
+$('tryClose').onclick=()=>{
+    const last=plan.pictures.at(-1);pause();controller?.play(Math.max(last.start,last.end-2),last.end);
+};
+for(const id of ['opening','closing','frameFit'])$(id).onchange=e=>{
+    const value=e.target.value;
+    if(!value||id==='frameFit'&&value==='cover')delete cfg[id];else cfg[id]=value;
+    refresh(0);
+};
+function autoLength(){
+    if(cfg.fitSlide&&slideLength())return remaining();
+    return Math.min(86400,Math.max(.1,planner&&cfg.plannerDuration||
+        (speechLength?speechLength+2:Number(params.get('soundSeconds'))||4*Math.max(1,shots.length))));
+}
+function preset(key){
+    const p=STORY_PRESETS[key];
+    if(!p)return;
+    const base=legacy()?{storyVersion:1,auto:true,startDelay:0,loop:false,holdLast:true,fit:'cover'}:cfg;
+    cfg={...base,preset:key,transition:p.transition,motion:p.motion,transDuration:p.transDuration,sound:movementSound(p.sound)};
+    for(const s of shots){delete s.transition;delete s.sound;delete s.motion;delete s.cameraEnd;}
+    if(cfg.auto)cfg.duration=autoLength();
+    picker.update(cfg.sound);
+}
+function loadEditConfig(input={}){
+    pause();
+    const old=input.storyVersion!==1;
+    cfg=old?{interval:input.interval??3,transition:input.transition||'fade',transDuration:input.transDuration??1,fit:input.fit||'cover'}:
+        {storyVersion:1,preset:Object.hasOwn(STORY_PRESETS,input.preset)?input.preset:'storybook',
+        duration:input.duration,auto:input.auto!==false,startDelay:input.startDelay||0,
+        holdLast:input.holdLast!==false,loop:!!input.loop,fit:'cover',motion:input.motion||'still',
+        transition:input.transition||'fade',transDuration:input.transDuration??1,sound:movementSound(input.sound)};
+    if(!old)for(const k of ['opening','closing','frameFit','fitSlide'])if(input[k])cfg[k]=input[k];
+    if(planner)cfg.plannerDuration=input.plannerDuration;
+    shots=window.localImages.map((_,i)=>old?{}:{...input.shots?.[i]});
+    selected=markIndex=0;
+    loadSpeech();picker.update(cfg.sound);rebuild();
+}
+function inform(){document.dispatchEvent(new Event('change',{bubbles:true}));}
+function pause(){
+    listening=playing=false;
+    cancelAnimationFrame(audioFrame);audioFrame=null;
+    controller?.pause();speech.pause();picker.stop();
+    $('runBtn').textContent='▶ Play';$('listen').textContent='▶ With speech';
+}
+function display(time,running,index){
+    at=time;playing=running||listening;
+    if(!$('track').hidden)$('needle').style.left=Math.min(100,100*time/plan.end)+'%';
+    $('timeline').value=at;$('clock').textContent=fmt(at)+' / '+fmt(plan.end)+' s';
+    $('runBtn').textContent=playing?'Ⅱ Pause':'▶ Play';
+    if(index!==active){
+        strip.querySelector('.current')?.classList.remove('current');
+        const thumb=strip.querySelector('[data-index="'+index+'"]');
+        thumb?.classList.add('current');
+        if(thumb&&playing)thumb.scrollIntoView({inline:'nearest',block:'nearest'});
+        active=index;$('position').textContent='Picture '+(index+1)+' of '+shots.length;
+    }
+}
+function seek(time){
+    pause();controller?.seek(time);
+}
+function replay(){pause();if(ready)controller.play();}
+$('runBtn').onclick=()=>{
+    if(playing){pause();return;}
+    pause();if(ready)controller.play(at>=plan.end-.001?0:at);
+};
+$('start').onclick=()=>seek(0);
+$('end').onclick=()=>seek(plan.end);
+$('timeline').oninput=e=>seek(Number(e.target.value));
+function previewChange(i){
+    select(i);
+    const p=plan.pictures[i];
+    if(ready&&p?.next>=0){
+        const next=plan.pictures[p.next];
+        controller.play(Math.max(p.start,p.changeAt-.35),p.end+Math.min(.35,(next.changeAt-next.start)/2));
+    }
+}
+function appendThumb(p){
+    const i=p.index,name=window.fileNames[i]||'Picture '+(i+1);
+    const b=document.createElement('button'),img=new Image(),label=document.createElement('span');
+    b.className='thumb';b.dataset.index=i;b.draggable=true;b.title=name;
+    b.setAttribute('aria-pressed',String(selected===i));
+    img.alt=name;img.draggable=false;img.src=window.localImages[i];
+    const n=document.createElement('strong'),length=document.createElement('output');
+    n.textContent=i+1;length.textContent=fmt(p.seconds)+' s';
+    label.append(n,length);b.append(img,label);strip.append(b);
+    b.onclick=()=>{select(i);$('picturePanel').scrollIntoView({block:'nearest'});};
+    b.ondragstart=e=>{dragIndex=i;e.dataTransfer.setData('text/plain',String(i));e.dataTransfer.effectAllowed='move';};
+    b.ondragover=e=>{if(dragIndex!==null){e.preventDefault();b.classList.add('drop');}};
+    b.ondragleave=()=>b.classList.remove('drop');
+    b.ondragend=()=>{dragIndex=null;strip.querySelector('.drop')?.classList.remove('drop');};
+    b.ondrop=e=>{e.preventDefault();if(dragIndex!==null)move(dragIndex,i);dragIndex=null;};
+    if(p.next<0)return;
+    const join=document.createElement('button');
+    join.className='join';join.textContent=p.next?'›':'↻';
+    join.title='Preview '+(STORY_CHANGES[p.transition]||p.transition)+' to picture '+(p.next+1);
+    join.setAttribute('aria-label',join.title);join.onclick=()=>previewChange(i);strip.append(join);
+}
+function showSelected(){
+    const s=shots[selected],p=plan.pictures[selected];
+    $('picturePanel').hidden=!s;
+    if(!s)return;
+    $('selected').textContent='Picture '+(selected+1);
+    $('selectedName').textContent=window.fileNames[selected];
+    $('left').disabled=!selected;$('right').disabled=selected===shots.length-1;
+    $('seconds').value=fmt(p.seconds);$('seconds').disabled=planner&&shots.length===1;
+    const whole=p.fit!=='cover',custom=!!s.cameraEnd;
+    $('pictureFit').value=s.frameFit||'';
+    $('crop').hidden=whole;$('wholeHint').hidden=!whole;
+    $('camStart').setAttribute('aria-pressed',String(custom&&cameraSide==='start'));
+    $('camEnd').setAttribute('aria-pressed',String(custom&&cameraSide==='end'));
+    $('camReverse').disabled=!custom;
+    $('poseHint').textContent=custom?'Editing '+(cameraSide==='end'?'End':'Start')+'. Zoom and drag in the preview.':
+        'Zoom and drag, or select Start and End to set your own movement.';
+    $('zoom').value=Math.round((pose().zoom||1)*100);$('scale').textContent=$('zoom').value+'%';
+    $('camera').value=custom?'custom':s.motion||'';
+    if($('caption').value!==(s.caption||''))$('caption').value=s.caption||'';
+    $('captionPosition').value=s.captionPosition||'bottom';$('captionStyle').value=s.captionStyle||'dark';
+    $('captionFade').checked=!!s.captionFade;$('applyAll').disabled=shots.length<2;
+    $('change').value=s.transition||'';$('cue').value=s.sound||'';
+    $('connection').hidden=p.next<0;$('pair').textContent='To picture '+(p.next+1);
+    $('changeHint').textContent=(STORY_CHANGES[p.transition]||'')+' · '+fmt(p.span)+' s included in picture time.';
+}
+function select(i){
+    cameraSide='start';$('replacement').hidden=true;selected=i;showSelected();
+    for(const b of strip.querySelectorAll('.thumb'))b.setAttribute('aria-pressed',String(+b.dataset.index===i));
+    seek(plan.pictures[i].start);
+}
+function updateUI(){
+    const old=legacy(),n=shots.length;
+    plan=storyPlan(settings(),n);
+    $('legacy').hidden=$('original').hidden=!old;
+    for(const id of ['style','timing','framing','audio','description'])$(id).hidden=old;
+    $('preset').options[0].hidden=!old;$('preset').options[0].disabled=!old;
+    $('preset').value=old?'original':cfg.preset;
+    $('description').textContent=presetInfo[cfg.preset]||'';
+    $('originalStyle').value=cfg.transition;
+    for(const id of ['transition','motion','interval','startDelay','transDuration','duration'])$(id).value=typeof cfg[id]==='number'?fmt(cfg[id]):cfg[id]??'';
+    $('duration').disabled=planner;$('loop').checked=cfg.loop;$('holdLast').checked=cfg.holdLast;
+    $('smartHint').hidden=cfg.transition!=='smart';
+    $('frameFit').value=cfg.frameFit||'cover';
+    $('opening').value=cfg.opening||'';$('closing').value=cfg.closing||'';
+    $('closing').disabled=!!cfg.loop;$('tryClose').disabled=!ready||cfg.loop;
+    $('tryOpen').disabled=!ready;
+    $('edgeHint').textContent=cfg.loop?'Closing is off while looping.':
+        cfg.closing==='zoom'&&plan.pictures.at(-1)?.fit!=='cover'?'Choose Fill frame on the last picture to enable closing zoom.':
+        'Opening and closing use the existing picture times.';
+    $('holdLast').disabled=cfg.loop||cfg.closing==='fade';
+    $('holdLast').checked=!!cfg.holdLast&&cfg.closing!=='fade';
+    $('fitSlide').disabled=slideLength()-plan.delay<.1;
+    $('fitSlide').title=slideLength()?'Scale all picture times to the time after the start delay.':'Open in a slide with a known duration.';
+    $('fitSlide').setAttribute('aria-pressed',String(!!cfg.fitSlide));
+    $('reverse').disabled=n<2;
+    $('count').textContent=n+' picture'+(n===1?'':'s');
+    $('timingHint').textContent=cfg.fitSlide?'Fits the time remaining after the start delay.':planner?'Fits speech or silence + 2 seconds.':!cfg.auto?'Custom timing · Auto timing restores equal shares.':
+        speechLength?'Speech + 2 seconds · Split evenly.':params.has('soundSeconds')?'Fits this slide.':'4 seconds per picture without narration.';
+    const slideSeconds=slideLength();
+    const short=slideSeconds>0&&plan.end>slideSeconds+.01&&!plan.loop;
+    $('lengthNote').hidden=!short;
+    if(short)$('lengthNote').textContent='This slide ends at '+fmt(slideSeconds)+' s. Shorten the story or extend the slide to see the end.';
+    $('timeline').max=plan.end;
+    for(const id of ['timeline','start','end','runBtn','listen','changePreview'])$(id).disabled=!ready;
+    $('empty').hidden=n>0;canvas.hidden=!n||!ready;
+    $('position').textContent='';active=-1;
+    $('clock').textContent=n?'0 / '+fmt(plan.end)+' s':'';
+    const scroll=strip.scrollLeft;strip.replaceChildren();plan.pictures.forEach(appendThumb);strip.scrollLeft=scroll;
+    showSelected();cueLabel();paintTrack();
+}
+function refresh(time=plan?.pictures[selected]?.start||0){
+    pause();updateUI();controller?.update(settings(),Math.min(time,plan.end));
+}
+function rebuild(){
+    cameraSide='start';drag=null;replaceTarget=null;$('replacement').hidden=true;$('boundaryTime').textContent='';
+    pause();controller?.();controller=null;finishLoad?.();finishLoad=null;revision++;
+    ready=failed=false;$('warning').textContent='';
+    shots=window.localImages.map((_,i)=>shots[i]||{});
+    selected=Math.max(0,Math.min(selected,shots.length-1));markIndex=0;
+    if(!legacy()&&(cfg.auto||planner||cfg.fitSlide&&slideLength()))cfg.duration=autoLength();
+    updateUI();
+    if(!shots.length)return;
+    loaded=new Promise(resolve=>finishLoad=resolve);
+    const token=revision;
+    controller=mount(canvas,canvas.getContext('2d'),{...settings(),images:window.localImages.slice(),
+        preloadedImages:window.PlannerEffectImages,storyPreview:true,onStoryTime:display,
+        onReady(){
+            if(token!==revision)return;
+            ready=true;updateUI();finishLoad?.();finishLoad=null;
+            queueMicrotask(()=>{if(token===revision)controller.seek(selected?plan.pictures[selected].start:0);});
+        },
+        onError(i){
+            failed=true;$('warning').textContent='Could not load picture '+(i+1)+'. Remove it or choose it again.';
+            finishLoad?.();finishLoad=null;
         }
-
-        const imgInput = document.getElementById('slideshowFilesInput');
-        const imgList = document.getElementById('imgList');
-        const imageCountLabel = document.getElementById('imageCountLabel');
-
-        function syncImageCount() {
-            const count = window.fileNames.length;
-            imageCountLabel.textContent = `${count} image${count === 1 ? '' : 's'} in sequence`;
+    });
+}
+function move(from,to){
+    if(from===to||to<0||to>=shots.length)return;
+    for(const list of [shots,window.fileNames,window.localImages])list.splice(to,0,list.splice(from,1)[0]);
+    selected=to;rebuild();inform();
+}
+$('left').onclick=()=>move(selected,selected-1);
+$('right').onclick=()=>move(selected,selected+1);
+$('remove').onclick=()=>{
+    for(const list of [shots,window.fileNames,window.localImages])list.splice(selected,1);
+    rebuild();inform();
+};
+$('reverse').onclick=()=>{
+    // Keep overrides on the same boundaries when swapping both pictures of a pair.
+    const links=shots.map(s=>({transition:s.transition,sound:s.sound,transDuration:s.transDuration}));
+    for(const list of [shots,window.fileNames,window.localImages])list.reverse();
+    shots.forEach((s,i)=>{
+        for(const [key,value] of Object.entries(links.at(shots.length-2-i))){
+            if(value===undefined)delete s[key];else s[key]=value;
         }
-
-        function moveImage(fromIndex, toIndex) {
-            if (toIndex < 0 || toIndex >= window.fileNames.length) return;
-
-            const movedName = window.fileNames.splice(fromIndex, 1)[0];
-            const movedImage = window.localImages.splice(fromIndex, 1)[0];
-            window.fileNames.splice(toIndex, 0, movedName);
-            window.localImages.splice(toIndex, 0, movedImage);
-            renderList();
+    });
+    selected=0;rebuild();inform();
+};
+$('preset').onchange=e=>{
+    const n=cfg.plannerDuration;
+    preset(e.target.value);
+    cameraSide='start';loadWave();
+    if(planner&&n){cfg.plannerDuration=n;cfg.duration=autoLength();}
+    refresh(0);
+};
+$('autoTime').onclick=()=>{
+    delete cfg.fitSlide;cfg.auto=true;cfg.duration=autoLength();markIndex=0;
+    for(const s of shots)delete s.weight;
+    refresh(0);inform();
+};
+function numeric(id,change){
+    $(id).onchange=e=>{
+        const el=e.target;
+        if(!el.value||!el.checkValidity()){refresh(at);return;}
+        change(+el.value);
+    };
+}
+for(const id of ['interval','startDelay','transDuration','duration'])numeric(id,value=>{
+    cfg[id]=value;
+    if(id==='duration'){cfg.auto=false;delete cfg.fitSlide;}
+    if(id==='startDelay'&&cfg.fitSlide)cfg.duration=remaining();
+    refresh(0);
+});
+for(const id of ['originalStyle','transition','motion','loop','holdLast'])$(id).onchange=e=>{
+    cfg[id==='originalStyle'?'transition':id]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+    refresh();
+};
+function applyTimes(times){
+    // Store weights relative to an average picture, so newly added pictures
+    // get a fair share too.
+    const sum=times.reduce((a,b)=>a+b,0);
+    times.forEach((s,i)=>shots[i].weight=s*times.length/sum);
+    cfg.auto=false;cfg.duration=sum;
+}
+numeric('seconds',value=>{
+    const times=plan.pictures.map(p=>p.seconds);
+    if(planner||cfg.fitSlide){
+        const other=plan.duration-times[selected];
+        if(!other||value>=plan.duration){$('warning').textContent='Leave time for the other pictures.';showSelected();return;}
+        times.forEach((t,i)=>times[i]=t*(plan.duration-value)/other);
+    }
+    times[selected]=value;
+    const sum=times.reduce((a,b)=>a+b,0);
+    if(sum>86400||sum<.1){$('warning').textContent='Keep the story between 0.1 and 86400 seconds.';showSelected();return;}
+    if(!failed)$('warning').textContent='';
+    applyTimes(times);refresh(plan.pictures[selected].start);
+});
+for(const [id,key] of [['change','transition'],['cue','sound']]){
+    $(id).onchange=e=>{
+        if(e.target.value)shots[selected][key]=e.target.value;else delete shots[selected][key];
+        refresh();
+    };
+}
+$('changePreview').onclick=()=>previewChange(selected);
+function chooseCamera(side){
+    const s=shots[selected];
+    if(!s)return;
+    if(!s.cameraEnd){
+        s.cameraEnd={zoom:s.zoom||1,x:s.x||0,y:s.y||0};
+    }
+    cameraSide=side;
+    framePicture();inform();
+}
+$('camStart').onclick=()=>chooseCamera('start');
+$('camEnd').onclick=()=>chooseCamera('end');
+$('camReverse').onclick=()=>{
+    const s=shots[selected],start={zoom:s.zoom||1,x:s.x||0,y:s.y||0};
+    Object.assign(s,s.cameraEnd);s.cameraEnd=start;
+    framePicture();inform();
+};
+$('camPlay').onclick=()=>{
+    const p=plan.pictures[selected];pause();controller?.play(p.start,p.changeAt);
+};
+$('camera').onchange=e=>{
+    if(e.target.value==='custom'){chooseCamera('start');return;}
+    const s=shots[selected];delete s.cameraEnd;cameraSide='start';
+    if(e.target.value)s.motion=e.target.value;else delete s.motion;
+    refresh();
+};
+function pose(){
+    const s=shots[selected];
+    return cameraSide==='end'&&s.cameraEnd||s;
+}
+function framePicture(){
+    pause();plan=storyPlan(settings(),shots.length);
+    const p=plan.pictures[selected],end=cameraSide==='end'&&!!p.cameraEnd;
+    controller?.update(settings(),end?p.changeAt:p.start,{index:selected,end});
+    showSelected();
+}
+$('zoom').oninput=e=>{pose().zoom=+e.target.value/100;framePicture();};
+$('reset').onclick=()=>{Object.assign(pose(),{zoom:1,x:0,y:0});framePicture();inform();};
+$('caption').oninput=e=>{
+    if(e.target.value)shots[selected].caption=e.target.value;else delete shots[selected].caption;
+    framePicture();
+};
+for(const id of ['captionStyle','captionPosition','captionFade']){
+    $(id).onchange=e=>{
+        shots[selected][id]=id==='captionFade'?e.target.checked:e.target.value;
+        framePicture();
+    };
+}
+$('pictureFit').onchange=e=>{
+    if(e.target.value)shots[selected].frameFit=e.target.value;else delete shots[selected].frameFit;
+    framePicture();
+};
+$('duplicate').onclick=()=>{
+    for(const list of [window.fileNames,window.localImages])list.splice(selected+1,0,list[selected]);
+    shots.splice(selected+1,0,structuredClone(shots[selected]));
+    selected++;rebuild();inform();
+};
+$('applyAll').onclick=()=>{
+    if(!confirm('Copy these settings to every picture? Individual picture times and caption text will stay the same.'))return;
+    const from=shots[selected];
+    for(const s of shots)if(s!==from){
+        for(const k of ['zoom','x','y','cameraEnd','motion','frameFit','captionStyle','captionPosition','captionFade','transition','sound','transDuration']){
+            if(from[k]===undefined)delete s[k];else s[k]=structuredClone(from[k]);
         }
-
-        function removeImage(index) {
-            window.fileNames.splice(index, 1);
-            window.localImages.splice(index, 1);
-            renderList();
-            run();
+    }
+    refresh();inform();
+};
+$('replacePicture').onclick=()=>{
+    $('replacement').hidden=!$('replacement').hidden;
+    replaceTarget=shots[selected];
+    $('replacementButtons').hidden=planner;
+    $('plannerReplacement').hidden=!planner;
+    if(planner){
+        $('replacementAsset').replaceChildren(new Option('Choose picture…',''));
+        for(const [i,asset] of window.PlannerStoryOptions.entries())option('replacementAsset',i,asset.src.replace(/^img\//,''));
+    }
+};
+function replacePicture(name,src,target){
+    const index=shots.indexOf(target);
+    if(index<0||!name||!src)return;
+    window.fileNames[index]=name;window.localImages[index]=src;
+    selected=index;rebuild();inform();
+}
+$('replacementAsset').onchange=e=>{
+    const asset=window.PlannerStoryOptions[e.target.value];
+    if(asset)replacePicture(asset.src.replace(/^img\//,''),asset.url,replaceTarget);
+};
+$('replaceLocal').onclick=()=>window.top?.PROJECT_CONTEXT?.desktopMode?importPictures([],replaceTarget):$('replaceFile').click();
+$('replaceFile').onchange=e=>{if(e.target.files[0])importPictures([e.target.files[0]],replaceTarget);};
+$('replaceLibrary').onclick=()=>window.openMediaLibrary('img','replaceStory');
+window.replaceStoryPicture=(name,src)=>replacePicture(name,src,replaceTarget);
+canvas.onpointerdown=e=>{
+    if(legacy()||e.button!==0||!ready)return;
+    if(active>=0&&active!==selected)select(active);
+    if(plan.pictures[selected].fit!=='cover')return;
+    framePicture();
+    const s=pose(),r=canvas.getBoundingClientRect();
+    const img=strip.querySelector('[data-index="'+selected+'"] img');
+    const ratio=(img.naturalWidth/img.naturalHeight)/(canvas.width/canvas.height)||1;
+    const zoom=s.zoom||1;
+    drag={id:e.pointerId,cx:e.clientX,cy:e.clientY,x:s.x||0,y:s.y||0,w:r.width,h:r.height,
+        mx:(zoom*Math.max(1,ratio)-1)/2,my:(zoom*Math.max(1,1/ratio)-1)/2};
+    canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const d=drag,s=pose();
+    s.x=Math.min(d.mx,Math.max(-d.mx,d.x+(e.clientX-d.cx)/d.w));
+    s.y=Math.min(d.my,Math.max(-d.my,d.y+(e.clientY-d.cy)/d.h));
+    framePicture();
+};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{if(drag){drag=null;inform();}};
+// Use the shared local narration decoder. The waveform is editor-only.
+async function loadWave(){
+    const url=speech.getAttribute('src')||'';
+    if(waveSource===url&&(levels||waveStatus||!url))return;
+    waveRequest?.abort();waveSource=url;levels=null;waveStatus='';
+    if(!localRhythmSource(url)||legacy()){paintTrack();return;}
+    const request=waveRequest=new AbortController();
+    waveStatus='Reading narration…';paintTrack();
+    try{
+        const rhythm=await readAudioRhythm(url,request.signal);
+        if(request.signal.aborted)return;
+        if(rhythm){
+            const bytes=rhythm.chunks.join('');
+            levels=Uint8Array.from({length:bytes.length/2},(_,i)=>parseInt(bytes.slice(i*2,i*2+2),16)&127);
         }
-
-        function escapeHtml(value) {
-            return String(value).replace(/[&<>"']/g, (char) => ({
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#39;'
-            }[char]));
+    }catch{if(request.signal.aborted)return;}
+    waveStatus=levels?'':'Waveform unavailable · Timing still works';
+    paintTrack();
+}
+function paintTrack(){
+    if(!plan)return;
+    const track=$('track'),n=shots.length;
+    track.hidden=legacy()||!n||(!waveSource&&n<2);
+    if(track.hidden)return;
+    $('waveHint').textContent=waveStatus||(n===1?'Narration':levels?'Drag dividers to match the narration':'Drag dividers to adjust picture times');
+    const canvas=$('levels'),w=canvas.width,h=canvas.height,g=canvas.getContext('2d');
+    const scale=w/plan.end;
+    g.clearRect(0,0,w,h);
+    for(const p of plan.pictures){
+        g.fillStyle=p.index%2?'#1b3451':'#16404b';
+        g.fillRect(p.start*scale,0,p.seconds*scale,h);
+    }
+    if(levels){
+        g.fillStyle='#72dcd3';
+        const count=Math.min(w,Math.ceil(speechLength*scale));
+        for(let x=0;x<count;x+=3){
+            const from=Math.floor(x/scale*30),to=Math.min(levels.length,Math.ceil((x+3)/scale*30));
+            let peak=0;
+            for(let i=from;i<to;i++)peak=Math.max(peak,levels[i]);
+            const size=Math.max(1,peak*h/140);
+            g.fillRect(x,(h-size)/2,2,size);
         }
-
-        imgInput.addEventListener('change', async (e) => {
-            if (!e.target.files) return;
-
-            const files = Array.from(e.target.files);
-            const endpoint = (window.top && window.top.MAKER_ENDPOINT) || '/json-maker.php';
-            const useLocalFiles = window.location.protocol === 'file:' || !endpoint || endpoint === '/json-maker.php';
-
-            for (const file of files) {
-                const readLocalFile = (savedName) => {
-                    const r = new FileReader();
-                    r.onload = (ev) => {
-                        window.fileNames.push(savedName);
-                        window.localImages.push(ev.target.result);
-                        renderList();
-                    };
-                    r.readAsDataURL(file);
-                };
-
-                if (useLocalFiles) {
-                    readLocalFile(file.name);
-                    continue;
-                }
-
-                const formData = new FormData();
-                formData.append('action', 'upload_media');
-                formData.append('file', file);
-
-                try {
-                    const response = await fetch(endpoint, { method: 'POST', body: formData });
-                    const data = await response.json();
-                    if (data.status !== 'success' || !data.filename) {
-                        alert(data.message || `Could not read the selected file for ${file.name}`);
-                        continue;
-                    }
-
-                    const savedName = data.filename;
-                    readLocalFile(savedName);
-                } catch (err) {
-                    console.error('File selection error', err);
-                    alert(`Could not read the selected file for ${file.name}`);
-                }
-            }
-
-            e.target.value = '';
-        });
-
-        window.renderList = renderList;
-        function renderList() {
-            imgList.innerHTML = '';
-            syncImageCount();
-
-            if (window.fileNames.length === 0) {
-                imgList.innerHTML = '<div style="color:#64748b; font-size:0.8rem; padding:5px;">No images</div>';
+    }else{
+        g.fillStyle='#6990ab';g.fillRect(0,h/2,w,1);
+    }
+    const box=$('dividers');
+    if(box.childElementCount!==n-1){
+        box.replaceChildren();
+        for(let i=0;i<n-1;i++)box.append(divider(i));
+    }
+    for(let i=0;i<n-1;i++){
+        const el=box.children[i],p=plan.pictures[i],next=plan.pictures[i+1];
+        el.style.left=p.end/plan.end*100+'%';
+        el.setAttribute('aria-valuemin',fmt(p.start));el.setAttribute('aria-valuemax',fmt(next.end));
+        el.setAttribute('aria-valuenow',fmt(p.end));
+        el.title='Picture '+(i+2)+' starts at '+fmt(p.end)+' s';
+    }
+    $('needle').style.left=Math.min(100,100*at/plan.end)+'%';
+}
+function divider(i){
+    const b=document.createElement('button');
+    b.className='boundary';b.setAttribute('role','slider');
+    b.setAttribute('aria-label','Start of picture '+(i+2)+' in seconds');
+    let moving=false;
+    function change(time){
+        const left=plan.pictures[i],right=plan.pictures[i+1];
+        const gap=Math.min(.05,(right.end-left.start)/4);
+        const next=Math.min(right.end-gap,Math.max(left.start+gap,time));
+        const times=plan.pictures.map(p=>p.seconds);
+        times[i]=next-left.start;times[i+1]=right.end-next;
+        applyTimes(times);plan=storyPlan(settings(),shots.length);
+        controller?.update(settings(),plan.pictures[i+1].start);
+        $('boundaryTime').textContent='Picture '+(i+2)+' · '+fmt(next)+' s';
+        paintTrack();
+    }
+    function commit(){
+        moving=false;updateUI();seek(plan.pictures[i+1].start);inform();
+        if(waveSource&&speech.readyState>=1&&at<=speech.duration)speech.currentTime=at;
+    }
+    b.onpointerdown=e=>{
+        if(!ready||e.button!==0)return;
+        pause();moving=true;b.setPointerCapture(e.pointerId);
+    };
+    b.onpointermove=e=>{
+        if(!moving)return;
+        const r=$('wave').getBoundingClientRect();change((e.clientX-r.left)*plan.end/r.width);
+    };
+    b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{if(moving)commit();};
+    b.onkeydown=e=>{
+        if(!ready||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+        e.preventDefault();pause();
+        change(plan.pictures[i].end+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?.5:.05));commit();
+    };
+    return b;
+}
+$('levels').onclick=e=>{
+    if(!ready)return;
+    const r=$('wave').getBoundingClientRect();seek((e.clientX-r.left)*plan.end/r.width);
+    if(speech.readyState>=1&&at<=speech.duration)speech.currentTime=at;
+};
+function loadSpeech(){
+    let url='';
+    try{url=window.PlannerAudioTracks?.find(t=>t.key===0)?.url||window.top?.getMakerNarration?.()||'';}catch{}
+    if(!localRhythmSource(url))url='';
+    if(url!==(speech.getAttribute('src')||'')){
+        speech.pause();
+        if(url)speech.src=url;else speech.removeAttribute('src');
+    }
+    $('speechTools').hidden=!url;$('speechNote').hidden=!!url;loadWave();
+}
+speech.onloadedmetadata=()=>{
+    if(!Number.isFinite(speech.duration)||speech.duration<=0)return;
+    speechLength=speech.duration;loadWave();paintTrack();
+    if(!legacy()&&cfg.auto&&!planner){cfg.duration=autoLength();refresh(0);}
+};
+function cueLabel(){
+    const done=markIndex>=shots.length-1;
+    $('mark').disabled=done||!ready;
+    $('cueHint').textContent=shots.length<2?'Add another picture to mark changes.':done?
+        'All changes marked. Auto timing clears marks.':'Mark when picture '+(markIndex+2)+' should be fully visible.';
+}
+function followSpeech(){
+    if(!listening)return;
+    controller.follow(speech.currentTime);
+    audioFrame=requestAnimationFrame(followSpeech);
+}
+speech.onplay=()=>{
+    if(!ready){speech.pause();return;}
+    controller.pause();picker.stop();listening=true;
+    $('listen').textContent='Ⅱ Pause';followSpeech();
+};
+speech.onpause=()=>{if(listening&&!speech.ended)pause();};
+speech.onseeked=()=>{if(!listening&&ready)controller.seek(speech.currentTime);};
+speech.onended=()=>{
+    const resume=listening&&speech.currentTime<plan.end;
+    pause();if(resume)controller.play(speech.currentTime);
+};
+speech.onerror=()=>{pause();$('warning').textContent='Could not play the slide narration.';};
+$('listen').onclick=async()=>{
+    if(listening){pause();return;}
+    pause();speech.currentTime=0;
+    try{await speech.play();}catch{$('warning').textContent='Could not play the slide narration.';}
+};
+$('mark').onclick=()=>{
+    const t=speech.currentTime,i=markIndex,p=plan.pictures[i],left=shots.length-i-1;
+    if(!left||t<p.start+.05||t>plan.end-left*.05){
+        $('cueHint').textContent='Choose a later point with enough time left for the other pictures.';return;
+    }
+    const times=plan.pictures.map((pic,j)=>j<i?pic.seconds:j===i?t-p.start:(plan.end-t)/left);
+    applyTimes(times);selected=++markIndex;
+    updateUI();controller.update(settings(),t);inform();
+};
+async function importPictures(files,target=null){
+    if(loading)return;
+    loading=true;$('choose').disabled=true;
+    try{
+        const batch=[];
+        if(window.top?.PROJECT_CONTEXT?.desktopMode){
+            if(target){
+                const file=await window.top.importDesktopMediaForMaker('img');
+                if(file&&!file.cancelled)replacePicture(file.filename,file.url,target);
                 return;
             }
-
-            window.fileNames.forEach((name, i) => {
-                const div = document.createElement('div');
-                const thumbSrc = window.localImages[i] || '';
-                div.className = 'img-item';
-                div.innerHTML = `
-                    <img class="img-thumb" src="${thumbSrc}" alt="">
-                    <div class="img-name">${i + 1}. ${escapeHtml(name)}</div>
-                    <div class="img-item-actions">
-                        <button type="button" class="seq-btn" data-action="up" data-idx="${i}" ${i === 0 ? 'disabled' : ''}>Up</button>
-                        <button type="button" class="seq-btn" data-action="down" data-idx="${i}" ${i === window.fileNames.length - 1 ? 'disabled' : ''}>Down</button>
-                        <button type="button" class="remove-btn" data-action="remove" data-idx="${i}">x</button>
-                    </div>
-                `;
-                imgList.appendChild(div);
-            });
-
-            imgList.querySelectorAll('[data-action]').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const idx = parseInt(e.currentTarget.dataset.idx, 10);
-                    const action = e.currentTarget.dataset.action;
-                    if (action === 'up') moveImage(idx, idx - 1);
-                    if (action === 'down') moveImage(idx, idx + 1);
-                    if (action === 'remove') removeImage(idx);
-                });
-            });
-
-            run();
-        }
-
-        document.getElementById('clearBtn').addEventListener('click', () => {
-            window.fileNames.length = 0;
-            window.localImages.length = 0;
-            renderList();
-            if (cleanup) cleanup();
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-        });
-
-        const bind = (id, k) => {
-            document.getElementById(id).addEventListener('input', e => {
-                cfg[k] = parseFloat(e.target.value);
-                run();
-            });
-        };
-
-        bind('interval', 'interval');
-        bind('transDuration', 'transDuration');
-
-        document.getElementById('transition').addEventListener('change', e => {
-            cfg.transition = e.target.value;
-            run();
-        });
-
-        document.getElementById('runBtn').addEventListener('click', run);
-
-        window.buildList = renderList;
-        window.MakerAPI = {
-            onImageLoaded: () => { if (typeof run === 'function') run(); },
-            run: () => { if (typeof run === 'function') run(); },
-            getExportJSON: () => {
-                const pathArray = window.fileNames.map(name => `img/${name}`);
-                const configObj = {
-                    images: pathArray,
-                    interval: cfg.interval,
-                    transDuration: cfg.transDuration,
-                    transition: cfg.transition,
-                    fit: 'cover'
-                };
-                return {
-                    engine: ENGINE,
-                    config: configObj,
-                    rawData1: window.localImages[0] ? window.localImages[0] : null,
-                    rawData2: window.localImages[1] ? window.localImages[1] : null
-                };
+            const result=await window.top.importDesktopImageBatch();
+            if(result?.cancelled)return;
+            for(const {filename} of result.files)batch.push([filename,window.top.resolveMakerMediaUrl('img',filename)]);
+        }else for(const file of files){
+            let name=file.name;
+            const endpoint=window.top?.MAKER_ENDPOINT;
+            if(endpoint&&location.protocol!=='file:'){
+                const form=new FormData();
+                form.append('action','upload_media');form.append('file',file);
+                form.append('csrf_token',window.top?.PROJECT_CONTEXT?.csrfToken||'');
+                const response=await fetch(endpoint,{method:'POST',body:form});
+                const data=await response.json();
+                if(data.status!=='success'||!data.filename)throw Error('Could not import '+file.name);
+                name=data.filename;
             }
-        };
-
-        syncImageCount();
-    </script>
-    <script src="studio/maker/maker-engine.js"></script>
+            const src=await new Promise((resolve,reject)=>{
+                const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file);
+            });
+            batch.push([name,src]);
+        }
+        if(target&&batch.length){replacePicture(...batch[0],target);return;}
+        for(const [name,src] of batch){window.fileNames.push(name);window.localImages.push(src);}
+        if(batch.length){rebuild();inform();}
+    }catch(error){$('warning').textContent=error.message||'Could not import pictures.';}
+    finally{loading=false;$('choose').disabled=false;$('storyFiles').value='';$('replaceFile').value='';}
+}
+$('choose').onclick=()=>window.top?.PROJECT_CONTEXT?.desktopMode?importPictures([]):$('storyFiles').click();
+$('storyFiles').onchange=e=>importPictures(Array.from(e.target.files));
+$('library').onclick=()=>window.openMediaLibrary('img','slideshow');
+function run(){
+    if(window.localImages.length!==shots.length)rebuild();
+}
+window.buildList=window.renderList=rebuild;
+window.run=window.runPreview=run;
+window.MakerAPI={
+    onImageLoaded:run,run,replay,loadEditConfig,
+    optionalConfigKeys:['fitSlide','frameFit','opening','closing'],
+    get analyzingAudio(){return picker.busy;},
+    async whenMatched(){while(finishLoad)await loaded;},
+    prepareExport(){
+        if(loading||picker.busy)throw Error('Wait for the pictures and sound to finish loading.');
+        if(!ready||failed)throw Error('Choose pictures and remove any unavailable pictures before applying.');
+        pause();
+    },
+    getExportJSON: () => {
+                const images=window.fileNames.map(name=>'img/'+name);
+                if(cfg.storyVersion===1)return {engine:ENGINE,name:'Photo Story',maker:'effects/slideshow-maker.html',
+                    config:{...cfg,images,shots:shots.map(s=>({...s}))}};
+                return {engine:ENGINE,config:{images,interval:cfg.interval,transDuration:cfg.transDuration,
+                    transition:cfg.transition,fit:cfg.fit||'cover'},
+                    rawData1:window.localImages[0]||null,rawData2:window.localImages[1]||null};
+            }
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+window.addEventListener('pagehide',()=>{revision++;waveRequest?.abort();pause();controller?.();finishLoad?.();finishLoad=null;picker.dispose();},{once:true});
+cfg={};preset('storybook');loadSpeech();rebuild();
+</script>
+<script src="studio/maker/maker-engine.js"></script>
 </body>
 </html>

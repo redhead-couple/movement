@@ -5,6 +5,7 @@ const {
   dialog,
   ipcMain,
   net,
+  nativeImage,
   protocol,
   screen,
   session,
@@ -21,6 +22,8 @@ const {
   resolvePortableStorageRoot
 } = require('./services/storage-location-service.cjs');
 const { createRegistryService } = require('./services/registry-service.cjs');
+const { normalizeExternalLink } = require('./services/external-link-service.cjs');
+const { createImageImportPreview } = require('./services/image-import-preview.cjs');
 const { createComponentExportService } = require('./services/component-export-service.cjs');
 const { createComponentInstallService } = require('./services/component-install-service.cjs');
 const { createWorkspaceService } = require('./services/workspace-service.cjs');
@@ -135,17 +138,43 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/authoring/effect-prompt-template.js',
   'effects/registry.json',
   'effects/effect-media.js',
+  'effects/wipe-mask.js',
+  'effects/slide-motion.js',
+  'effects/slide-controls.js',
+  'effects/movement-sound.js',
+  'effects/movement-sound-picker.js',
   'studio/editor/json-maker.html',
   'studio/editor/editor-layout.css',
   'studio/editor/editor-layout.js',
+  'studio/editor/editor-history.js',
   'studio/editor/json-maker-logic.js',
+  'studio/editor/interactive-links-editor.js',
+  'studio/editor/foreground-text-editor.js',
+  'studio/editor/foreground-text-editor.css',
   'studio/editor/media-trash-preview.js',
   'studio/player/local-player.html',
   'studio/maker/maker-engine.js',
+  'studio/maker/voice-packs.js',
+  'studio/maker/image-import.js',
+  'studio/maker/transform-preview.js',
+  'studio/maker/zoom-preview.js',
+  'studio/maker/morph-match.js',
+  'studio/maker/morph-faces.js',
+  'studio/maker/depth/estimate.js',
+  'studio/maker/depth/ort.wasm.min.mjs',
+  'studio/maker/depth/ort-wasm-simd-threaded.mjs',
+  'studio/maker/depth/ort-wasm-simd-threaded.wasm',
+  'studio/maker/depth/depth-small.onnx',
+  'studio/maker/mediapipe/vision_bundle.js',
+  'studio/maker/mediapipe/vision_wasm_nosimd_internal.js',
+  'studio/maker/mediapipe/vision_wasm_nosimd_internal.wasm',
+  'studio/maker/mediapipe/face_landmarker.task',
+  'studio/maker/zoom-preview.css',
   'studio/maker/maker-scroll-guard.css',
   'studio/maker/maker-scroll-guard.js',
   'studio/maker/maker-theme.css',
   'studio/player/player-runtime.js',
+  'studio/player/foreground-text.js',
   'studio/authoring/registry-editor.html',
   'studio/hubs/transitions-hub.html',
   'studio/authoring/transition-prompt-template.js',
@@ -176,7 +205,7 @@ function isAllowedAppResource(relativePath) {
   if (/^img\/bg_wanaka\.webp$/i.test(normalized)) return true;
   if (/^effects\/[a-z0-9-]+-(?:engine\.js|maker\.html)$/i.test(normalized)) return true;
   if (/^transitions\/[a-z0-9-]+-(?:engine\.js|maker\.html)$/i.test(normalized)) return true;
-  return /^shared\/frontend\/(?:index\.html|(?:app|project-library)\.css|(?:app|creator-tools|platform-adapter)\.js)$/i.test(normalized);
+  return /^shared\/frontend\/(?:index\.html|(?:app|project-library)\.css|(?:app|cover-art|creator-tools|platform-adapter)\.js)$/i.test(normalized);
 }
 
 function resolveAppResource(candidate) {
@@ -221,6 +250,16 @@ function isTrustedRendererUrl(candidate) {
   } catch {
     return false;
   }
+}
+
+function canPlayerEnterFullscreen(contents, details = {}) {
+  if (!contents || contents.isDestroyed()) return false;
+  const playerUrl = buildAppUrl(PLAYER_PATH);
+  const topPage = contents.getURL().split(/[?#]/)[0];
+  const requestingPage = details.requestingUrl?.split(/[?#]/)[0];
+  if (!details.isMainFrame && topPage === buildAppUrl(EDITOR_PATH) &&
+      requestingPage === buildAppUrl(path.join(__dirname, '..', 'effects', 'frame-animation-maker.html'))) return true;
+  return requestingPage === playerUrl && topPage === (details.isMainFrame ? playerUrl : buildAppUrl(EDITOR_PATH));
 }
 
 function assertTrustedIpcSender(event) {
@@ -452,11 +491,11 @@ function registerIpcHandlers() {
     return workspaceService.createWorkspace(String(name || ''));
   });
 
-  ipcMain.handle('project:create', (event, workspaceId, title) => {
+  ipcMain.handle('project:create', (event, workspaceId, title, cover) => {
     assertTrustedIpcSender(event);
     return workspaceService.createProject(
       String(workspaceId || ''),
-      String(title || '')
+      String(title || ''), { cover }
     );
   });
 
@@ -670,6 +709,11 @@ function registerIpcHandlers() {
     );
   });
 
+  ipcMain.handle('project:store-voice-clip', (event, workspaceId, projectId, bytes) => {
+    assertTrustedIpcSender(event);
+    return workspaceService.storeVoiceClip(workspaceId, projectId, bytes);
+  });
+
   ipcMain.handle('project:list-media', (event, workspaceId, projectId, type) => {
     assertTrustedIpcSender(event);
     return workspaceService.listProjectMedia(
@@ -776,6 +820,26 @@ function registerIpcHandlers() {
     return workspaceService.emptyProjectMediaTrash(workspaceId, projectId, token);
   });
 
+  ipcMain.handle('project:prepare-images', async (event, workspaceId, projectId) => {
+    assertTrustedIpcSender(event);
+    const loaded = workspaceService.loadProjectFlow(workspaceId, projectId);
+    if (loaded.readOnly) throw new Error('Copy this example before importing images.');
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const options = { title: 'Import images', buttonLabel: 'Import', properties: ['openFile', 'multiSelections'], filters: MEDIA_DIALOG_FILTERS.img };
+    const selection = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+    if (selection.canceled || !selection.filePaths.length) return { cancelled: true };
+    return workspaceService.prepareImageImport(event.sender.id, workspaceId, projectId, selection.filePaths,
+      (bytes, filename) => createImageImportPreview(nativeImage, bytes, filename));
+  });
+  ipcMain.handle('project:commit-images', (event, token, ids) => {
+    assertTrustedIpcSender(event);
+    return workspaceService.commitImageImport(event.sender.id, token, ids);
+  });
+  ipcMain.handle('project:cancel-images', (event, token) => {
+    assertTrustedIpcSender(event);
+    workspaceService.cancelImageImport(event.sender.id, token);
+  });
+
   ipcMain.handle('project:choose-media', async (event, workspaceId, projectId, requestedType) => {
     assertTrustedIpcSender(event);
     const safeWorkspaceId = String(workspaceId || '');
@@ -862,7 +926,6 @@ function registerIpcHandlers() {
     assertTrustedIpcSender(event);
     const safeWorkspaceId = String(workspaceId || '');
     const safeProjectId = String(projectId || '');
-    workspaceService.loadProjectFlow(safeWorkspaceId, safeProjectId);
     createPlayerWindow(safeWorkspaceId, safeProjectId);
     return { opened: true };
   });
@@ -1039,13 +1102,9 @@ function protectWebContents(contents) {
   }
 
   contents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:') {
-        void shell.openExternal(parsed.href);
-      }
-    } catch {
-      // Invalid URLs are denied below.
+    const destination = normalizeExternalLink(url);
+    if (destination && isTrustedRendererUrl(contents.getURL())) {
+      void shell.openExternal(destination).catch(error => console.warn('External link could not open:', error.message));
     }
     return { action: 'deny' };
   });
@@ -1217,6 +1276,10 @@ function createEditorWindow(workspaceId, projectId, query = {}) {
 }
 
 function createPlayerWindow(workspaceId, projectId) {
+  const { flow } = workspaceService.loadProjectFlow(workspaceId, projectId);
+  if (typeof flow.openingImage !== 'string' || !flow.openingImage.trim()) {
+    throw new Error('Add an Opening Image in Edit before playing the full presentation from the library. You can still save a draft and use Play from Current Slide.');
+  }
   return createChildWindow(
     {
       width: 1280,
@@ -1411,10 +1474,11 @@ if (!hasSingleInstanceLock) {
     protocol.handle(APP_SCHEME, handleAppProtocol);
     protocol.handle(PROJECT_SCHEME, handleProjectProtocol);
 
-    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-      callback(false);
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+      callback(permission === 'fullscreen' && canPlayerEnterFullscreen(contents, details));
     });
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) =>
+      permission === 'fullscreen' && canPlayerEnterFullscreen(contents, details));
 
     registerIpcHandlers();
     if (SMOKE_SURFACE === 'registry') {

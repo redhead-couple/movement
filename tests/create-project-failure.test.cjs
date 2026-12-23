@@ -32,7 +32,7 @@ test('new projects appear only after complete creation and failures clean up sta
     'server/core/current-user.php', 'server/core/current-user-record.php', 'server/core/config-loader.php',
     'server/core/web-session.php', 'server/core/security-helpers.php', 'server/core/project-paths.php',
     'server/core/project-storage.php', 'server/core/storage-quota.php', 'server/core/response.php',
-    'templates/player/player-page-template.php', 'studio/player/player-runtime.js']) {
+    'templates/player/player-page-template.php', 'studio/player/foreground-text.js', 'studio/player/player-runtime.js']) {
     write(name, fs.readFileSync(path.join(root, name)));
   }
   write('server/core/db.php', databaseSource({ 1: 'owner', 2: 'other', 3: 'fresh' }));

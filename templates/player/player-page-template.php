@@ -123,6 +123,52 @@ body {
     display: block;
 }
 
+.ending-notice:not([hidden]) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    box-sizing: border-box;
+    width: min(26rem, calc(100% - 32px));
+    padding: clamp(20px, 4vw, 36px);
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 20px;
+    background: rgba(20, 15, 13, .94);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .35);
+    color: #fff;
+    text-align: center;
+    font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+    font-weight: 600;
+}
+
+.ending-notice .bigBtn {
+    min-height: 48px;
+    min-width: 160px;
+    max-width: 100%;
+    padding: 12px 24px;
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    background: #f2d4c5;
+    color: #231814;
+}
+
+.ending-notice .bigBtn:hover {
+    background: #fff0e7;
+}
+
+.ending-notice .bigBtn:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+}
+
+.showing-ending #controlsBar > :not(#backBtn):not(#fullscreenBtn):not(#exitFullscreenBtn) {
+    visibility: hidden;
+}
+
 .startOverlay {
     position: absolute;
     inset: 0;
@@ -392,6 +438,10 @@ function renderPlayerPage(array $options): string
         throw new RuntimeException('Could not read studio/player/player-runtime.js');
     }
 
+    $textSource = @file_get_contents(dirname(__DIR__, 2) . '/studio/player/foreground-text.js');
+    if (!is_string($textSource)) throw new RuntimeException('Could not read foreground text support');
+    $runtimeSource = $textSource . "\n" . $runtimeSource;
+
     ob_start();
 ?>
     <!doctype html>
@@ -428,6 +478,10 @@ function renderPlayerPage(array $options): string
                             </div>
                             <div class="slideLayer" id="layerA" style="z-index:2;"></div>
                             <div class="slideLayer" id="layerB" style="z-index:1; transform: translateX(100%);"></div>
+                        </div>
+                        <div id="endingNotice" class="ending-notice" hidden>
+                            <span role="status">End of slideshow</span>
+                            <button id="replayBtn" class="bigBtn" type="button">Play again</button>
                         </div>
                         <div id="captionsOverlay" class="cc-hidden">
                             <span id="captionText"></span>

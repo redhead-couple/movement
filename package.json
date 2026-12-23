@@ -1,7 +1,7 @@
 {
   "name": "movement-timeline-studio-desktop",
   "productName": "Movement Timeline Studio",
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-alpha.13",
   "private": true,
   "description": "Offline desktop edition of Movement Timeline Studio.",
   "author": "Redhead Couple",
@@ -36,7 +36,7 @@
     "test:workspaces": "node --test tests/workspace-service.test.cjs"
   },
   "devDependencies": {
-    "electron": "43.2.0",
+    "electron": "43.7.6",
     "electron-builder": "26.15.3"
   },
   "build": {
@@ -60,6 +60,11 @@
       "!examples/**/.movement-media-trash/**/*",
       "effects/*-engine.js",
       "effects/effect-media.js",
+      "effects/wipe-mask.js",
+      "effects/slide-motion.js",
+      "effects/slide-controls.js",
+      "effects/movement-sound.js",
+      "effects/movement-sound-picker.js",
       "effects/*-maker.html",
       "transitions/*-engine.js",
       "transitions/*-maker.html",
@@ -94,6 +99,12 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Movement Timeline Studio",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      }
+    ]
   }
 }

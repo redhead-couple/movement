@@ -5,6 +5,27 @@ Movement is maintained and published by Redhead Couple. This file follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with numbered alpha
 prereleases.
 
+## 0.1.0-alpha.13 - 2026-12-23 - Windows prerelease
+
+Alpha 13 adds six effects and two transitions. The editor now offers 33 effects. Scattered Orbs remains available for playback and editing in older projects, bringing the registry to 34 effects and 8 advanced transitions. See the [Alpha 13 release notes](docs/RELEASE_NOTES_0.1.0-alpha.13.md).
+
+## 0.1.0-alpha.12 - 2026-12-19 - Windows prerelease
+
+Alpha 12 adds **Adding Items Into Area** and updates Affection, Morph, Zoom, Transform, Frame Animation, Cursor Move and Click, and other effects. Morph includes offline face landmark detection. The editor adds undo and redo, slide duration controls, and audio clip lengths. New slideshows get a starter cover. Full playback from the library requires an opening image. You can still save drafts and play from the current slide.
+
+## 0.1.0-alpha.11 - 2026-12-19 - Windows prerelease
+
+The Azure blue Flowing M now appears in the Windows app and website favicon.
+Windows users can choose the portable Authoring Kit or the installer.
+See the [Alpha 11 release notes](docs/RELEASE_NOTES_0.1.0-alpha.11.md).
+
+## 0.1.0-alpha.10 - 2026-11-02 - Local release candidate
+
+Native Foreground text and partial formatting; compact exclusive layer controls;
+HTTP text-entry fallback; protected online effect media; preserved image/audio,
+Appear, import, Frame Animation and link fixes. No publication or deployment.
+See [alpha.10 release notes](docs/RELEASE_NOTES_0.1.0-alpha.10.md).
+
 ## Hosted website update — 2026-10-21
 
 - Serve smaller WebP presentation copies after authorizing the original image;

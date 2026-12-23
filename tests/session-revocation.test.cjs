@@ -25,12 +25,12 @@ test('password changes revoke old sessions at every web authorization boundary',
     fs.writeFileSync(file, content);
   };
   for (const file of ['login.php', 'server/core/login-throttle.php', 'server/core/registration-invitations.php', 'signup.php', 'account-settings.php', 'reset-password.php',
-    'player.php', 'media.php', 'server/core/app-init.php', 'server/core/auth-check.php',
+    'player.php', 'media.php', 'server/core/player-image.php', 'server/core/app-init.php', 'server/core/auth-check.php',
     'server/core/current-user.php', 'server/core/current-user-record.php',
     'server/core/require-guest.php', 'server/core/security-helpers.php',
     'server/core/web-session.php', 'server/core/config-loader.php', 'server/core/password-reset.php',
     'server/core/project-paths.php', 'server/core/response.php', '404.php', 'not-found.php',
-    'templates/player/player-page-template.php', 'studio/player/player-runtime.js', 'assets/app.css']) {
+    'templates/player/player-page-template.php', 'studio/player/foreground-text.js', 'studio/player/player-runtime.js', 'assets/app.css']) {
     write(file, fs.readFileSync(path.join(root, file)));
   }
   // Only the database connection/dialect is substituted. All controllers,
