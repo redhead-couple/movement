@@ -270,7 +270,12 @@ test('Offline inference assets are part of both editor builds and absent from th
   const prefix='studio/maker/depth/';
   for(const file of fs.readdirSync(path.join(applicationRoot,prefix))){
     assert.ok(files.includes(prefix+file),file);
-    if(!file.endsWith('.txt'))assert.ok(main.includes(prefix+file),file);
+    if(file==='.htaccess'){
+      const types=fs.readFileSync(path.join(applicationRoot,prefix,file),'utf8');
+      assert.match(types,/^AddType application\/javascript \.mjs$/m);
+      assert.match(types,/^AddType application\/wasm \.wasm$/m);
+      assert.match(types,/^AddType application\/octet-stream \.onnx$/m);
+    }else if(!file.endsWith('.txt'))assert.ok(main.includes(prefix+file),file);
   }
   const model=fs.readFileSync(path.join(applicationRoot,prefix+'depth-small.onnx'));
   assert.equal(crypto.createHash('sha256').update(model).digest('hex'),

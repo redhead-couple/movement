@@ -6,7 +6,7 @@ const path = require('node:path');
 const roots = ['assets', 'concept', 'effects', 'transitions', 'server/core',
   'templates', 'studio/authoring', 'studio/editor', 'studio/hubs', 'studio/maker', 'studio/player'];
 const explicit = ['.htaccess', 'server/.htaccess', 'robots.txt', 'favicon.ico', 'img/bg_wanaka.webp',
-  'LICENSE', 'MEDIA_ATTRIBUTION.md', 'shared/frontend/project-library.css',
+  'LICENSE', 'MEDIA_ATTRIBUTION.md', 'studio/maker/depth/.htaccess', 'shared/frontend/project-library.css',
   'shared/frontend/creator-tools.js', 'shared/frontend/platform-adapter.js'];
 const desktopEntries = new Set(['studio/editor/json-maker.html', 'studio/player/local-player.html',
   'studio/authoring/registry-editor.html']);

@@ -53,7 +53,7 @@ installation, or an internet connection. Projects live in the kit's
 unknown-publisher warning. See the [Authoring Kit guide](docs/DESKTOP_AUTHORING_KIT.md)
 for source editing and the distribution boundary.
 
-**Movement Public Alpha 0.1**, version **`0.1.0-alpha.13`**, is prepared for
+**Movement Public Alpha 0.1**, version **`0.1.0-alpha.13`**, is available as
 [prerelease `v0.1.0-alpha.13`](https://github.com/redhead-couple/movement/releases/tag/v0.1.0-alpha.13),
 with the Windows Authoring Kit and installer.
 The [public repository](https://github.com/redhead-couple/movement) contains

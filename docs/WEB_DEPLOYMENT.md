@@ -20,7 +20,7 @@ npm.cmd run web:build
 The build reports its file count and size. It includes working local changes,
 even before committing them; review these before selecting files to upload.
 The builder recreates only the generated local folder, lints PHP and verifies
-every ZIP entry. Both `.htaccess` files are explicitly included in the ZIP.
+every ZIP entry. The ZIP includes the root and server `.htaccess` files and the MIME rules in `studio/maker/depth/.htaccess`. Keep that file with the model so browsers can load the JavaScript modules and WebAssembly runtime.
 
 Included: PHP pages, required server helpers, templates, shared web editor/player/
 maker code, effects/transitions/registries, website styles, concept page, interface
@@ -85,7 +85,7 @@ present in the generated folder, so neither belongs in the transfer queue.
 
 1. Upload `dist/website/website.zip` using File Manager.
 2. Extract **directly into the confirmed document root**, allowing code overwrites.
-   The ZIP has no wrapper folder and includes both `.htaccess` files.
+   The ZIP has no wrapper folder and includes all three `.htaccess` files.
 3. Remove the uploaded ZIP afterward if placed in public_html.
 
 There are no private-data, examples or real configuration entries to extract.

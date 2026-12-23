@@ -1,0 +1,4 @@
+# Module workers require JavaScript MIME types and streaming WASM needs its own type.
+AddType application/javascript .mjs
+AddType application/wasm .wasm
+AddType application/octet-stream .onnx
