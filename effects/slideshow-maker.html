@@ -41,9 +41,16 @@ output,#result{color:#8cebe1;font-variant-numeric:tabular-nums}
 #transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px}
 #timeline{flex:1;width:auto;min-width:80px}
 .bar button,#transport button,.tools button{width:auto}
-#strip{display:flex;align-items:center;gap:7px;overflow-x:auto;min-height:106px;scrollbar-width:thin;padding:5px 2px;scrollbar-color:#486589 transparent}
+#strip{position:relative;display:flex;align-items:center;gap:7px;overflow-x:auto;min-height:106px;scrollbar-width:thin;padding:5px 2px;scrollbar-color:#486589 transparent}
 #strip:empty{display:none}
+.pictureTile{position:relative;flex:none;display:flex}
 .thumb{flex:none;width:110px;padding:4px;font-weight:500;cursor:grab}
+.pictureTile .removeThumb{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;display:grid;place-items:center;border-radius:50%;background:#07101fdf;border:1px solid #fff9;color:white;font-size:19px;line-height:1;box-shadow:0 1px 4px #0007}
+.pictureTile .removeThumb:hover,.pictureTile .removeThumb:focus-visible{background:#aa253d;border-color:#fff}
+#pictureBar{min-height:28px}
+#undoRemove{padding:4px 10px;color:#8cebe1;border-color:#437c82}
+#removedNotice{margin-left:auto;min-width:0;font-size:12px;color:#c8d5e7}
+#removedNotice:empty{display:none}
 .thumb img{width:100%;height:60px;object-fit:cover;display:block;border-radius:4px;margin-bottom:4px}
 .thumb span{display:flex;justify-content:space-between;padding:0 3px;font-size:12px}
 .thumb.drop{border-color:#ffce83}
@@ -199,7 +206,12 @@ p{font-size:12px;margin-top:7px}
         <button id="start">Start</button><button class="run" id="runBtn">▶ Play</button><button id="end">End</button>
         <input type="range" id="timeline" min="0" max="1" step=".001" value="0" aria-label="Story time"><output id="clock"></output>
     </div>
-    <div class="bar"><h3>Pictures</h3><p id="stripHint">Select to edit · Drag to reorder · Click › to preview a transition</p></div>
+    <div class="bar" id="pictureBar">
+        <h3>Pictures</h3>
+        <p id="stripHint">Select to edit · Drag to reorder · Click › to preview a transition</p>
+        <span id="removedNotice" role="status"></span>
+        <button type="button" id="undoRemove" hidden>↶ Undo</button>
+    </div>
     <div id="strip" aria-label="Story pictures"></div>
     <div id="track" hidden>
         <div class="bar"><p id="waveHint">Drag a divider to adjust picture times</p><output id="boundaryTime"></output></div>
@@ -221,6 +233,9 @@ const fmt=n=>String(Math.round(n*1000)/1000);
 const params=new URLSearchParams(location.search);
 const planner=!!window.PlannerEffectEngine;
 window.localImages=[];window.fileNames=[];
+// Only this editor session owns removed pictures. Keep their original media
+// references and per-picture settings out of the exported story.
+const removedPictures=[];
 let cameraSide='start',replaceTarget=null;
 let levels=null,waveRequest=null,waveSource='',waveStatus='';
 let cfg,shots=[],selected=0,plan,controller,ready=false,failed=false,loading=false;
@@ -283,6 +298,7 @@ function preset(key){
 }
 function loadEditConfig(input={}){
     pause();
+    removedPictures.length=0;
     const old=input.storyVersion!==1;
     cfg=old?{interval:input.interval??3,transition:input.transition||'fade',transDuration:input.transDuration??1,fit:input.fit||'cover'}:
         {storyVersion:1,preset:Object.hasOwn(STORY_PRESETS,input.preset)?input.preset:'storybook',
@@ -342,8 +358,15 @@ function appendThumb(p){
     img.alt=name;img.draggable=false;img.src=window.localImages[i];
     const n=document.createElement('strong'),length=document.createElement('output');
     n.textContent=i+1;length.textContent=fmt(p.seconds)+' s';
-    label.append(n,length);b.append(img,label);strip.append(b);
-    b.onclick=()=>{select(i);$('picturePanel').scrollIntoView({block:'nearest'});};
+    label.append(n,length);b.append(img,label);
+    const tile=document.createElement('div'),remove=document.createElement('button');
+    tile.className='pictureTile';
+    remove.type='button';remove.className='removeThumb';remove.textContent='×';
+    remove.title='Remove picture '+(i+1)+' from story ('+name+')';
+    remove.setAttribute('aria-label',remove.title);
+    remove.onclick=()=>removePicture(i);
+    tile.append(b,remove);strip.append(tile);
+    b.onclick=()=>{select(i);revealPictureSettings();};
     b.ondragstart=e=>{dragIndex=i;e.dataTransfer.setData('text/plain',String(i));e.dataTransfer.effectAllowed='move';};
     b.ondragover=e=>{if(dragIndex!==null){e.preventDefault();b.classList.add('drop');}};
     b.ondragleave=()=>b.classList.remove('drop');
@@ -385,8 +408,18 @@ function select(i){
     for(const b of strip.querySelectorAll('.thumb'))b.setAttribute('aria-pressed',String(+b.dataset.index===i));
     seek(plan.pictures[i].start);
 }
+function revealPictureSettings(){
+    // Scroll just the settings pane, even when the panel is taller than it.
+    const panel=$('picturePanel'),sidebar=panel.closest('.sidebar');
+    sidebar.scrollTop+=panel.getBoundingClientRect().top-sidebar.getBoundingClientRect().top-10;
+}
 function updateUI(){
     const old=legacy(),n=shots.length;
+    const last=removedPictures.at(-1);
+    $('stripHint').hidden=!!last;
+    $('removedNotice').textContent=last?'Picture '+(last.index+1)+' removed':'';
+    $('undoRemove').hidden=!last;
+    $('undoRemove').title=last?'Restore '+last.name:'';
     plan=storyPlan(settings(),n);
     $('legacy').hidden=$('original').hidden=!old;
     for(const id of ['style','timing','framing','audio','description'])$(id).hidden=old;
@@ -459,9 +492,26 @@ function move(from,to){
 }
 $('left').onclick=()=>move(selected,selected-1);
 $('right').onclick=()=>move(selected,selected+1);
-$('remove').onclick=()=>{
-    for(const list of [shots,window.fileNames,window.localImages])list.splice(selected,1);
+function removePicture(index){
+    if(!shots[index])return;
+    removedPictures.push({index,shot:shots[index],name:window.fileNames[index],src:window.localImages[index]});
+    for(const list of [shots,window.fileNames,window.localImages])list.splice(index,1);
+    if(index<selected)selected--;
     rebuild();inform();
+}
+$('remove').onclick=()=>removePicture(selected);
+$('undoRemove').onclick=()=>{
+    const removed=removedPictures.pop();
+    if(!removed)return;
+    selected=Math.min(removed.index,shots.length);
+    shots.splice(selected,0,removed.shot);
+    window.fileNames.splice(selected,0,removed.name);
+    window.localImages.splice(selected,0,removed.src);
+    rebuild();inform();
+    const tile=strip.querySelector('.thumb[data-index="'+selected+'"]').parentElement;
+    if(tile.offsetLeft<strip.scrollLeft || tile.offsetLeft+tile.offsetWidth>strip.scrollLeft+strip.clientWidth)
+        strip.scrollLeft=tile.offsetLeft-(strip.clientWidth-tile.offsetWidth)/2;
+    revealPictureSettings();
 };
 $('reverse').onclick=()=>{
     // Keep overrides on the same boundaries when swapping both pictures of a pair.

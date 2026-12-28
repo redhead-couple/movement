@@ -28,7 +28,7 @@ export const DEFAULTS = Object.freeze({
 });
 
 export const schema = {
-    startDelay: { type: 'number', min: 0, max: 5, step: 0.1, default: DEFAULTS.startDelay, label: 'Delay before movement (s)' },
+    startDelay: { type: 'number', min: 0, max: 86400, step: 0.1, default: DEFAULTS.startDelay, label: 'Delay before movement (s)' },
     movementDuration: { type: 'number', min: 0.4, max: 4, step: 0.1, default: DEFAULTS.movementDuration, label: 'Movement duration (s)' },
     highlightColor: { type: 'color', default: DEFAULTS.highlightColor, label: 'Highlight color' },
     highlightSize: { type: 'number', min: 40, max: 240, step: 4, default: DEFAULTS.highlightSize, label: 'Highlight size (px)' },
@@ -66,7 +66,7 @@ function normalizeColor(value) {
 export function normalizeConfig(config) {
     const input = config && typeof config === 'object' ? config : {};
     return {
-        startDelay: clamp(safeNumber(input.startDelay, DEFAULTS.startDelay), 0, 5),
+        startDelay: clamp(safeNumber(input.startDelay, DEFAULTS.startDelay), 0, 86400),
         movementDuration: clamp(safeNumber(input.movementDuration, DEFAULTS.movementDuration), 0.4, 4),
         highlightColor: normalizeColor(input.highlightColor),
         highlightSize: Math.round(clamp(safeNumber(input.highlightSize, DEFAULTS.highlightSize), 40, 240)),
@@ -537,9 +537,88 @@ function cleanPath(path) {
     return list;
 }
 
+// Click times are slide seconds. Each locked action ends one interval and
+// starts the next, so changing a duration cannot move a feasible lock.
+function scheduleClicks(steps,delay,begin,end) {
+    // Leave a frame for feedback and, on a double-click, the second press.
+    // A shortened slide may no longer fit even these minimums.
+    let required=0,hasLaterLock=false;
+    for(let i=steps.length-1;i>=0;i--){
+        const s=steps[i];
+        s.minimum=s.type==='double'?s.gap+.04:.04;
+        // A manually timed hold between two locks must finish before
+        // movement to the next target can start.
+        if(s.clickAt!=null){
+            if(hasLaterLock&&s.hold!=null)s.minimum=Math.max(s.minimum,s.hold);
+            hasLaterLock=true;
+        }
+        required+=s.minimum;
+    }
+    const fit=Math.min(1,Math.max(0,end-begin)/(required||1));
+    let latest=end;
+    for(let i=steps.length-1;i>=0;i--){
+        const s=steps[i];
+        s.minimum*=fit;
+        latest-=s.minimum;
+        s.maxAt=latest+delay;
+        if(s.clickAt!=null)latest=Math.min(latest,s.clickAt-delay);
+    }
+    let earliest=begin;
+    for(const s of steps){
+        s.minAt=earliest+delay;
+        if(s.clickAt!=null)earliest=Math.max(earliest,s.clickAt-delay);
+        earliest+=s.minimum;
+    }
+    if(!steps.some(s=>s.clickAt!=null))return false;
+
+    // In each interval, keep requested action lengths and manual moves
+    // where possible. Automatic moves share the remaining time. If space
+    // is tight, compress the flexible parts without crossing either lock.
+    let first=0,start=begin,conflict=fit<1;
+    for(let last=0;last<=steps.length;last++){
+        const anchor=steps[last];
+        if(anchor&&anchor.clickAt==null)continue;
+        let minimum=0,preferred=0,moves=anchor?1:0;
+        for(let i=first;i<last;i++){
+            const s=steps[i];
+            minimum+=s.minimum;
+            preferred+=Math.max(0,(s.hold??s.pause)-s.minimum);
+            if(s.clickAt!=null)continue;
+            if(s.travel==null)moves++;
+            else preferred+=s.travel;
+        }
+        const stop=anchor?Math.max(start+minimum,Math.min(anchor.clickAt,anchor.maxAt)-delay):end;
+        if(anchor&&Math.abs(stop+delay-anchor.clickAt)>1e-7)conflict=true;
+        const room=Math.max(0,stop-start-minimum);
+        const scale=preferred?Math.min(1,Math.max(0,room-.04*moves)/preferred):1;
+        const travel=moves?Math.max(0,room-preferred*scale)/moves:0;
+        let t=start;
+        for(let i=first;i<last;i++){
+            const s=steps[i];
+            if(s.clickAt==null){
+                s.begin=t;
+                s.at=t+(s.travel==null?travel:s.travel*scale);
+            }
+            const hold=s.minimum+Math.max(0,(s.hold??s.pause)-s.minimum)*scale;
+            s.end=Math.min(stop,s.at+hold);
+            s.second=s.type==='double'?s.at+Math.min(s.gap,Math.max(0,s.end-s.at-.001)):Infinity;
+            t=s.end;
+        }
+        if(anchor){
+            anchor.begin=Math.min(t,stop);
+            anchor.at=stop;
+            first=last;start=stop;
+        }
+    }
+    return conflict;
+}
+
 export function cursorPlan(input={}) {
     const base=normalizeConfig(input);
-    const total=plannerEffectDuration(input)||clamp(safeNumber(input.duration,5),.15,86400);
+    // New fitted sequences already exclude the hidden delay. Earlier planner
+    // effects keep their saved narration-based duration.
+    const total=input.cursorFit===true?clamp(safeNumber(input.duration,5),0,86400):
+        plannerEffectDuration(input)||clamp(safeNumber(input.duration,5),.15,86400);
     const entrance=['fade','pop'].includes(input.entrance)?input.entrance:'instant';
     const exit=['instant','pop'].includes(input.exit)?input.exit:'fade';
     // Keep the sequence inside the slide window, including visible pauses.
@@ -563,7 +642,13 @@ export function cursorPlan(input={}) {
         fixed+=(travel||0)+(hold||0);
         if(travel===null)automatic+=1;
         if(hold===null)automatic+=pause;
-        steps.push({type,from,target,to,travel,hold,pause,path:cleanPath(a?.path),
+        const clickAt=Number.isFinite(a?.clickAt)&&a.clickAt>=0?a.clickAt:null;
+        const arriveEarly=clamp(safeNumber(a?.arriveEarly,0),0,5);
+        const highlightColor=typeof a?.highlightColor==='string'&&/^#[0-9a-f]{6}$/i.test(a.highlightColor)?a.highlightColor:null;
+        const highlightSize=Number.isFinite(a?.highlightSize)?Math.round(clamp(a.highlightSize,40,240)):null;
+        const clickEffect=effects.includes(a?.clickEffect)?a.clickEffect:null;
+        steps.push({type,from,target,to,travel,hold,clickAt,pause,path:cleanPath(a?.path),
+            arriveEarly,highlightColor,highlightSize,clickEffect,
             curve:a?.curve?point(a.curve):null,dragCurve:a?.dragCurve?point(a.dragCurve):null,
             dragPath:cleanPath(a?.dragPath),gap:clamp(safeNumber(a?.gap,.18),.05,.6)});
         from=to;
@@ -580,7 +665,14 @@ export function cursorPlan(input={}) {
         s.second=s.type==='double'?s.at+Math.min(s.gap*scale,(s.end-s.at)*.65):Infinity;
         t=s.end;
     }
-    return {...base,steps,total,pauseBefore,pauseAfter,entrance,exit,exitReserve,
+    const timingConflict=scheduleClicks(steps,base.startDelay,pauseBefore,pauseBefore+motion);
+    // The approach and the stationary wait share the existing travel slot.
+    // Never move a click, drag start, double-click or following action.
+    for(const s of steps){
+        const wait=s.type==='hover'?0:Math.min(s.arriveEarly,Math.max(0,s.at-s.begin-.04));
+        s.arriveAt=s.at-wait;
+    }
+    return {...base,steps,timingConflict,total,pauseBefore,pauseAfter,entrance,exit,exitReserve,
         autoPointer:input.autoPointer===true,startPosition:point(input.startPosition||base.startPosition),
         cursor:cursorTypes.includes(input.cursor)?input.cursor:'arrow',
         clickEffect:effects.includes(input.clickEffect)?input.clickEffect:'ring',
@@ -626,7 +718,7 @@ export function cursorAt(plan,time,out={}) {
     out.index=lo;out.down=false;out.press=0;out.alpha=1;out.size=1;out.hand=false;
     if(!s) {out.x=plan.startPosition.x;out.y=plan.startPosition.y;return out;}
     if(time<s.at) {
-        const p=clamp((time-s.begin)/(s.at-s.begin||1),0,1);
+        const p=clamp((time-s.begin)/(s.arriveAt-s.begin||1),0,1);
         follow(s.from,s.target,s.path,p,plan.natural,out,s.curve);
     } else {
         out.x=s.target.x;out.y=s.target.y;
@@ -638,7 +730,7 @@ export function cursorAt(plan,time,out={}) {
     }
     out.hand=plan.autoPointer && plan.cursor==='arrow' && s.type!=='hover'
         && time>=Math.max(s.begin,s.at-HAND_LEAD_SECONDS) && time<s.end;
-    if(plan.entrance!=='instant') {
+    if(plan.total>0&&plan.entrance!=='instant') {
         const p=clamp(time/Math.min(.25,plan.total*.25),0,1);
         out.alpha=p;
         if(plan.entrance==='pop')out.size=easeOutCubic(p)+.17*Math.sin(Math.PI*p);
@@ -725,6 +817,7 @@ function clickAudio() {
 
 function mountActions(canvas,ctx,config) {
     const preview=config.cursorPreview===true, foreground=!preview && config.layerPlacement==='foreground';
+    let overlay=config.cursorOverlay===true;
     const reduced=!preview && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let plan=cursorPlan(config),sprite=cursorSprite(plan.cursor),surface=null,mask=null;
     const source=foreground?config.slideBackgroundImage:null;
@@ -746,16 +839,17 @@ function mountActions(canvas,ctx,config) {
         ctx.beginPath();ctx.arc(x,y,Math.max(0,radius),0,Math.PI*2);
     }
     function feedback(s,age,x,y) {
-        if(age<0 || age>=plan.highlightDuration || plan.clickEffect==='press')return;
-        const p=age/plan.highlightDuration, radius=plan.highlightSize*unit/2;
-        ctx.globalAlpha=1-p;ctx.strokeStyle=ctx.fillStyle=plan.highlightColor;
+        const effect=s.clickEffect??plan.clickEffect;
+        if(age<0 || age>=plan.highlightDuration || effect==='press')return;
+        const p=age/plan.highlightDuration, radius=(s.highlightSize??plan.highlightSize)*unit/2;
+        ctx.globalAlpha=1-p;ctx.strokeStyle=ctx.fillStyle=s.highlightColor??plan.highlightColor;
         ctx.lineWidth=Math.max(2,5*unit);
-        if(plan.clickEffect==='flash'||plan.clickEffect==='pulse'){
-            ctx.globalAlpha*=(plan.clickEffect==='flash' ? .85 : .45);
-            circle(x,y,radius*(plan.clickEffect==='flash'?1:.4+.6*Math.sin(p*Math.PI)));ctx.fill();
+        if(effect==='flash'||effect==='pulse'){
+            ctx.globalAlpha*=(effect==='flash' ? .85 : .45);
+            circle(x,y,radius*(effect==='flash'?1:.4+.6*Math.sin(p*Math.PI)));ctx.fill();
         } else {
             circle(x,y,radius*(.22+.78*easeOutCubic(p)));ctx.stroke();
-            if(plan.clickEffect==='ripple' && p>.18) {
+            if(effect==='ripple' && p>.18) {
                 circle(x,y,radius*easeOutCubic((p-.18)/.82)*.72);ctx.stroke();
             }
         }
@@ -769,8 +863,8 @@ function mountActions(canvas,ctx,config) {
         if(!ready || !active)return;
         const t=seconds-plan.startDelay;
         ctx.clearRect(0,0,w,h);
-        if(surface && !foreground)ctx.drawImage(surface,0,0);
-        if((t<0 || !plan.steps.length) && !edit){previous=t;return;}
+        if(surface && !foreground && !overlay)ctx.drawImage(surface,0,0);
+        if((t<0 || !plan.total || !plan.steps.length) && !edit){previous=t;return;}
         const time=reduced?plan.total:Math.min(plan.total,Math.max(0,t));
         cursorAt(plan,time,pose);
         if(reduced||edit){pose.alpha=pose.size=1;pose.hand=false;}
@@ -811,7 +905,7 @@ function mountActions(canvas,ctx,config) {
             }
         }
         if(pose.down && !reduced && !edit){
-            ctx.globalAlpha=.65;ctx.strokeStyle=plan.highlightColor;ctx.lineWidth=4*unit;
+            ctx.globalAlpha=.65;ctx.strokeStyle=plan.steps[pose.index]?.highlightColor??plan.highlightColor;ctx.lineWidth=4*unit;
             circle(x,y,17*unit);ctx.stroke();
         }
         const size=clamp(Math.min(w,h)*.12,40,115)*plan.cursorSize/100*pose.size*(1-(edit?0:pose.press)*.19);
@@ -869,7 +963,7 @@ function mountActions(canvas,ctx,config) {
             epoch=performance.now()+(Number(config.playbackStartDelayMs)||0);
             paint(reduced?plan.total+plan.startDelay:-1);
             config.onTransparentFrame?.();
-            if(!reduced && plan.steps.length) {
+            if(!reduced && plan.total && plan.steps.length) {
                 document.addEventListener('visibilitychange',visibility);
                 if(plan.sound!=='off')sound.unlock();
                 schedule();
@@ -895,6 +989,7 @@ function mountActions(canvas,ctx,config) {
         if(!active)return;
         const old=plan;
         plan=cursorPlan({...config,...changes});
+        if(preview)overlay=changes.cursorOverlay===true;
         if(old.cursor!==plan.cursor)sprite=cursorSprite(plan.cursor);
         if(!ready)return;
         if(old.radius!==plan.radius||old.spotlight!==plan.spotlight||old.darkness!==plan.darkness)maskSettings();

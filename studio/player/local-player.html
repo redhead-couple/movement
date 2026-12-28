@@ -459,6 +459,11 @@
                             });
                         }
 
+                        if (Array.isArray(slide.languageVersions?.tracks)) {
+                            slide.languageVersions.tracks.forEach(function (track) {
+                                if (track && track.src) track.src = resolveAsset(track.src, 'speech');
+                            });
+                        }
                         if (Array.isArray(slide.audioLayers)) {
                             slide.audioLayers.forEach(function (layer, index) {
                                 if (layer && layer.src) layer.src = resolveAsset(layer.src, index === 0 ? 'speech' : 'audio');

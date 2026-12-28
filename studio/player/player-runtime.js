@@ -190,7 +190,7 @@
             // Read the playing media directly. Negative keys identify global
             // music that may already be partway through a loop on slide entry.
             isAudioLooping(track) {
-                return track < 0 && !!activeGlobalAudioElements.get(String(-track - 1))?.loop;
+                return track < 0 ? !!activeGlobalAudioElements.get(String(-track - 1))?.loop : !!activeAudioElements[track]?.loop;
             },
             getAudioTime(track, expectedDuration) {
                 const audio = track < 0 ? activeGlobalAudioElements.get(String(-track - 1)) : activeAudioElements[track];
@@ -1025,6 +1025,11 @@
         return module;
     }
 
+    function isTopCursor(effect) {
+        return effectEngineSlug(effect) === 'cursor-move-and-click'
+            && Array.isArray(effect.config?.actions) && effect.config.alwaysOnTop === true;
+    }
+
     async function setVisual(slide, layerEl, effectRuntimeConfig = {}) {
         layerEl._playbackClock?.pause();
         const playbackClock = createSlidePlaybackClock();
@@ -1091,6 +1096,17 @@
             canvas.className = 'layer-bg';
             layerEl.appendChild(canvas);
             const loadedBg = loadedBackgroundEffect;
+            // Keep the picture behind the other layers. Only the transparent
+            // cursor canvas moves above them, without changing link hit targets.
+            const cursorBase = isTopCursor(bg.effect) && (
+                preparedBackgroundEffectImages.get(loadedBg?.config?.imgSrc)
+                || preparedBackgroundEffectImages.get(bg.src));
+            if (cursorBase) {
+                cursorBase.className = 'layer-bg';
+                layerEl.insertBefore(cursorBase, canvas);
+                canvas.style.zIndex = '3';
+                canvas.style.pointerEvents = 'none';
+            }
             // Only plain images participate. Linked targets, text and animated
             // foregrounds retain their own coordinates and interactions.
             const synchronized = loadedBg?.config?.syncLayers === true
@@ -1113,6 +1129,7 @@
                         preparedAudioSource: url => preparedAudioSource(url),
                         preloadedImages: preparedBackgroundEffectImages,
                         layerPlacement: 'background',
+                        ...(cursorBase ? { cursorOverlay: true, onTransparentFrame: signalFirstPaint } : {}),
                         layerImageSrc: bg.src || '',
                         onDepthMotion,
                         onResize: fitPaneToCanvas
@@ -1163,6 +1180,10 @@
 
             const canvas = document.createElement('canvas');
             canvas.className = 'layer-fg';
+            if (isTopCursor(layer.effect)) {
+                canvas.style.zIndex = '3';
+                canvas.style.pointerEvents = 'none';
+            }
             prepared.element = canvas;
             canvas.width = 1920;
             canvas.height = 1080;
@@ -1473,6 +1494,7 @@
             audioLayers.forEach((layer, index) => {
                 if (!layer || !layer.src) return;
                 const audio = index === 0 ? el.speech : new Audio();
+                if (index > 0) audio.loop = layer.loop === true;
                 audio.src = preparedAudioSource(layer.src);
                 audio.currentTime = 0;
                 audio.volume = Math.max(0, Math.min(1, Number(layer.volume ?? 1)));
@@ -1785,6 +1807,7 @@
             })),
             // Preserve the speech slot even when only secondary audio is present.
             audioLayers: audioLayers.map(layer => ({
+                ...(layer?.loop === true ? { loop: true } : {}),
                 name: layer?.name || '',
                 src: layer?.src ? addSessionMediaVersion(resolveAssetPath(layer.src)) : null,
                 volume: Number(layer?.volume ?? 1)
@@ -1801,6 +1824,186 @@
             startSlide: layer?.startSlide ? Number(layer.startSlide) : 1,
             endSlide: layer?.endSlide ? Number(layer.endSlide) : null,
             loop: layer?.loop !== false
+        };
+    }
+
+    // Published language versions use the same timing, text and
+    // narration substitution. The caller supplies a normalized source slide.
+    function localizedSlide(slide, track) {
+        const foregroundLayers = MovementText.translatedLayers(slide.foregroundLayers, track.foreground);
+        if (!track.text && !track.src) return { ...slide, foregroundLayers };
+        const audioLayers = [...slide.audioLayers];
+        const speech = track.src ? addSessionMediaVersion(resolveAssetPath(track.src)) : null;
+        audioLayers[0] = { name: 'Speech', volume: audioLayers[0]?.volume ?? 1, src: speech };
+        const textHTML = track.text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replace(/\r?\n/g, '<br>');
+        return { ...slide, textHTML, audioLayers, foregroundLayers,
+            seconds: speech ? null : slide.seconds ?? Math.max(5, [...track.text].length / 14) };
+    }
+
+    function initialLanguage(available, original, settings, requested, remembered, browserLanguages) {
+        function match(tag) {
+            if (typeof tag !== 'string' || !/^[a-z]{2,3}([-_][a-z0-9]{1,8})*$/i.test(tag.trim())) return '';
+            const base = tag.trim().toLowerCase().split(/[-_]/)[0];
+            const code = ({ iw: 'he', tl: 'fil', nb: 'no', in: 'id' })[base] || base;
+            return available.has(code) ? code : '';
+        }
+        const explicit = match(requested) || (settings.remember !== false && match(remembered));
+        if (explicit) return explicit;
+        if (settings.autoDetect !== false) {
+            for (const tag of browserLanguages) {
+                const code = match(tag);
+                if (code) return code;
+            }
+        }
+        return match(settings.defaultLanguage) || original;
+    }
+
+    function languageLink(href, code) {
+        const url = new URL(href);
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
+        // Preserve only the public project identity, never session or preview parameters.
+        const params = url.searchParams;
+        const link = new URL(url.origin);
+        link.pathname = url.pathname;
+        for (const key of ['username', 'project', 'example']) {
+            if (params.get(key)) link.searchParams.set(key, params.get(key));
+        }
+        link.searchParams.set('lang', code);
+        return link.href;
+    }
+
+    function addLanguageCopy(select) {
+        if (!languageLink(location.href, select.value)) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn';
+        button.textContent = 'Copy language link';
+        button.style.cssText = 'padding:7px 10px;border-radius:8px;background:#fff;color:#153247;border:1px solid #b9c9cf;cursor:pointer';
+        const field = document.createElement('input');
+        field.readOnly = true;
+        field.hidden = true;
+        field.setAttribute('aria-label', 'Language link to copy');
+        let timer;
+        const reset = () => {
+            clearTimeout(timer);
+            field.hidden = true;
+            button.textContent = 'Copy language link';
+        };
+        button.onclick = async () => {
+            reset();
+            const link = languageLink(location.href, select.value);
+            try {
+                await navigator.clipboard.writeText(link);
+                button.textContent = 'Link copied';
+            } catch {
+                field.value = link;
+                field.hidden = false;
+                field.select();
+                try { if (document.execCommand('copy')) { field.hidden = true; button.textContent = 'Link copied'; } } catch {}
+            }
+            if (field.hidden) timer = setTimeout(reset, 2200);
+        };
+        select.after(button, field);
+        return reset;
+    }
+
+    // Publish only complete sets. An edited source caption or a new slide
+    // takes an outdated set out of the menu until it is updated.
+    function wireLanguageVersions(data) {
+        const slides = data.slides || [];
+        const first = slides[0]?.languageVersions;
+        if (!slides.length || !Array.isArray(first?.tracks) || !/^[a-z]{2,3}$/.test(first.original)) return;
+        const versions = new Map();
+        const original = first.original;
+        const labels = new Intl.DisplayNames('en', { type: 'language' });
+        const validTrack = t => typeof t?.text === 'string' && (t.src === null ||
+            typeof t.src === 'string' && (/^speech\/[a-f0-9]{64}\.mp3$/.test(t.src) ||
+                (FLOW_DATA && /^(?:blob:|data:audio\/)/.test(t.src)) ||
+                (FLOW_DATA && IS_EDITOR_PREVIEW && /^(?:https?:|movement-project:|\/)/.test(t.src))));
+        const bySlide = slides.map(slide => {
+            const v = slide.languageVersions;
+            if (v?.original !== original || !MovementText.sameSource(v.source, String(slide.text ?? '').trim()) || !Array.isArray(v.tracks)) return new Map();
+            const objects = MovementText.textObjects(slide.foregroundLayers);
+            return new Map(v.tracks.filter(t => validTrack(t) && MovementText.validForeground(objects, t.foreground)).map(t => [t.language, t]));
+        });
+        for (const code of bySlide[0].keys()) {
+            if (typeof code !== 'string' || !/^[a-z]{2,3}$/.test(code) || code === original) continue;
+            if (bySlide.every(entries => entries.has(code))) versions.set(code, bySlide.map(entries => entries.get(code)));
+        }
+        if (!versions.size) return;
+        const selectors = [];
+        const copyControls = [];
+        const originalSlides = state.slides;
+        const settings = first.playback || {};
+        const available = new Set([original, ...versions.keys()]);
+        if (!data.openingImage && el.controlsBar) el.controlsBar.style.display = 'flex';
+        // A website embed gets its language from its URL or the project's default.
+        // Skip viewer preferences and both menus, including their copy-link controls.
+        if (bootstrap.languageFromUrlOnly === true) {
+            const code = initialLanguage(available, original, settings, qs('lang'), null, []);
+            selectLanguage(code, true);
+            return () => showCaptions(versions.get(code));
+        }
+        const storageKey = 'movement:viewer-language:' + JSON.stringify(PROJECT_BASE || [
+            location.pathname, qs('workspaceId'), qs('projectId'), qs('username'), qs('project'), qs('example')
+        ]);
+        let remembered;
+        if (!IS_EDITOR_PREVIEW && settings.remember !== false) {
+            try { remembered = localStorage.getItem(storageKey); } catch {}
+        }
+        const initial = IS_EDITOR_PREVIEW ? original : initialLanguage(
+            available, original, settings, qs('lang'), remembered,
+            navigator.languages?.length ? navigator.languages : [navigator.language]);
+        function showCaptions(tracks) {
+            if (tracks?.some(t => t.text && !t.src) && el.captions.classList.contains('cc-hidden')) el.ccBtn.click();
+        }
+        function selectLanguage(code, startup = false) {
+            const tracks = versions.get(code);
+            const playing = state.playing;
+            for (const select of selectors) select.value = code;
+            state.slides = tracks ? originalSlides.map((slide, i) => localizedSlide(slide, tracks[i])) : originalSlides;
+            el.text.lang = code;
+            el.text.dir = 'auto';
+            if (startup) return;
+            if (!IS_EDITOR_PREVIEW && settings.remember !== false) {
+                try { localStorage.setItem(storageKey, code); } catch {}
+            }
+            for (const reset of copyControls) reset?.();
+            showCaptions(tracks);
+            stopActiveAudio(true);
+            if (playing) playFrom(state.i, true);
+            else jumpTo(state.i, false);
+        }
+        function selector(id) {
+            const select = document.createElement('select');
+            select.id = id;
+            select.disabled = true;
+            select.setAttribute('aria-label', 'Slideshow language');
+            select.style.cssText = 'font:inherit;max-width:10em;min-width:5em;padding:7px;border:1px solid #b9c9cf;border-radius:8px;color:#153247;background:#fff;pointer-events:auto';
+            for (const code of [original, ...versions.keys()]) {
+                const option = document.createElement('option');
+                option.value = code;
+                option.textContent = labels.of(code) + (code === original ? ' · Original' : '');
+                select.append(option);
+            }
+            select.addEventListener('change', () => selectLanguage(select.value));
+            selectors.push(select);
+            return select;
+        }
+        el.ccBtn.after(selector('player-language'));
+        const intro = selector('intro-language');
+        intro.style.margin = '10px';
+        el.startBtn.before(intro);
+        selectLanguage(initial, true);
+        return () => {
+            for (const select of selectors) select.disabled = false;
+            showCaptions(versions.get(initial));
+            if (IS_EDITOR_PREVIEW || bootstrap.desktopMode || data.isPublished === false && !FLOW_DATA) return;
+            for (const select of selectors) copyControls.push(addLanguageCopy(select));
+            if (copyControls.some(Boolean)) {
+                el.startBtn.parentElement.style.flexWrap = 'wrap';
+                el.startBtn.parentElement.style.gap = '6px';
+            }
         };
     }
 
@@ -1890,6 +2093,7 @@
 
             state.slides = (data.slides || []).map(normalizeV2Slide);
 
+
             if (state.slides.length === 0) {
                 state.slides = [{
                     textHTML: '[Empty timeline]',
@@ -1902,6 +2106,7 @@
 
             const startSlideIndex = parseInt(qs('startSlide') || '0', 10) || 0;
             state.i = Math.max(0, Math.min(startSlideIndex, state.slides.length - 1));
+            const activateLanguages = wireLanguageVersions(data);
 
             const originalText = el.startBtn.textContent;
             el.startBtn.textContent = 'Loading...';
@@ -1915,6 +2120,7 @@
             el.posLabel.textContent = String(state.i + 1);
             await renderSlideInstant(state.i);
             wireControls();
+            activateLanguages?.();
             // Start must accept the very first click, even during a slow initial render.
             el.startBtn.textContent = originalText;
             el.startBtn.disabled = false;

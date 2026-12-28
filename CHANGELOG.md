@@ -5,6 +5,10 @@ Movement is maintained and published by Redhead Couple. This file follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with numbered alpha
 prereleases.
 
+## 0.1.0-alpha.14 - 2026-12-28 - Windows prerelease candidate
+
+Alpha 14 adds a media library, layer clipboard tools, updated drawing and cursor controls, and multilingual playback with website export. See the [Alpha 14 release notes](docs/RELEASE_NOTES_0.1.0-alpha.14.md).
+
 ## 0.1.0-alpha.13 - 2026-12-23 - Windows prerelease
 
 Alpha 13 adds six effects and two transitions. The editor now offers 33 effects. Scattered Orbs remains available for playback and editing in older projects, bringing the registry to 34 effects and 8 advanced transitions. See the [Alpha 13 release notes](docs/RELEASE_NOTES_0.1.0-alpha.13.md).

@@ -822,8 +822,10 @@
                         <label>Global Audio:</label>
                         <div id="globalAudioLayersList" style="display: grid; gap: 8px; min-width: 0; max-width: 100%;">
                         </div>
-                        <button class="btn outline" type="button" id="addGlobalAudioLayerBtn"
-                            style="width: auto; margin-top: 8px;">+ Add Global Audio</button>
+                        <div class="layer-add">
+                            <button class="btn outline" type="button" id="addGlobalAudioLayerBtn">+ Add Global Audio</button>
+                            <button class="btn outline" type="button" data-layer-paste="global" aria-label="Paste global audio" disabled>Paste</button>
+                        </div>
                     </div>
                 </div>
 
@@ -888,7 +890,11 @@
                     </div>
                     <p id="presentationLinkWarnings" role="status" hidden style="display:none;color:var(--danger);"></p>
                     <div class="field">
-                        <label>Narration (Audio):</label>
+                        <div class="layer-heading">
+                            <label for="editAudioName">Narration (Audio):</label>
+                            <button class="btn outline" type="button" data-layer-copy="speech" aria-label="Copy narration" disabled>Copy</button>
+                            <button class="btn outline" type="button" data-layer-paste="speech" aria-label="Paste narration" disabled>Paste</button>
+                        </div>
                         <div style="display: flex; gap: 8px;">
                             <div class="audio-clip-file">
                                 <input type="text" id="editAudioName" placeholder="No file selected" aria-describedby="audioDuration-0">
@@ -910,12 +916,18 @@
                                 style="min-width: 40px; color: var(--text-muted); font-size: 0.85rem;">100%</span>
                         </div>
                         <div id="audioLayersList" style="display: grid; gap: 8px; margin-top: 10px;"></div>
-                        <button class="btn outline" type="button" id="addAudioLayerBtn"
-                            style="width: auto; margin-top: 8px;">+ Add Audio Layer</button>
+                        <div class="layer-add">
+                            <button class="btn outline" type="button" id="addAudioLayerBtn">+ Add Audio Layer</button>
+                            <button class="btn outline" type="button" data-layer-paste="audio" aria-label="Paste audio layer" disabled>Paste Layer</button>
+                        </div>
                     </div>
 
                     <div class="field">
-                        <label>Background:</label>
+                        <div class="layer-heading">
+                            <label for="editBgName">Background:</label>
+                            <button class="btn outline" type="button" data-layer-copy="background" aria-label="Copy background" disabled>Copy</button>
+                            <button class="btn outline" type="button" data-layer-paste="background" aria-label="Paste background" disabled>Paste</button>
+                        </div>
                         <div style="display: flex; gap: 8px;">
                             <input type="text" id="editBgName" placeholder="No file selected" style="flex: 1;">
                             <button class="btn outline" style="width: auto;"
@@ -939,11 +951,17 @@
                     <div class="field">
                         <label>Foreground Layers:</label>
                         <div id="foregroundLayersList" style="display: grid; gap: 8px;"></div>
-                        <button class="btn outline" type="button" id="addForegroundLayerBtn"
-                            style="width: auto; margin-top: 8px;">+ Add Foreground Layer</button>
+                        <div class="layer-add">
+                            <button class="btn outline" type="button" id="addForegroundLayerBtn">+ Add Foreground Layer</button>
+                            <button class="btn outline" type="button" data-layer-paste="foreground" aria-label="Paste foreground layer" disabled>Paste Layer</button>
+                        </div>
                     </div>
                     <div class="field">
-                        <label>Transition:</label>
+                        <div class="layer-heading">
+                            <label for="editTransition">Transition:</label>
+                            <button class="btn outline" type="button" data-layer-copy="transition" aria-label="Copy transition" disabled>Copy</button>
+                            <button class="btn outline" type="button" data-layer-paste="transition" aria-label="Paste transition" disabled>Paste</button>
+                        </div>
                         <select id="editTransition">
                             <option value="fade">Fade (Default)</option>
                             <option value="none">None</option>
@@ -1029,27 +1047,8 @@
         </div>
     </div>
 
-    <!-- Media Library Modal -->
-    <div id="media-library-modal"
-        style="display: none; position: fixed; inset: 0; background: rgba(10,7,6,0.94); z-index: 2500;">
-        <div
-            style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80%; max-width: 900px; max-height: 80vh; background: var(--panel-bg); border-radius: var(--app-radius-lg); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 20px 40px rgba(0,0,0,0.4);">
-            <div
-                style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="margin: 0;" id="mediaLibTitle">Server Media Library</h3>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <button class="btn outline" id="mediaLibImportBtn" type="button"
-                        onclick="importMediaIntoActiveLibrary()" style="display:none; width:auto;">Import New</button>
-                    <button onclick="document.getElementById('media-library-modal').style.display='none'"
-                        style="background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer;">&times;</button>
-                </div>
-            </div>
-            <div id="mediaLibGrid"
-                style="padding: 20px; overflow-y: auto; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; align-content: start; align-items: start;">
-                <!-- Items injected here -->
-            </div>
-        </div>
-    </div>
+    <dialog id="media-library-modal" aria-labelledby="mediaLibTitle"></dialog>
+    <script src="/studio/editor/editor-media-library.js"></script>
 
     <!-- Effects Hub Modal -->
     <div id="effects-modal">
@@ -1132,6 +1131,8 @@
     <script src="/studio/editor/foreground-text-editor.js"></script>
     <script src="/studio/editor/interactive-links-editor.js"></script>
     <script src="/studio/maker/image-import.js"></script>
+    <div id="layerClipboardStatus" role="status" aria-atomic="true"></div>
+    <script src="/studio/editor/editor-clipboard.js"></script>
     <script src="/studio/editor/editor-history.js"></script>
     <script src="/studio/editor/json-maker-logic.js"></script>
     <script src="/studio/editor/editor-layout.js"></script>

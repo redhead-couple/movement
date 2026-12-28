@@ -39,6 +39,7 @@ let activePublicationState = { isPublished: false, publishedAt: null };
 
 // Helper to mark changes
 function markUnsaved() {
+    window.editorClipboard?.refresh();
     changeVersion += 1;
     if (window.editorHistory && !window.editorHistory.record()) return clearUnsaved();
     showUnsaved();
@@ -69,7 +70,10 @@ function showUnsaved() {
 // Helper to clear changes mark
 function clearUnsaved(resetHistory = false) {
     unsavedChanges = false;
-    if (resetHistory) window.editorHistory?.reset();
+    if (resetHistory) {
+        window.editorHistory?.reset();
+        window.editorClipboard?.reset();
+    }
     const saveBtn = document.getElementById('saveProjectBtn');
     if (saveBtn && saveBtn.textContent === "* Save Slideshow") {
         saveBtn.textContent = "Save Slideshow";
@@ -196,22 +200,24 @@ window.resolveMakerMediaUrl = function (type, filename) {
     return buildMediaPreviewUrl(baseUrl, filename);
 };
 
-window.getMakerMediaList = async function (type) {
+window.getMakerMediaList = async function (type, details = false) {
     const mediaType = type === 'audio' ? 'audio' : (type === 'speech' ? 'speech' : 'img');
     if (DESKTOP_MODE) {
         if (!DESKTOP_BRIDGE) throw new Error('The desktop bridge is unavailable.');
         return DESKTOP_BRIDGE.listProjectMedia(
             PROJECT_CONTEXT.workspaceId,
             PROJECT_CONTEXT.project,
-            mediaType
+            mediaType, details
         );
     }
     const formData = new FormData();
     formData.append('action', 'list_media');
+    if (details) formData.append('details', mediaType);
     formData.append('csrf_token', getCsrfToken());
     const res = await fetch(MAKER_ENDPOINT, { method: 'POST', body: formData });
     const data = await res.json();
     if (data.status !== 'success') throw new Error(data.message || 'Could not scan media.');
+    if (details && Array.isArray(data.details)) return data.details;
     return mediaType === 'img' ? data.media.img : (mediaType === 'audio' ? data.media.audio : data.media.speech);
 };
 
@@ -368,8 +374,6 @@ async function chooseDesktopProjectMedia(type, targetInputId = '', assignToTarge
         }
     }
     if (assignToTarget && targetInputId) {
-        activeMediaLibType = type === 'img' ? 'img' : 'audio';
-        activeMediaLibFolder = type;
         activeMediaLibTarget = targetInputId;
         window.selectMediaFromLib(result.filename);
     }
@@ -612,6 +616,7 @@ function init() {
     addSlide(); // Start with 1 empty slide
     renderAll();
     window.editorHistory = createEditorHistory();
+    window.editorClipboard = createEditorClipboard();
 }
 
 function createEmptySlide() {
@@ -677,6 +682,7 @@ function normalizeAudioLayersForSlide(slide) {
     }
 
     slide.audioLayers = slide.audioLayers.map((layer, index) => ({
+        ...(index > 0 && layer?.loop === true ? { loop: true } : {}),
         name: layer && layer.name ? layer.name : (index === 0 ? 'Speech' : `Audio ${index + 1}`),
         src: layer ? (layer.src || null) : null,
         volume: Math.max(0, Math.min(1, Number(layer && layer.volume != null ? layer.volume : 1)))
@@ -1669,6 +1675,7 @@ function renderEditor() {
 
     renderForegroundLayers();
     updatePreview();
+    window.editorClipboard?.refresh();
 }
 
 function renderGlobalAudioLayers() {
@@ -1680,8 +1687,9 @@ function renderGlobalAudioLayers() {
         const row = document.createElement('div');
         row.style.cssText = 'display:grid; gap:10px; min-width:0; overflow:hidden; padding:10px; border:1px solid var(--border-color); border-radius:var(--app-radius-sm); background:rgba(255,255,255,0.04);';
         row.innerHTML = `
-            <div style="display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px;">
+            <div class="layer-heading">
                 <strong style="font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(layer.name || `Global Audio ${index + 1}`)}">${escapeHtml(layer.name || `Global Audio ${index + 1}`)}</strong>
+                <button class="btn outline" type="button" data-layer-copy="global" data-layer-index="${index}" aria-label="Copy global audio ${index + 1}">Copy</button>
                 <button class="btn outline" type="button" data-global-audio-action="remove" data-global-audio-index="${index}" style="width:auto; padding:6px 10px;">Remove</button>
             </div>
             <div style="display:grid; gap:8px; min-width:0;">
@@ -1712,6 +1720,7 @@ function renderGlobalAudioLayers() {
         els.globalAudioLayersList.appendChild(row);
         showAudioDuration('globalAudioDuration-' + index, layer.src, 1);
     });
+    window.editorClipboard?.refresh();
 }
 
 function handleGlobalAudioLayerInput(e) {
@@ -1816,8 +1825,9 @@ function renderAudioLayers() {
         const row = document.createElement('div');
         row.style.cssText = 'display:grid; gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:12px; background:rgba(255,255,255,0.04);';
         row.innerHTML = `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div class="layer-heading">
                 <strong style="font-size:0.9rem;">${escapeHtml(layer.name || `Audio ${index + 1}`)}</strong>
+                <button class="btn outline" type="button" data-layer-copy="audio" data-layer-index="${index}" aria-label="Copy audio layer ${index}">Copy</button>
                 <button class="btn outline" type="button" data-audio-action="remove" data-audio-index="${index}" style="width:auto; padding:6px 10px;">Remove</button>
             </div>
             <div style="display:flex; gap:8px;">
@@ -1852,9 +1862,10 @@ function renderForegroundLayers() {
         const row = document.createElement('div');
         row.style.cssText = 'display:grid; gap:8px; padding:10px; border:1px solid var(--border-color); border-radius:var(--app-radius-sm); background:rgba(255,255,255,0.04);';
         row.innerHTML = `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div class="layer-heading">
                 <strong style="font-size:0.9rem;">Foreground Layer ${index + 1}</strong>
-                <div style="display:flex; gap:6px;">
+                <div class="layer-actions">
+                    <button class="btn outline" type="button" data-layer-copy="foreground" data-layer-index="${index}" aria-label="Copy ${layer.kind === 'text' ? 'text' : 'foreground'} layer ${index + 1}">Copy</button>
                     <button class="btn outline" type="button" data-fg-action="up" data-fg-index="${index}" style="width:auto; padding:6px 10px;">Up</button>
                     <button class="btn outline" type="button" data-fg-action="down" data-fg-index="${index}" style="width:auto; padding:6px 10px;">Down</button>
                     <button class="btn outline" type="button" data-fg-action="remove" data-fg-index="${index}" style="width:auto; padding:6px 10px;">Remove</button>
@@ -2290,6 +2301,28 @@ window.getMakerPreviewBackground = function () {
     };
 };
 
+// Provide a runtime-only composition. Leave the target slot empty for the maker.
+window.getMakerPreviewScene = function () {
+    const slide = state.slides[activeSlideIndex];
+    if (!slide || !activeEffectTarget) return null;
+    const target = activeEffectTarget === 'bg' ? -1 : parseForegroundTarget(activeEffectTarget);
+    return {
+        target,
+        background: {
+            src: getRuntimeMediaRef(slide.bgImage, 'img'),
+            effect: target < 0 ? null : normalizeRuntimeEffect(slide.bgEffect?.json)
+        },
+        foregroundLayers: normalizeForegroundLayersForSlide({ ...slide }).map((layer, index) => {
+            if (index === target) return null;
+            if (layer.kind === 'text') return { ...MovementText.normalize(layer), link: !!layer.link };
+            return {
+                src: getRuntimeMediaRef(layer.src, 'img'), link: !!layer.link,
+                effect: normalizeRuntimeEffect(layer.effect?.json)
+            };
+        })
+    };
+};
+
 // Maker previews listen to the current narration without copying it into the effect.
 window.getMakerNarration = function () {
     const slide = state.slides[activeSlideIndex];
@@ -2310,7 +2343,7 @@ function slideRhythmTracks(slideIndex) {
         if (url) tracks.push({ key, url, label: layer.name || label, loop, volume: Number(layer.volume ?? 1) });
     }
     normalizeAudioLayersForSlide(slide).filter((layer, index) => index === 0 || layer.src)
-        .forEach((layer, index) => add(layer, index, index, index ? 'Audio ' + (index + 1) : 'Speech', false));
+        .forEach((layer, index) => add(layer, index, index, index ? 'Audio ' + (index + 1) : 'Speech', index > 0 && layer.loop === true));
     normalizeGlobalAudioLayers().filter(layer => layer.src).forEach((layer, index) => {
         const slideNumber = slideIndex + 1;
         if (layer.allSlides === false && (slideNumber < (layer.startSlide || 1)
@@ -2582,12 +2615,8 @@ window.openEffectInHub = async function (target) {
 };
 
 window.closeEffectsHub = function (forceClose = false) {
-    // Safety check: if there is an active effect loaded in the iframe, warn the user
-    if (!forceClose && els.iframe.contentWindow && typeof els.iframe.contentWindow.hasActiveEffect === 'function') {
-        if (els.iframe.contentWindow.hasActiveEffect()) {
-            const confirmClose = window.confirm("Are you sure you want to close? Any unsaved effect settings will be lost.");
-            if (!confirmClose) return; // Abort closing
-        }
+    if (!forceClose && els.iframe.contentWindow?.hasUnsavedEffectChanges?.()) {
+        if (!window.confirm("Are you sure you want to close? Any unsaved effect settings will be lost.")) return;
     }
 
     els.modal.classList.remove('open');
@@ -2957,6 +2986,7 @@ function generateFinalJSON() {
             ...(savedLink(item.link) ? { link: savedLink(item.link) } : {})
         }));
         if (s.text) beat.text = s.text.trim();
+        if (Array.isArray(s.languageVersions?.tracks)) beat.languageVersions = structuredClone(s.languageVersions);
         if (s.duration) beat.seconds = s.duration;
         else if (s.afterSpeechSeconds != null) beat.afterSpeechSeconds = s.afterSpeechSeconds;
         if (s.transition && s.transition !== 'fade') beat.transition = s.transition;
@@ -2993,6 +3023,7 @@ function generateFinalJSON() {
             // Keep the speech slot even when silent, so music retains its audio folder.
             .filter(({ layer, originalIndex }) => originalIndex === 0 || layer.src)
             .map(({ layer, originalIndex }) => ({
+                ...(originalIndex > 0 && layer.loop === true ? { loop: true } : {}),
                 name: layer.name || (originalIndex === 0 ? 'Speech' : `Audio ${originalIndex + 1}`),
                 src: mediaSrcForFolder(layer.src, originalIndex === 0 ? 'speech' : 'audio'),
                 volume: Math.max(0, Math.min(1, Number(layer.volume ?? 1)))
@@ -3099,6 +3130,9 @@ function generateRuntimePreviewJSON() {
         }
 
         const audioLayers = normalizeAudioLayersForSlide(slideState).filter((layer, index) => index === 0 || layer.src);
+        for (const track of slideObj.languageVersions?.tracks || []) {
+            if (track?.src) track.src = getRuntimeMediaRef(track.src, 'speech');
+        }
         if (Array.isArray(slideObj.audioLayers)) {
             slideObj.audioLayers.forEach((layer, layerIndex) => {
                 layer.src = getRuntimeMediaRef(audioLayers[layerIndex] ? audioLayers[layerIndex].src : layer.src, layerIndex === 0 ? 'speech' : 'audio');
@@ -3198,51 +3232,61 @@ function createLocalPlayerPayload() {
     };
 }
 
-function collectReferencedAssetKeys(flowData) {
+// The portable player needs the unique keys, while Browse Lib also needs
+// every place a key occurs in the live editor model.
+function collectReferencedAssetKeys(flowData, visit) {
     const keys = new Set();
 
-    function add(value, fallbackFolder = '') {
+    function add(value, fallbackFolder, location) {
+        if (typeof File !== 'undefined' && value instanceof File) value = value.name;
         if (typeof value !== 'string') return;
         const val = normalizeLocalAssetKey(value.split('?')[0].split('#')[0]);
         if (!val || isDirectAssetUrl(val)) return;
         if (!/\.(png|jpe?g|webp|gif|avif|bmp|svg|mp3|wav|ogg|m4a|aac|flac)$/i.test(val)) return;
 
         keys.add(val);
-        if (!val.startsWith('img/') && !val.startsWith('speech/') && !val.startsWith('audio/') && fallbackFolder) {
-            keys.add(`${fallbackFolder}/${val}`);
-        }
+        const path = /^(img|speech|audio)\//.test(val) ? val : `${fallbackFolder}/${val}`;
+        keys.add(path);
+        visit?.(path, location);
     }
 
-    function walk(value) {
-        if (Array.isArray(value)) {
-            value.forEach(walk);
+    function walk(value, location) {
+        if (value && typeof value === 'object' && !(typeof File !== 'undefined' && value instanceof File)) {
+            for (const nested of Object.values(value)) walk(nested, location);
             return;
         }
-
-        if (value && typeof value === 'object') {
-            Object.values(value).forEach(walk);
-            return;
-        }
-
-        add(value, guessMediaFolder(value));
+        add(value, guessMediaFolder(value?.name || value), location);
     }
 
-    add(flowData.openingImage, 'img');
-    if (Array.isArray(flowData.globalAudioLayers)) {
-        flowData.globalAudioLayers.forEach(layer => add(layer && layer.src, 'audio'));
+    function effectRole(effect, layer) {
+        const engine = effect?.json?.engine || effect?.engine;
+        const name = typeof engine === 'string'
+            ? engine.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Effect';
+        return layer + ' · ' + name;
     }
 
-    (flowData.slides || []).forEach(slide => {
-        add(slide && slide.background && slide.background.src, 'img');
-        walk(slide && slide.background && slide.background.effect);
+    add(flowData.openingImage, 'img', { slide: 0, role: 'Opening image' });
+    (flowData.globalAudioLayers || []).forEach((layer, index) => {
+        add(layer?.src, 'audio', { global: layer, role: 'Global audio ' + (index + 1) });
+    });
+    (flowData.slides || []).forEach((slide, slideIndex) => {
+        const at = role => ({ slide: slideIndex + 1, role });
+        const backgroundEffect = slide.background?.effect ?? slide.bgEffect;
+        add(slide.background?.src ?? slide.bgImage, 'img', at('Background'));
+        walk(backgroundEffect, at(effectRole(backgroundEffect, 'Background')));
+        walk(slide.transitionDraft, at('Transition'));
 
-        (slide.foregroundLayers || []).forEach(layer => {
-            add(layer && layer.src, 'img');
-            walk(layer && layer.effect);
+        (slide.foregroundLayers || []).forEach((layer, index) => {
+            const label = 'Foreground layer ' + (index + 1);
+            add(layer?.src, 'img', at(label));
+            walk(layer?.effect, at(effectRole(layer?.effect, label)));
         });
 
         (slide.audioLayers || []).forEach((layer, index) => {
-            add(layer && layer.src, index === 0 ? 'speech' : 'audio');
+            add(layer?.src, index === 0 ? 'speech' : 'audio', at(index === 0 ? 'Narration' : 'Audio layer ' + index));
+        });
+        (slide.languageVersions?.tracks || []).forEach((track, index) => {
+            add(track?.src, 'speech', at('Translated narration ' + (index + 1)));
         });
     });
 
@@ -3286,6 +3330,9 @@ async function generatePortableJSON() {
         }
 
         const audioLayers = normalizeAudioLayersForSlide(slideState).filter((layer, index) => index === 0 || layer.src);
+        for (const track of slideObj.languageVersions?.tracks || []) {
+            if (track?.src) track.src = await getPortableMediaRef(track.src);
+        }
         if (Array.isArray(slideObj.audioLayers)) {
             for (let j = 0; j < slideObj.audioLayers.length; j++) {
                 if (audioLayers[j]) {
@@ -3397,6 +3444,7 @@ async function saveProject() {
         normalizeAudioLayersForSlide(s).forEach((layer, layerIndex) => {
             addMediaFile(layer.src, layerIndex === 0 ? 'speech' : 'audio');
         });
+        for (const track of s.languageVersions?.tracks || []) addMediaFile(track?.src, 'speech');
 
         if (s.bgEffect && typeof s.bgEffect === 'object') {
             effectsData[s.bgEffect.name] = JSON.stringify(s.bgEffect.json, null, 2);
@@ -3529,7 +3577,9 @@ function loadFromObject(obj) {
                     effect: layer?.kind === 'text' ? null : normalizeEditorEffect(layer ? layer.effect : null)
                 })),
                 audio: firstAudio.src || null,
+                ...(Array.isArray(s.languageVersions?.tracks) ? { languageVersions: structuredClone(s.languageVersions) } : {}),
                 audioLayers: audioLayers.map((layer, index) => ({
+                    ...(index > 0 && layer?.loop === true ? { loop: true } : {}),
                     name: layer && layer.name ? layer.name : (index === 0 ? 'Speech' : `Audio ${index + 1}`),
                     src: layer ? (layer.src || null) : null,
                     volume: Math.max(0, Math.min(1, Number(layer && layer.volume != null ? layer.volume : 1)))
@@ -4214,7 +4264,7 @@ async function runMediaTrashAction(button, action) {
         const message = await action();
         desktopMediaVersion = Date.now();
         await refreshProjectMediaManager(message);
-        if (activeMediaLibFolder) await refreshDesktopMediaLibrary();
+        await window.editorMediaLibrary.refresh();
     } catch (error) {
         alert(error.message || 'Could not update Media Trash.');
         await refreshProjectMediaManager();
@@ -4246,7 +4296,7 @@ async function removeUnusedProjectMedia(item, button) {
         }
         desktopMediaVersion = Date.now();
         await refreshProjectMediaManager(`Moved ${result.filename} to recoverable project media trash.`);
-        if (activeMediaLibFolder) await refreshDesktopMediaLibrary();
+        await window.editorMediaLibrary.refresh();
     } catch (error) {
         console.error('Unused media removal failed:', error);
         alert(error && error.message ? error.message : 'Could not remove the unused media file.');
@@ -4256,141 +4306,15 @@ async function removeUnusedProjectMedia(item, button) {
 
 // --- Media Library Server Selection ---
 let activeMediaLibTarget = null;
-let activeMediaLibType = null;
-let activeMediaLibFolder = null;
 
-function mediaFolderForTarget(type, inputId) {
-    if (type === 'img') return 'img';
-    const isAdditionalAudio = inputId.startsWith('globalAudioLayerName-')
-        || (inputId.startsWith('audioLayerName-') && !inputId.endsWith('-0'));
-    return isAdditionalAudio ? 'audio' : 'speech';
-}
-
-async function refreshDesktopMediaLibrary() {
-    if (!DESKTOP_MODE || !activeMediaLibFolder) return;
-    const files = await window.getMakerMediaList(activeMediaLibFolder);
-    renderMediaLibGrid(files, activeMediaLibType);
-}
-
-window.openMediaLibrary = async function (type, inputId) {
-    activeMediaLibType = type;
-    activeMediaLibTarget = inputId;
-    activeMediaLibFolder = mediaFolderForTarget(type, inputId);
-
-    // Show Modal
-    const modal = document.getElementById('media-library-modal');
-    if (!modal) return;
-    modal.style.display = 'block';
-
-    const grid = document.getElementById('mediaLibGrid');
-    const title = document.getElementById('mediaLibTitle');
-
-    title.textContent = type === 'img' ? 'Select Existing Image' : 'Select Existing Audio';
-    grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">Scanning Server Library...</div>';
-
-    if (DESKTOP_MODE) {
-        try {
-            await refreshDesktopMediaLibrary();
-        } catch (err) {
-            grid.textContent = err && err.message ? err.message : 'Could not scan project media.';
-            console.error('Desktop media library error:', err);
-        }
-        return;
-    }
-
-    try {
-        const formData = new FormData();
-        formData.append('action', 'list_media');
-        formData.append('csrf_token', getCsrfToken());
-        const res = await fetch(MAKER_ENDPOINT, { method: 'POST', body: formData });
-        const data = await res.json();
-
-        if (data.status === 'success') {
-            const files = type === 'img' ? data.media.img : (type === 'audio' ? data.media.audio : data.media.speech);
-            renderMediaLibGrid(files, type);
-        } else {
-            grid.innerHTML = '<div style="color:var(--danger)">Failed to load library.</div>';
-        }
-    } catch (err) {
-        grid.innerHTML = '<div style="color:var(--danger)">Network error while scanning server.</div>';
-        console.error("Media Lib Error:", err);
-    }
-};
-
-window.importMediaIntoActiveLibrary = async function () {
-    if (!DESKTOP_MODE || !activeMediaLibFolder) return;
-    const grid = document.getElementById('mediaLibGrid');
-    const importButton = document.getElementById('mediaLibImportBtn');
-    if (importButton) importButton.disabled = true;
-    if (grid) {
-        grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">Importing media...</div>';
-    }
-    try {
-        const result = activeMediaLibFolder === 'img' ? await window.importDesktopImageBatch() : await chooseDesktopProjectMedia(activeMediaLibFolder, '', false);
-        await refreshDesktopMediaLibrary();
-        if (result?.message) window.MovementImageImport.showStatus(grid, result.message);
-        if (result && !result.cancelled && grid) {
-            const importedItem = [...grid.querySelectorAll('[data-media-filename]')]
-                .find(item => item.dataset.mediaFilename === result.filename);
-            if (importedItem) importedItem.style.borderColor = 'var(--primary)';
-        }
-    } catch (error) {
-        console.error('Desktop media import failed:', error);
-        if (grid) grid.textContent = error && error.message ? error.message : 'Could not import media.';
-    } finally {
-        if (importButton) importButton.disabled = false;
-    }
-};
-
-window.renderMediaLibGrid = function (files, type) {
-    const grid = document.getElementById('mediaLibGrid');
-    grid.innerHTML = '';
-
-    if (!files || !files.length) {
-        grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">No files found in this folder.</div>';
-        return;
-    }
-
-    files.forEach(filename => {
-        const item = document.createElement('div');
-        item.dataset.mediaFilename = filename;
-        const itemH = type === 'img' ? '135px' : '60px';
-        item.style.cssText = `height: ${itemH}; min-height: ${itemH}; ${`
-            background: rgba(255,255,255,0.05); border: 1px solid var(--border-color);
-            flex-shrink: 0; border-radius: var(--app-radius-sm); cursor: pointer;
-            display: flex; flex-direction: column; overflow: hidden;
-            transition: transform 0.1s, border-color 0.1s;
-        ` }`;
-        item.onmouseover = () => { item.style.transform = 'scale(1.03)'; item.style.borderColor = 'var(--primary)'; };
-        item.onmouseout = () => { item.style.transform = 'scale(1)'; item.style.borderColor = 'var(--border-color)'; };
-        item.onclick = () => selectMediaFromLib(filename);
-
-        const previewBox = document.createElement('div');
-        const boxH = type === 'img' ? '100px' : '30px';
-        previewBox.style.cssText = `height: ${boxH}; min-height: ${boxH}; ${'flex-shrink: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; overflow: hidden;'}`;
-
-        if (type === 'img') {
-            const imgPath = buildProjectAssetUrl(filename, 'img') || IMG_BASE_URL + filename;
-            previewBox.innerHTML = `<img src="${imgPath}" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy" onerror="this.onerror=null; this.src=''; this.alt='Missing';">`;
-        } else {
-            previewBox.innerHTML = `<div style="font-size: 1.2rem; margin-top: -4px; color: var(--primary);">🎵</div>`;
-        }
-
-        const label = document.createElement('div');
-        label.style.cssText = 'padding: 8px; font-size: 0.75rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0,0,0,0.2);';
-        label.textContent = filename;
-        label.title = filename;
-
-        item.appendChild(previewBox);
-        item.appendChild(label);
-        grid.appendChild(item);
+window.openMediaLibrary = function (type, inputId) {
+    return window.editorMediaLibrary.open(type, filename => {
+        activeMediaLibTarget = inputId;
+        window.selectMediaFromLib(filename);
     });
-}
+};
 
 window.selectMediaFromLib = function (filename) {
-    const modal = document.getElementById('media-library-modal');
-    if (modal) modal.style.display = 'none';
-
     const targetInput = document.getElementById(activeMediaLibTarget);
 
     if (targetInput) {
@@ -4410,16 +4334,11 @@ window.selectMediaFromLib = function (filename) {
             if (typeof renderTimeline === 'function') renderTimeline();
             if (typeof updatePreview === 'function') updatePreview();
         } else if (activeMediaLibTarget === 'editFgName') {
-            slide.fgImage = filename;
             setForegroundLayerValue(0, { src: filename, name: 'Foreground 1' });
-            if (typeof markUnsaved === 'function') markUnsaved();
-            if (typeof renderTimeline === 'function') renderTimeline();
             if (typeof updatePreview === 'function') updatePreview();
         } else if (activeMediaLibTarget === 'editAudioName') {
-            slide.audio = `speech/${filename}`;
             setAudioLayerValue(0, { src: `speech/${filename}`, name: 'Speech' });
-            if (typeof markUnsaved === 'function') markUnsaved();
-            if (typeof renderTimeline === 'function') renderTimeline();
+            renderEditor();
         } else if (activeMediaLibTarget && activeMediaLibTarget.startsWith('audioLayerName-')) {
             const index = parseInt(activeMediaLibTarget.replace('audioLayerName-', ''), 10);
             if (Number.isFinite(index)) {

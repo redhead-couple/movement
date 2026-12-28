@@ -384,6 +384,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Media Library Modal ---
     window.openMediaLibrary = async function (type, inputId = 'img1') {
+        if (topWindow?.editorMediaLibrary) {
+            return topWindow.editorMediaLibrary.open(type, filename => window.selectMediaFromLib(filename, inputId));
+        }
         activeMakerMediaType = type;
         activeMakerMediaInput = inputId;
         let modal = document.getElementById('media-library-modal');

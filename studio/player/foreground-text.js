@@ -62,6 +62,76 @@
         return mergeRuns(runs);
     }
     function runsFor(layer) { return layer.runs || (layer.text ? [{ text: layer.text, ...marks(layer.style, layer.style) }] : []); }
+    // A translated object contains words only. The same source runs supply
+    // formatting in every language, including after editing the shared design.
+    function textObjects(layers) {
+        const objects = [], names = new Map();
+        if (!Array.isArray(layers)) return objects;
+        layers.forEach((raw, index) => {
+            if (raw?.kind !== 'text') return;
+            const layer = normalize(raw), name = layer.name;
+            if (!layer.text.trim()) return;
+            const ordinal = names.get(name) || 0;
+            names.set(name, ordinal + 1);
+            objects.push({ index, name, ordinal, source: runsFor(layer).map(run => run.text), layer });
+        });
+        return objects;
+    }
+    // Only compare source text this way. Keep the displayed text and speech inputs intact.
+    function sourceKey(text) {
+        return text.replace(/[\u05b0-\u05bd\u05bf\u05c1\u05c2\u05c7]/gu, '');
+    }
+    function sameSource(a, b) {
+        return typeof a === 'string' && typeof b === 'string' && sourceKey(a) === sourceKey(b);
+    }
+    function sameParts(a, b) {
+        return Array.isArray(b) && a.length === b.length && a.every((s, i) => sameSource(s, b[i]));
+    }
+    function validForeground(objects, entries) {
+        if (entries == null) return true;
+        if (!Array.isArray(entries)) return false;
+        const matches = matchObjects(objects, entries);
+        return matches.size === entries.length && [...matches].every(([obj, entry]) => validParts(obj.source, entry.parts));
+    }
+    function validParts(source, parts) {
+        return Array.isArray(parts) && parts.length === source.length &&
+            parts.every((s, i) => typeof s === 'string' && (source[i].trim() ? !!s.trim() : s === source[i])) &&
+            parts.join('').length <= 4000;
+    }
+    function matchObjects(objects, saved, review = false) {
+        const available = new Set(Array.isArray(saved) ? saved.filter(Boolean) : []);
+        const matches = new Map();
+        // Prefer exact matches before considering a reorder, rename or changed source.
+        const identity = (o, e) => e.name === o.name && e.ordinal === o.ordinal;
+        const exact = (o, e) => sameParts(o.source, e.source);
+        function pair(test) {
+            for (const obj of objects) {
+                if (matches.has(obj)) continue;
+                const entry = [...available].find(e => test(obj, e));
+                if (entry) { matches.set(obj, entry); available.delete(entry); }
+            }
+        }
+        pair((o, e) => identity(o, e) && exact(o, e));
+        pair((o, e) => o.name === e.name && exact(o, e));
+        pair((o, e) => exact(o, e) && objects.filter(x => exact(x, e)).length === 1);
+        if (review) pair(identity);
+        return matches;
+    }
+    function translatedLayer(layer, parts) {
+        const runs = runsFor(layer);
+        if (!validParts(runs.map(r => r.text), parts)) return layer;
+        return { ...layer, text: parts.join(''),
+            ...(layer.runs ? { runs: runs.map((run, i) => ({ ...run, text: parts[i] })) } : {}) };
+    }
+    function translatedLayers(layers, saved) {
+        if (!Array.isArray(saved) || !saved.length) return layers;
+        const objects = textObjects(layers), matches = matchObjects(objects, saved);
+        const result = layers.slice();
+        for (const [obj, entry] of matches) {
+            result[obj.index] = translatedLayer(layers[obj.index], entry.parts);
+        }
+        return result;
+    }
     function sliceRuns(layer, start, end) {
         let offset = 0; const out = [];
         for (const run of runsFor(layer)) {
@@ -165,7 +235,8 @@
         paint(0, null);
         return { element: box, update, button: options.link ? content : null, paint, cleanup() { observer.disconnect(); box.remove(); } };
     }
-    const api = { normalize, opacityAt, mount, fonts, fitStageSize, runsFor, rangeStyle, styleAt, formatRange, replaceRange, scaleText, renderContent };
+    const api = { normalize, opacityAt, mount, fonts, fitStageSize, runsFor, rangeStyle, styleAt, formatRange, replaceRange, scaleText, renderContent,
+        textObjects, sourceKey, sameSource, sameParts, validParts, validForeground, matchObjects, translatedLayer, translatedLayers };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.MovementText = api;
 })(typeof window !== 'undefined' ? window : globalThis);

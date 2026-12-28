@@ -196,6 +196,52 @@ app.whenReady().then(async () => {
     assert.equal(copied.shots[0].caption,'<Photo> & a quiet morning');
     assert.equal(copied.shots[2].frameFit,'blur');
     assert.equal(copied.shots[2].weight,adjusted.shots[1].weight);
+    // Repeated filenames still represent distinct shots with independent settings.
+    const removeAt = i=>maker(`document.querySelectorAll('.removeThumb')[${i}].click();MakerAPI.whenMatched()`);
+    const restore = ()=>maker("document.getElementById('undoRemove').click();MakerAPI.whenMatched()");
+    assert.equal(await maker("document.querySelectorAll('.removeThumb').length"),copied.images.length);
+    const corners=await maker(`Array.from(document.querySelectorAll('.removeThumb'),b=>{
+        const r=b.getBoundingClientRect(),thumb=b.previousElementSibling.getBoundingClientRect();
+        return {label:b.getAttribute('aria-label'),text:b.textContent,width:r.width,top:r.top-thumb.top,right:thumb.right-r.right};
+    })`);
+    corners.forEach((b,i)=>{
+        assert.ok(b.label.includes('picture '+(i+1)+' ')&&b.text==='×',JSON.stringify(b));
+        assert.ok(Math.round(b.width)>=24&&b.right>=0&&b.right<10&&b.top>=0&&b.top<10,JSON.stringify(b));
+    });
+    const revealed=await maker(`(()=>{
+        const bar=document.querySelector('.sidebar'),panel=document.getElementById('picturePanel');
+        bar.scrollTop=0;
+        document.querySelectorAll('.thumb')[3].click();
+        const bounds=bar.getBoundingClientRect(),box=panel.getBoundingClientRect();
+        return {offset:box.top-bounds.top,scroll:bar.scrollTop,max:bar.scrollHeight-bar.clientHeight,
+            fits:document.getElementById('remove').getBoundingClientRect().bottom<=bounds.bottom,
+            heading:document.getElementById('selected').textContent};
+    })()`);
+    assert.equal(revealed.heading,'Picture 4');
+    assert.ok(revealed.fits&&revealed.scroll>0&&revealed.offset>=0&&(revealed.offset<=12||revealed.scroll>=revealed.max-1),JSON.stringify(revealed));
+    // In a short pane the section can be taller than the visible sidebar.
+    const offset=await maker(`(()=>{
+        const bar=document.querySelector('.sidebar'),panel=document.getElementById('picturePanel');
+        bar.style.height='320px';bar.scrollTop=bar.scrollHeight;
+        document.querySelectorAll('.thumb')[3].click();
+        const top=panel.getBoundingClientRect().top-bar.getBoundingClientRect().top;
+        bar.style.height='';
+        return top;
+    })()`);
+    assert.ok(Math.abs(offset-10)<1,'Picture settings should align near the top, got '+offset);
+    await removeAt(1);
+    assert.ok(await maker("!document.getElementById('undoRemove').hidden"));
+    assert.equal(await maker("document.getElementById('selected').textContent"),'Picture 3');
+    const fewer=await config();
+    assert.deepEqual(fewer.shots,copied.shots.filter((_,i)=>i!==1));
+    assert.deepEqual(fewer.images,copied.images.filter((_,i)=>i!==1));
+    await click('remove');await maker('MakerAPI.whenMatched()');
+    assert.equal((await config()).shots.length,2);
+    await restore();assert.deepEqual(await config(),fewer);
+    await restore();assert.deepEqual(await config(),copied);
+    assert.ok(await maker("document.getElementById('undoRemove').hidden"));
+    assert.equal(await maker("document.getElementById('caption').value"),'A new picture');
+    report.cases.push('Corner and sidebar removal, repeated pictures, undo, and picture controls in view');
     await maker("document.querySelector('.thumb').click()");
     await set('pictureFit','cover','change');await set('change','','change');
     await set('opening','dark','change');await click('start');
@@ -221,6 +267,12 @@ app.whenReady().then(async () => {
     await until(() => maker("!legacy.hidden && !runBtn.disabled"), 'original slideshow editor');
 
     await delay(250); // Allow the project URL to resolve to its embedded copy.
+    assert.deepEqual(await config(),fgSettings);
+    assert.ok(await maker("document.getElementById('undoRemove').hidden"));
+    await removeAt(0);await removeAt(0);
+    assert.equal((await config()).images.length,0);
+    assert.ok(await maker("!document.getElementById('undoRemove').hidden"));
+    await restore();await restore();
     assert.deepEqual(await config(),fgSettings);
     await js(editor,'closeEffectsHub(true);selectSlide(0)');
     report.cases.push('Legacy slideshow and new story round trip');

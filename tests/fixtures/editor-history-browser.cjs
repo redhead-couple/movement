@@ -125,6 +125,8 @@ app.whenReady().then(async () => {
     })`));
     await run('loadFromObject('+JSON.stringify(saved)+')');
     assert.ok(await run('undoBtn.disabled && redoBtn.disabled && !unsavedChanges'));
+    await require('./check-layer-clipboard.cjs')(run, flow);
+    await require('./check-media-library.cjs')(run, dir);
     assert.deepEqual(errors,[]);
     console.log('EDITOR_HISTORY_OK '+temp);
     app.exit(0);

@@ -28,7 +28,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const {loadEffectEngineSource}=require('./helpers/effect-engine-source.cjs');
 const source=loadEffectEngineSource(path.join(__dirname,'../effects/highlight-engine.js'));
-const api=vm.runInNewContext(source+';({drawingSize,drawingStrokes})');
+const api=vm.runInNewContext(source+';({drawingSize,drawingStrokes,drawingSchedule,moveDrawing,drawingInkOrder})');
 test('drawing surfaces preserve source proportions and cap animated pixels',()=>{
     for (const [w,h] of [[1600,900],[3600,6000],[10000,4000],[1e7,2],[2,1e7]]) {
         const {width,height}=api.drawingSize(w,h);
@@ -46,6 +46,88 @@ test('import bounds strokes, samples and thickness, and rejects invalid tools an
     const maker=fs.readFileSync(path.join(__dirname,'../effects/highlight-maker.html'),'utf8');
     assert.equal((maker.match(/=mount\(/g)||[]).length,1);
     assert.match(maker,/if \(frame===null\) frame=requestAnimationFrame/);
+});
+test('legacy strokes retain their data and path-weighted timing, including start delay',()=>{
+    const line={tool:'pen',color:'#ff8800',width:6,points:[[0,0],[1,1]]};
+    const input=[line,{...line,tool:'eraser'}];
+    const old=api.drawingStrokes(input);
+    assert.deepEqual(JSON.parse(JSON.stringify(old)),input);
+    const {steps,conflict}=api.drawingSchedule(old,[3,1],2,8);
+    assert.equal(conflict,false);
+    assert.equal(steps[0].at,2);assert.equal(steps[0].end,8);
+    assert.equal(steps[1].at,8);assert.equal(steps[1].end,10);
+});
+test('drawing anchors, holds, exit and automatic timing work together',()=>{
+    const strokes=[{drawAt:2,drawDuration:1},{},{drawAt:6,finish:'fade',linger:1}];
+    const {steps,conflict}=api.drawingSchedule(strokes,[3,2,5],1,9);
+    assert.equal(conflict,false);assert.equal(steps[0].at,2);
+    assert.equal(steps[1].at,3);assert.equal(steps[1].end,6);
+    assert.equal(steps[2].at,6);assert.equal(steps[2].end,8.5);
+    assert.equal(steps[2].exitStart,9.5);assert.equal(steps[2].exitEnd,10);
+    assert.equal(api.drawingSchedule([{drawDuration:2},{drawAt:1}],[1,1],0,3).conflict,true);
+    const short=api.drawingSchedule(strokes,[1,1,1],0,.1);
+    assert.equal(short.conflict,true);
+    assert.ok(short.steps.every(t=>t.at>=0&&t.at<t.end&&t.end<=.1+1e-8));
+});
+test('new marks use their tool speeds, leave gaps and shorten only inside a crowded interval',()=>{
+    const strokes=[{autoDuration:.5},{autoDuration:.3},{autoDuration:.8,drawAt:2}];
+    const schedule=()=>api.drawingSchedule(strokes,[1,10,1],0,8);
+    const normal=schedule();
+    assert.equal(normal.steps[0].end,.5);assert.equal(normal.steps[1].end,.8);
+    assert.equal(normal.steps[2].at,2);assert.equal(normal.steps[2].end,2.8);
+    strokes[2].drawAt=.4;
+    const fitted=schedule();assert.equal(fitted.conflict,false);
+    assert.equal(fitted.steps[0].end,.25);assert.equal(fitted.steps[1].end,.4);
+    assert.equal(fitted.steps[2].at,.4);
+    strokes[2].drawAt=2;
+    assert.deepEqual(schedule(),normal);
+});
+test('manual durations take priority over new defaults and very close starts still fit',()=>{
+    const strokes=[{autoDuration:.8,drawDuration:1.2},{autoDuration:.6},{drawAt:1.3,autoDuration:.8}];
+    const result=api.drawingSchedule(strokes,[1,1,1],0,1.32);
+    assert.equal(result.conflict,false);
+    assert.equal(result.steps[0].end,1.2);assert.equal(result.steps[1].end,1.3);
+    assert.equal(result.steps[2].at,1.3);assert.equal(result.steps[2].end,1.32);
+    const mixed=api.drawingSchedule([{}, {}, {autoDuration:.5}],[1,3,999],0,4.5);
+    assert.equal(mixed.steps[0].end,1);assert.equal(mixed.steps[1].end,4);
+    assert.equal(mixed.steps[2].end,4.5);
+});
+test('a short exit fits inside the effect and a longer slide restores the preferred time',()=>{
+    const strokes=[{autoDuration:.8,finish:'erase',linger:.5}];
+    const short=api.drawingSchedule(strokes,[1],0,.6);
+    assert.equal(short.conflict,false);assert.equal(short.steps[0].end,.3);
+    assert.equal(short.steps[0].exitEnd,.6);
+    const full=api.drawingSchedule(strokes,[1],0,8);
+    assert.equal(full.steps[0].end,.8);assert.equal(full.steps[0].exitEnd,1.8);
+});
+test('reordering keeps neighboring times and fits manual drawing lengths reversibly',()=>{
+    const original=[{tool:'arrow',drawAt:1,drawDuration:1.5},{tool:'check',drawAt:3,autoDuration:.3},
+        {tool:'pen',drawAt:4,autoDuration:.8}];
+    const schedule=items=>api.drawingSchedule(items,[1,1,1],0,8);
+    const move=(items,i,at)=>api.moveDrawing(items,schedule(items).steps,i,at);
+    const a=move(original,2,1.2);
+    assert.equal(a.selected,1);
+    assert.deepEqual(Array.from(a.items,s=>s.drawAt),[1,1.2,3]);
+    assert.equal(schedule(a.items).conflict,false);
+    assert.equal(schedule(a.items).steps[0].end,1.2);
+    assert.equal(a.items[0].drawDuration,1.5);
+    const b=move(a.items,1,5);
+    assert.equal(b.selected,2);
+    assert.equal(schedule(b.items).steps[0].end,2.5);
+    const c=move(b.items,2,1);
+    assert.deepEqual(Array.from(c.items,s=>s.tool),['pen','arrow','check']);
+    assert.deepEqual(Array.from(c.items,s=>s.drawAt),[1,3,5]);
+    assert.equal(schedule(c.items).conflict,false);
+    assert.equal(original[0].slotDuration,undefined);
+});
+test('moving drawings over multiple erasers preserves ink order across save and reload',()=>{
+    const old=['pen','eraser','marker','eraser','arrow'].map((tool,i)=>({tool,drawAt:i,points:[[.1,.1],[.5,.5]]}));
+    let items=old;
+    for(const [from,at] of [[4,0],[2,4.8],[0,3],[1,.1]]){
+        const steps=api.drawingSchedule(items,[1,1,1,1,1],0,6).steps;
+        items=api.drawingStrokes(api.moveDrawing(items,steps,from,at).items);
+        assert.deepEqual(Array.from(api.drawingInkOrder(items),i=>items[i].tool),old.map(s=>s.tool));
+    }
 });
 function drawingHarness(){
     let frame=0,image,paints=0;

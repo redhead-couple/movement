@@ -88,7 +88,7 @@ test('undo while a save is pending tracks the version that actually reaches disk
     edit('more');undo.click();assert.ok(!dirty());
 });
 
-test('real desktop editing, shortcuts, slide order and save checkpoints', {
+test('real desktop editing, clipboard, shortcuts, slide order and save checkpoints', {
     skip:process.env.MOVEMENT_TEST_EDITOR_HISTORY !== '1'
 },()=>{
     const env = {...process.env};delete env.ELECTRON_RUN_AS_NODE;

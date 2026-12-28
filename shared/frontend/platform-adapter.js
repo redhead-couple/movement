@@ -62,6 +62,9 @@
       exportPortableProject: (workspaceId, projectId) => (
         desktop.exportPortableProject(workspaceId, projectId)
       ),
+      exportWebsiteProject: (workspaceId, projectId) => (
+        desktop.exportWebsiteProject(workspaceId, projectId)
+      ),
       importPortableProject: workspaceId => (
         desktop.importPortableProject(workspaceId)
       ),

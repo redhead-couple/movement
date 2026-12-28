@@ -156,6 +156,9 @@ function createProjectCard(project) {
   card.dataset.projectId = project.id;
   card.classList.toggle('project-card-readonly', project.readOnly);
   card.querySelector('.backups-action').hidden = project.readOnly;
+  if (!project.valid || !project.hasMultiplePlayerLanguages) {
+    card.querySelector('[data-project-action="website"]').remove();
+  }
   card.querySelector('h2').textContent = project.title;
   card.querySelector('.project-description').textContent = project.description
     || `Project folder: ${project.id}`;
@@ -626,12 +629,21 @@ async function duplicateProject(project, button) {
   }
 }
 
-async function exportPortableProject(project, button) {
+async function exportPortableProject(project, button, website = false) {
   if (!state.selectedWorkspace) return;
   button.disabled = true;
   try {
-    const result = await api.exportPortableProject(state.selectedWorkspace.id, project.id);
+    const result = website
+      ? await api.exportWebsiteProject(state.selectedWorkspace.id, project.id)
+      : await api.exportPortableProject(state.selectedWorkspace.id, project.id);
     if (!result || result.cancelled) return;
+    if (website) {
+      const languages = result.languages.length ? result.languages.join(', ') : 'Original only';
+      document.getElementById('website-export-summary').textContent =
+        result.filename + ' · ' + languages + (result.omitted.length ? '. Incomplete versions skipped · ' + result.omitted.join(', ') : '');
+      openDialog(document.getElementById('website-export-dialog'));
+      return;
+    }
     showToast(`Portable slideshow “${result.filename}” was exported.`);
   } catch (error) {
     showToast(errorMessage(error), true);
@@ -861,6 +873,9 @@ elements.projectGrid.addEventListener('click', event => {
       break;
     case 'export':
       void exportPortableProject(project, actionButton);
+      break;
+    case 'website':
+      void exportPortableProject(project, actionButton, true);
       break;
     case 'rename':
       prepareRenameDialog(project);

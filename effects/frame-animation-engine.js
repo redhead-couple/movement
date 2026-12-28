@@ -64,9 +64,15 @@ export function frameSequence(cfg, count) {
         if (remaining >= fade || !fade || time + remaining >= end - 1e-10 ||
             (mode === 'once' && i === order.length - 1)) return {index};
         if (i === order.length - 1) shuffle(cycle + 1);
-        return {index, next: order[(i + 1) % order.length], amount: smooth(clamp(1 - remaining / fade, 0, 1))};
+        const next = order[(i + 1) % order.length];
+        if (cfg.frameEdits?.[next]?.cutIn === true) return {index};
+        return {index, next, amount: smooth(clamp(1 - remaining / fade, 0, 1))};
     };
     sample.period = period;
+    sample.firstPass = () => {
+        shuffle(0);
+        return order.slice(0, count);
+    };
     return sample;
 }
 
@@ -246,7 +252,23 @@ export function runFrameanim(canvas, ctx, config) {
         end = loops ? duration * loops : Infinity;
         delay = Math.max(0, number(cfg.startDelay, 0));
         path = framePath(cfg, canvas.width, canvas.height, duration);
-        sequence = frameSequence(cfg, images.length);
+        const ids = preview?.mode === 'frames' && preview.indices;
+        if (!ids?.length) {
+            sequence = frameSequence(cfg, images.length);
+            return;
+        }
+        // Preview in strip order. Both sides of a dissolve must use original image indices.
+        const holds = frameIntervals(cfg, images.length);
+        const local = frameSequence({
+            frameTransition:cfg.frameTransition,
+            sequenceDuration:ids.reduce((sum, i) => sum + holds[i], 0),
+            frameEdits:ids.map(i => ({...cfg.frameEdits?.[i], duration:holds[i]}))
+        }, ids.length);
+        sequence = time => {
+            const s = local(time);
+            return {...s, index:ids[s.index], next:ids[s.next]};
+        };
+        sequence.period = local.period;
     }
 
     function dissolve(a, b, amount, x, y, width) {
@@ -428,10 +450,11 @@ export function runFrameanim(canvas, ctx, config) {
         if (startedAt === null) startedAt = timestamp;
         if (preview && previousTick !== null) previewTime += (timestamp-previousTick)*previewRate/1000;
         previousTick = timestamp;
-        const elapsed = preview ? previewTime : cfg.playbackClock?.getTime
+        const elapsed = preview ? (preview.clock?.() ?? previewTime) : cfg.playbackClock?.getTime
             ? Math.max(0, number(cfg.playbackClock.getTime(timestamp), 0)) : (timestamp - startedAt) / 1000;
-        if (preview?.mode === 'play' && elapsed >= delay + end) {
-            paint(delay + end);
+        const finish = preview?.endTime ?? delay + end;
+        if (preview?.mode === 'play' && elapsed >= finish) {
+            paint(finish);
             cfg.onFinish?.();
             return;
         }
@@ -447,11 +470,18 @@ export function runFrameanim(canvas, ctx, config) {
         previewRate = preview?.rate || 1;
         prepare();
         if (preview?.mode === 'still') paint(0);
+        else if (preview?.mode === 'cue') paint(preview.seconds);
         else animationId = requestAnimationFrame(loop);
     }
 
     const referenceSrc = background?.naturalWidth ? '' : cfg.imgSrc;
-    let remaining = sources.length + (referenceSrc ? 1 : 0);
+    // Duplicate frames share the decoded image, but keep their own pose and hold.
+    const indicesBySource = new Map();
+    sources.forEach((src, i) => {
+        if (!indicesBySource.has(src)) indicesBySource.set(src, []);
+        indicesBySource.get(src).push(i);
+    });
+    let remaining = indicesBySource.size + (referenceSrc ? 1 : 0);
     function loaded() {
         if (!active || remaining > 0 || ready) return;
         ready = true;
@@ -481,7 +511,9 @@ export function runFrameanim(canvas, ctx, config) {
         image.src = src;
     }
     if (referenceSrc) load(referenceSrc, image => background = image, false);
-    sources.forEach((src, i) => load(src, image => images[i] = image, true));
+    for (const [src, indices] of indicesBySource) {
+        load(src, image => { for (const i of indices) images[i] = image; }, true);
+    }
     loaded();
 
     function cleanup() {

@@ -232,6 +232,7 @@ function makerHarness() {
   vm.runInNewContext(source + '\nthis.normalize = normalizeFrameCoordinate; this.fade = frameDissolveSeconds;', normalizer);
   const sandbox = { document, window, console, URLSearchParams, setTimeout() {},
     frameIntervals: normalizer.frameIntervals, framePath: normalizer.framePath,
+    frameSequence: normalizer.frameSequence, createSpeechPreview: () => ({available:()=>false, refresh(){}, pause(){}, dispose(){}}),
     normalizeFrameCoordinate: normalizer.normalize, frameDissolveSeconds: normalizer.fade, mount() { return () => {}; } };
   const code = maker.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;$/gm, '');
   vm.runInNewContext(code, sandbox);

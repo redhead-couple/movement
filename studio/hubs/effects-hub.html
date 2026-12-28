@@ -242,7 +242,47 @@
         const frame = document.getElementById('toolFrame');
         const welcome = document.getElementById('welcome');
 
+        function effectSettings(maker) {
+            try {
+                // Use the same settings as Apply. Keep preview state, temporary
+                // image data and the editor's original, unnormalized JSON out.
+                const definition = maker.MakerAPI?.getExportJSON?.();
+                if (!definition?.config) return null;
+                return JSON.stringify(definition.config, (_, value) => {
+                    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+                    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+                });
+            } catch {
+                // Some makers cannot export an incomplete edit.
+                return null;
+            }
+        }
+
+        window.hasUnsavedEffectChanges = () => false;
         frame.addEventListener('load', () => {
+            const doc = frame.contentDocument;
+            const maker = frame.contentWindow;
+            window.hasUnsavedEffectChanges = () => false;
+            if (!doc || !maker) return;
+
+            let original = effectSettings(maker);
+            const events = ['pointerdown', 'mousedown', 'keydown', 'beforeinput', 'paste', 'cut',
+                'drop', 'wheel', 'click', 'input', 'change'];
+            function beginInteraction(event) {
+                for (const type of events) doc.removeEventListener(type, beginInteraction, true);
+                // Images and automatic matching can finish after load. Take the
+                // baseline just before the first gesture. Input/change and
+                // checkbox clicks can arrive after the control already changed.
+                if (!['input', 'change', 'click'].includes(event.type)) {
+                    original = effectSettings(maker) ?? original;
+                }
+                window.hasUnsavedEffectChanges = () => {
+                    if (frame.contentDocument !== doc) return false;
+                    const current = effectSettings(maker);
+                    return original === null || current === null || current !== original;
+                };
+            }
+            for (const type of events) doc.addEventListener(type, beginInteraction, {capture:true, passive:true});
             window.MovementMakerScrollGuard.install(frame);
         });
 
@@ -333,7 +373,7 @@
             const makerUrl = new URL(url + window.location.search, window.location.href);
             // Only load legacy settings when reopening the corresponding maker.
             const selectedEngine = url.split('/').pop().replace('-maker.html', '');
-            if (['focus-formation', 'diverge', 'wipe', 'slide', 'slideshow', 'puppet','magnify'].includes(selectedEngine) && makerUrl.searchParams.get('mode') === 'edit') {
+            if (['focus-formation', 'diverge', 'wipe', 'slide', 'slideshow', 'puppet', 'magnify', 'highlight', 'cursor-move-and-click'].includes(selectedEngine) && makerUrl.searchParams.get('mode') === 'edit') {
                 try {
                     const saved = JSON.parse(sessionStorage.getItem('effectEditData') || 'null');
                     if (saved?.engine !== selectedEngine) makerUrl.searchParams.delete('mode');
@@ -369,7 +409,7 @@
                 '/effects/highlight-maker.html': 'getFrameSpeechDuration',
                 '/effects/zoom-maker.html': 'getSlideSoundDuration'
             }[url];
-            const needsSlideLength = ['/effects/puppet-maker.html', '/effects/magnify-maker.html', '/effects/slideshow-maker.html', '/effects/appear-maker.html', '/effects/reveal-maker.html',
+            const needsSlideLength = ['/effects/highlight-maker.html', '/effects/cursor-move-and-click-maker.html', '/effects/puppet-maker.html', '/effects/magnify-maker.html', '/effects/slideshow-maker.html', '/effects/appear-maker.html', '/effects/reveal-maker.html',
                 '/effects/rain-maker.html', '/effects/affection-maker.html', '/effects/scattered-idea-maker.html',
                 '/effects/pulses-maker.html',
                 '/effects/focus-formation-maker.html',
@@ -380,6 +420,10 @@
                 frame.style.display = 'none';
                 document.getElementById('globalApplyBtn').style.display = 'none';
                 const seconds = await window.parent[durationSource]?.();
+                if (selectedEngine === 'cursor-move-and-click' || selectedEngine === 'highlight') {
+                    const length = await window.parent.getFullSlideDuration?.();
+                    if (Number.isFinite(length) && length > 0) makerUrl.searchParams.set('slideSeconds', length);
+                }
                 const speechKey = {
                     '/effects/slideshow-maker.html': 'storySpeech',
                     '/effects/puppet-maker.html': 'puppetSpeech',
@@ -593,12 +637,6 @@
                 frame.contentWindow.postMessage('trigger_apply', '*');
             }
         });
-
-        // Bridge function for parent to check if an effect is currently loaded (for safety prompt)
-        window.hasActiveEffect = function () {
-            // If the iframe has a source and it's not empty, it means user is actively viewing/editing an effect
-            return frame.src && frame.src !== '' && frame.src !== window.location.href;
-        };
 
     </script>
 </body>

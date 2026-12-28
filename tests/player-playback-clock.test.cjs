@@ -24,6 +24,9 @@ test('audio sync follows slide audio, empty narration slots and looping global m
     c.start(null, null, 12);
     assert.equal(c.getAudioTime(0, 9), null);
     assert.equal(c.getAudioTime(1, 9), .5);
+    assert.equal(c.isAudioLooping(0), false);
+    clip.loop = true;
+    assert.equal(c.isAudioLooping(1), true);
     assert.equal(c.getAudioTime(1, 7), null);
     assert.equal(c.getAudioTime(-2, 80), 79.8);
     music.currentTime = .1;

@@ -175,46 +175,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // --- Media Library API ---
         if (isset($_POST['action']) && $_POST['action'] === 'list_media') {
             $mediaList = ['img' => [], 'speech' => [], 'audio' => []];
-
-            $imgDir = $projectFsDir . '/img/';
-            $speechDir = $projectFsDir . '/speech/';
-            $audioDir = $projectFsDir . '/audio/';
-
-            if (is_dir($imgDir)) {
-                $files = scandir($imgDir);
-                foreach ($files as $file) {
-                    if ($file === '.' || $file === '..')
-                        continue;
-                    if (preg_match('/\.(jpg|jpeg|png|gif|webp|svg)$/i', $file)) {
-                        $mediaList['img'][] = $file;
-                    }
-                }
-            }
-
-            if (is_dir($speechDir)) {
-                $files = scandir($speechDir);
-                foreach ($files as $file) {
-                    if ($file === '.' || $file === '..')
-                        continue;
-                    if (preg_match('/\.(mp3|wav|ogg|m4a|aac)$/i', $file)) {
-                        $mediaList['speech'][] = $file;
-                    }
-                }
-            }
-
-            if (is_dir($audioDir)) {
-                $files = scandir($audioDir);
-                foreach ($files as $file) {
-                    if ($file === '.' || $file === '..')
-                        continue;
-                    if (preg_match('/\.(mp3|wav|ogg|m4a|aac|flac)$/i', $file)) {
-                        $mediaList['audio'][] = $file;
-                    }
+            $folder = $_POST['details'] ?? '';
+            $withDetails = is_string($folder) && isset($mediaList[$folder]);
+            $pathsByName = [];
+            foreach (array_keys($mediaList) as $type) {
+                if ($withDetails && $type !== $folder) continue;
+                $directory = $projectFsDir . '/' . $type;
+                if (!is_dir($directory) || is_link($directory)) continue;
+                $pattern = $type === 'img' ? '/\.(jpg|jpeg|png|gif|webp|avif|bmp)$/i' : '/\.(mp3|wav|ogg|m4a|aac|flac)$/i';
+                foreach (scandir($directory) as $name) {
+                    if ($name[0] === '.' || !preg_match($pattern, $name)) continue;
+                    $path = $directory . '/' . $name;
+                    if (is_link($path) || !is_file($path)) continue;
+                    $mediaList[$type][] = $name;
+                    if ($withDetails) $pathsByName[$name] = $path;
                 }
             }
 
             header('Content-Type: application/json');
-            echo json_encode(['status' => 'success', 'media' => $mediaList]);
+            if ($withDetails) {
+                $details = [];
+                foreach ($pathsByName as $filename => $path) {
+                    $stat = @stat($path);
+                    if (!$stat) continue;
+                    $details[] = ['filename' => $filename, 'size' => $stat['size'], 'modifiedAt' => $stat['mtime'] * 1000];
+                }
+                echo json_encode(['status' => 'success', 'details' => $details], JSON_INVALID_UTF8_SUBSTITUTE);
+            } else {
+                echo json_encode(['status' => 'success', 'media' => $mediaList], JSON_INVALID_UTF8_SUBSTITUTE);
+            }
             exit;
         }
 
@@ -994,7 +983,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="field">
                         <label>Global Audio:</label>
                         <div id="globalAudioLayersList" style="display: grid; gap: 8px; min-width: 0; max-width: 100%;"></div>
-                        <button class="btn outline" type="button" id="addGlobalAudioLayerBtn" style="width: auto; margin-top: 8px;">+ Add Global Audio</button>
+                        <div class="layer-add">
+                            <button class="btn outline" type="button" id="addGlobalAudioLayerBtn">+ Add Global Audio</button>
+                            <button class="btn outline" type="button" data-layer-paste="global" aria-label="Paste global audio" disabled>Paste</button>
+                        </div>
                     </div>
                 </div>
 
@@ -1054,7 +1046,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                     <p id="presentationLinkWarnings" role="status" hidden style="display:none;color:var(--danger);"></p>
                     <div class="field">
-                        <label>Narration (Audio):</label>
+                        <div class="layer-heading">
+                            <label for="editAudioName">Narration (Audio):</label>
+                            <button class="btn outline" type="button" data-layer-copy="speech" aria-label="Copy narration" disabled>Copy</button>
+                            <button class="btn outline" type="button" data-layer-paste="speech" aria-label="Paste narration" disabled>Paste</button>
+                        </div>
                         <div style="display: flex; gap: 8px;">
                             <div class="audio-clip-file">
                                 <input type="text" id="editAudioName" placeholder="No file selected" aria-describedby="audioDuration-0">
@@ -1071,11 +1067,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <span id="editAudioVolumeValue" style="min-width: 40px; color: var(--text-muted); font-size: 0.85rem;">100%</span>
                         </div>
                         <div id="audioLayersList" style="display: grid; gap: 8px; margin-top: 10px;"></div>
-                        <button class="btn outline" type="button" id="addAudioLayerBtn" style="width: auto; margin-top: 8px;">+ Add Audio Layer</button>
+                        <div class="layer-add">
+                            <button class="btn outline" type="button" id="addAudioLayerBtn">+ Add Audio Layer</button>
+                            <button class="btn outline" type="button" data-layer-paste="audio" aria-label="Paste audio layer" disabled>Paste Layer</button>
+                        </div>
                     </div>
 
                     <div class="field">
-                        <label>Background:</label>
+                        <div class="layer-heading">
+                            <label for="editBgName">Background:</label>
+                            <button class="btn outline" type="button" data-layer-copy="background" aria-label="Copy background" disabled>Copy</button>
+                            <button class="btn outline" type="button" data-layer-paste="background" aria-label="Paste background" disabled>Paste</button>
+                        </div>
                         <div style="display: flex; gap: 8px;">
                             <input type="text" id="editBgName" placeholder="No file selected" style="flex: 1;">
                             <button class="btn outline" style="width: auto;" onclick="document.getElementById('editBgInput').click()">Upload</button>
@@ -1094,10 +1097,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="field">
                         <label>Foreground Layers:</label>
                         <div id="foregroundLayersList" style="display: grid; gap: 8px;"></div>
-                        <button class="btn outline" type="button" id="addForegroundLayerBtn" style="width: auto; margin-top: 8px;">+ Add Foreground Layer</button>
+                        <div class="layer-add">
+                            <button class="btn outline" type="button" id="addForegroundLayerBtn">+ Add Foreground Layer</button>
+                            <button class="btn outline" type="button" data-layer-paste="foreground" aria-label="Paste foreground layer" disabled>Paste Layer</button>
+                        </div>
                     </div>
                     <div class="field">
-                        <label>Transition:</label>
+                        <div class="layer-heading">
+                            <label for="editTransition">Transition:</label>
+                            <button class="btn outline" type="button" data-layer-copy="transition" aria-label="Copy transition" disabled>Copy</button>
+                            <button class="btn outline" type="button" data-layer-paste="transition" aria-label="Paste transition" disabled>Paste</button>
+                        </div>
                         <select id="editTransition">
                             <option value="fade">Fade (Default)</option>
                             <option value="none">None</option>
@@ -1149,18 +1159,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
     </div>
 
-    <!-- Media Library Modal -->
-    <div id="media-library-modal" style="display: none; position: fixed; inset: 0; background: rgba(10,7,6,0.94); z-index: 2500;">
-        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80%; max-width: 900px; max-height: 80vh; background: var(--panel-bg); border-radius: var(--app-radius-lg); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 20px 40px rgba(0,0,0,0.4);">
-            <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="margin: 0;" id="mediaLibTitle">Server Media Library</h3>
-                <button onclick="document.getElementById('media-library-modal').style.display='none'" style="background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer;">&times;</button>
-            </div>
-            <div id="mediaLibGrid" style="padding: 20px; overflow-y: auto; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; align-content: start; align-items: start;">
-                <!-- Items injected here -->
-            </div>
-        </div>
-    </div>
+    <dialog id="media-library-modal" aria-labelledby="mediaLibTitle"></dialog>
+    <script src="/studio/editor/editor-media-library.js?v=<?php echo time(); ?>"></script>
 
     <!-- Effects Hub Modal -->
     <div id="effects-modal">
@@ -1246,6 +1246,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="/studio/player/foreground-text.js"></script>
     <script src="/studio/editor/foreground-text-editor.js"></script>
     <script src="/studio/editor/interactive-links-editor.js?v=<?php echo time(); ?>"></script>
+    <div id="layerClipboardStatus" role="status" aria-atomic="true"></div>
+    <script src="/studio/editor/editor-clipboard.js?v=<?php echo time(); ?>"></script>
     <script src="/studio/editor/editor-history.js?v=<?php echo time(); ?>"></script>
     <script src="/studio/editor/json-maker-logic.js?v=<?php echo time(); ?>"></script>
     <script src="/studio/editor/editor-layout.js"></script>

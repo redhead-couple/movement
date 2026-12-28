@@ -58,6 +58,18 @@ app.whenReady().then(async () => {
     await loaded();
     const config=()=>maker('MakerAPI.getExportJSON().config');
     assert.equal((await config()).windowSeconds,7);
+    const isOpen=()=>js(editor,"document.getElementById('effects-modal').classList.contains('open')");
+    const confirmations=()=>js(editor,'window.closePrompts.length');
+    await js(editor,`window.closePrompts=[]; window.confirm=message=>{
+        window.closePrompts.push(message);
+        return false;
+    }; closeEffectsHub()`);
+    assert.equal(await isOpen(),false,'opening a new maker without edits closes silently');
+    assert.equal(await confirmations(),0);
+    await js(editor,"openEffectsHub('fg:0')");
+    await until(()=>js(editor,`[...(${hub}?.querySelectorAll('.effect-btn')||[])].some(b=>b.textContent==='Appear & Disappear')`),'reopen menu');
+    await js(editor,`[...${hub}.querySelectorAll('.effect-btn')].find(b=>b.textContent==='Appear & Disappear').click()`);
+    await loaded();
     await maker(`(()=>{
         const preset=document.getElementById('preset');
         preset.value='jump';preset.dispatchEvent(new Event('change'));
@@ -67,14 +79,21 @@ app.whenReady().then(async () => {
     const saved=await config();
     assert.equal(saved.until,6.2);assert.equal(saved.exitStyle,'spin');
     assert.equal(saved.imgSrc,'img/item.png');
+    await js(editor,'closeEffectsHub()');
+    assert.equal(await confirmations(),1,'edited settings require confirmation');
+    assert.equal(await isOpen(),true,'Cancel keeps the maker open');
+    assert.deepEqual(await config(),saved,'Cancel preserves edits');
     await js(editor,`${hub}.getElementById('globalApplyBtn').click()`);
     await until(()=>js(editor,"generateFinalJSON().slides[0].foregroundLayers[0].effect?.engine==='appear'"),'applied');
+    assert.equal(await confirmations(),1,'Apply closes without another prompt');
     assert.deepEqual(await js(editor,"generateFinalJSON().slides[0].foregroundLayers[0].effect.config"),saved);
     await js(editor,"openEffectInHub('fg:0')");
     await loaded();
     assert.deepEqual(await config(),saved);
     assert.equal(await maker("document.getElementById('shadow').checked"),true);
-    await js(editor,'closeEffectsHub(true)');
+    await js(editor,'closeEffectsHub()');
+    assert.equal(await isOpen(),false,'reopening saved settings does not mark them edited');
+    assert.equal(await confirmations(),1);
     assert.deepEqual(errors, []);
     console.log('APPEAR_HUB_OK ' + fixture); app.exit(0);
 }).catch(async error => {

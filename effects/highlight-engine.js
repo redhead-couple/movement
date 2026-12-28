@@ -24,12 +24,124 @@ export function drawingStrokes(items) {
         for (const p of stroke.points.slice(0,480)) {
             if (Array.isArray(p) && p.length>=2) points.push([coordinate(p[0]),coordinate(p[1])]);
         }
-        if (points.length) result.push({
-            tool:stroke.tool, color:inkColor(stroke.color),
-            width:clamp(stroke.width,1,100,6),points
-        });
+        if(!points.length)continue;
+        const item={tool:stroke.tool,color:inkColor(stroke.color),width:clamp(stroke.width,1,100,6),points};
+        if(Number.isFinite(stroke.drawAt))item.drawAt=clamp(stroke.drawAt,0,172800,0);
+        if(Number.isFinite(stroke.drawDuration))item.drawDuration=clamp(stroke.drawDuration,.04,86400,.5);
+        if(Number.isFinite(stroke.autoDuration))item.autoDuration=clamp(stroke.autoDuration,.04,.99,.5);
+        if(Number.isFinite(stroke.slotDuration))item.slotDuration=clamp(stroke.slotDuration,.000001,86400,.5);
+        if(Number.isInteger(stroke.inkOrder)&&stroke.inkOrder>=0&&stroke.inkOrder<120)item.inkOrder=stroke.inkOrder;
+        if(stroke.natural===true)item.natural=true;
+        if(Number.isFinite(stroke.rotation)&&stroke.rotation)item.rotation=clamp(stroke.rotation,-180,180,0);
+        if(['fade','erase'].includes(stroke.finish)){
+            item.finish=stroke.finish;
+            item.linger=clamp(stroke.linger,0,86400,.5);
+        }
+        result.push(item);
     }
     return result;
+}
+
+export function drawingBox(stroke) {
+    let left=1,top=1,right=0,bottom=0;
+    for(const [x,y] of stroke.points){
+        left=Math.min(left,x);right=Math.max(right,x);
+        top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    if(stroke.tool==='underline')top=bottom=stroke.points[0][1];
+    return {x:(left+right)/2,y:(top+bottom)/2,width:right-left,height:bottom-top};
+}
+
+// Once a drawing crosses an eraser, preserve the original ink stack
+// independently of the sequence in which the drawings appear.
+export function drawingInkOrder(strokes){
+    return strokes.map((_,i)=>i).sort((a,b)=>(strokes[a].inkOrder??120)-(strokes[b].inkOrder??120));
+}
+
+// Moving a drawing pins its neighbors to their existing slide times.
+// Dropping onto an occupied start uses that slot, rotating the intervening
+// drawings through the vacated slots without creating simultaneous starts.
+export function moveDrawing(strokes,steps,from,at){
+    const slots=steps.map(s=>s.at);
+    const occupied=slots.findIndex(t=>Math.abs(t-at)<1e-7);
+    const order=strokes.map((_,i)=>i);
+    order.splice(from,1);
+    let to=occupied;
+    if(to===-1){
+        to=order.filter(i=>steps[i].at<at).length;
+        slots.splice(from,1);
+        slots.splice(to,0,at);
+    }
+    order.splice(to,0,from);
+    const crossed=strokes.slice(Math.min(from,to),Math.max(from,to)+1);
+    const keepInk=from!==to&&crossed.some(s=>s.tool==='eraser');
+    const stack=keepInk?drawingInkOrder(strokes):null;
+    const items=order.map((i,j)=>{
+        const s=strokes[i];
+        const item={...s,drawAt:slots[j],slotDuration:s.slotDuration??(steps[i].end-steps[i].at)};
+        if(stack)item.inkOrder=stack.indexOf(i);
+        return item;
+    });
+    return {items,selected:to};
+}
+
+// Explicit starts divide the slide clock into intervals. After a move,
+// fit even a manual duration into its new slot, keeping the requested
+// value for later moves. Legacy drawings retain length-based timing.
+export function drawingSchedule(strokes,weights,delay,duration) {
+    const steps=[],end=delay+duration,n=strokes.length;
+    let conflict=false,first=0,start=delay;
+    const flexibleTime=s=>s.slotDuration!=null ? (s.drawDuration??s.autoDuration??s.slotDuration)
+        : s.drawDuration==null ? s.autoDuration : undefined;
+    const legacyFloor=Math.min(.04,duration/(n||1));
+    const floor=strokes.some(s=>s.slotDuration!=null) ? .000001 :
+        strokes.some(s=>flexibleTime(s)!=null) ? Math.min(.001,legacyFloor) : legacyFloor;
+    while(first<n){
+        let next=first+1;
+        while(next<n&&strokes[next].drawAt==null)next++;
+        const requested=strokes[first].drawAt??start;
+        start=Math.max(start,Math.min(requested,end-(n-first)*floor));
+        if(Math.abs(start-requested)>1e-6)conflict=true;
+        const stop=next===n?end:Math.max(start+(next-first)*floor,Math.min(strokes[next].drawAt,end-(n-next)*floor));
+        if(next<n&&Math.abs(stop-strokes[next].drawAt)>1e-6)conflict=true;
+        let fixed=0,preferred=0,quickCount=0,weight=0,legacyCount=0;
+        for(let i=first;i<next;i++){
+            const s=strokes[i];
+            const preferredTime=flexibleTime(s);
+            if(preferredTime!=null){preferred+=preferredTime;quickCount++;}
+            else if(s.drawDuration!=null)fixed+=s.drawDuration;
+            else {weight+=weights[i];legacyCount++;}
+        }
+        const last=strokes[next-1],span=stop-start;
+        const minimum=legacyCount*legacyFloor+quickCount*floor;
+        // Reserve the final hold and exit without squeezing a short
+        // automatic stroke to a dot. Legacy sequences keep the old reserve.
+        const free=Math.max(0,span-fixed);
+        const drawingRoom=Math.max(minimum,Math.min(free/2,preferred));
+        const reserve=last.finish&&next===n?Math.min(last.linger+.5,Math.max(0,free-drawingRoom)):0;
+        const room=span-reserve;
+        const scale=fixed?Math.min(1,Math.max(0,room-minimum)/fixed):1;
+        if(scale<1-1e-6)conflict=true;
+        const available=room-fixed*scale;
+        const legacyMinimum=Math.min(legacyCount*legacyFloor,Math.max(0,available-quickCount*floor));
+        const quickTime=Math.min(preferred,Math.max(0,available-legacyMinimum));
+        const quickScale=preferred?quickTime/preferred:1;
+        let at=start;
+        for(let i=first;i<next;i++){
+            const s=strokes[i];
+            const preferredTime=flexibleTime(s);
+            const length=preferredTime!=null?preferredTime*quickScale:
+                s.drawDuration!=null?s.drawDuration*scale:(available-quickTime)*weights[i]/weight;
+            let done=Math.min(stop,at+length);
+            if(s.finish&&s.slotDuration!=null)done=Math.min(done,end-Math.min(.04,(end-at)/2));
+            const exitStart=s.finish?Math.max(done,Math.min(done+s.linger,end-.5)):end;
+            if(s.finish&&s.slotDuration==null&&end-done<.04-1e-6)conflict=true;
+            steps.push({at,end:done,exitStart,exitEnd:Math.min(end,exitStart+.5)});
+            at=done;
+        }
+        first=next;start=stop;
+    }
+    return {steps,conflict};
 }
 
 function strokeGeometry(s,w,h) {
@@ -68,13 +180,24 @@ function strokeGeometry(s,w,h) {
         default:
             // Light corner smoothing for handwriting without shifting the endpoints.
             if (pts.length>2) {
-                const smooth=[first];
-                for (let i=1;i<pts.length-1;i++) {
-                    const a=pts[i-1],b=pts[i],c=pts[i+1];
-                    smooth.push([(a[0]+6*b[0]+c[0])/8,(a[1]+6*b[1]+c[1])/8]);
+                let line=pts;
+                for(let pass=0;pass<(s.natural?2:1);pass++){
+                    const smooth=[first],k=s.natural?2:6;
+                    for(let i=1;i<line.length-1;i++){
+                        const a=line[i-1],b=line[i],c=line[i+1];
+                        smooth.push([(a[0]+k*b[0]+c[0])/(k+2),(a[1]+k*b[1]+c[1])/(k+2)]);
+                    }
+                    smooth.push(last);line=smooth;
                 }
-                smooth.push(last); paths=[smooth];
+                paths=[line];
             }
+    }
+    if(s.rotation){
+        const box=drawingBox(s),cx=box.x*w,cy=box.y*h;
+        const angle=s.rotation*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+        paths=paths.map(line=>line.map(([x,y])=>[
+            cx+(x-cx)*cos-(y-cy)*sin,cy+(x-cx)*sin+(y-cy)*cos
+        ]));
     }
     let length=0;
     const segments=[];
@@ -92,7 +215,7 @@ function strokeGeometry(s,w,h) {
             a=c; b=d;
         }
     }
-    return {tool:s.tool,color:s.color,width,length,segments,path,first,mirror:(x+u)/2>w*.81,
+    return {tool:s.tool,color:s.color,width,length,segments,path,first:paths[0][0],natural:s.natural,finish:s.finish,mirror:(x+u)/2>w*.81,
         weight:Math.max(40*unit,length)+25*unit};
 }
 
@@ -133,11 +256,34 @@ function handSprite() {
     return canvas;
 }
 
+function drawInstrument(g,name,color) {
+    g.rotate(-.65);
+    g.lineWidth=1.6;g.strokeStyle='#263349';
+    function shape(d,fill){
+        const p=new Path2D(d);g.fillStyle=fill;g.fill(p);g.stroke(p);
+    }
+    if(name==='marker'){
+        shape('M0 0L16 -8H32V8H16Z',color);
+        shape('M24 -12H126Q134 -12 134 0T126 12H24Z','#e7edf4');
+        shape('M95 -12H126Q134 -12 134 0T126 12H95Z',color);
+    } else if(name==='chalk'){
+        shape('M0 -4L6 -10H76L80 -7V7L73 10H6L0 5Z',color);
+        g.fillStyle='#ffffff85';g.fillRect(8,-7,65,4);
+    } else {
+        shape('M0 0L24 -9H146Q158 0 146 9H24Z','#ffca55');
+        shape('M0 0L24 -9V9Z','#ffe7bd');
+        shape('M0 0L9 -3V3Z','#30384a');
+        shape('M127 -9H146Q158 0 146 9H127Z','#ef8487');
+        g.fillStyle='#d79029';g.fillRect(25,3,100,4);
+    }
+}
+
 export function mount(canvas,ctx,config) {
     const preview=config.drawingPreview===true;
     const image=createEffectImage(config,config.imgSrc);
     let bg,ink,pen,hand,alive=true,ready=false,frame=null;
-    let shapes=[],weight=0,completed=0,duration=5,delay=0,showHand=false;
+    let shapes=[],completed=0,duration=5,delay=0,instrument='none',scheduleInfo={steps:[]},dynamic=false;
+    let inkOrder=[],layered=false;
     let epoch=null,hiddenAt=null,previous=-Infinity,lastTime=-1;
     let pending=config,position=preview?Infinity:0;
 
@@ -147,21 +293,23 @@ export function mount(canvas,ctx,config) {
         if (!ready) return;
         duration=plannerEffectDuration(cfg) || clamp(cfg.duration,.1,86400,5);
         delay=clamp(cfg.startDelay,0,86400,0);
-        showHand=cfg.showHand===true;
-        if (showHand && !hand) hand=handSprite();
+        instrument=['pencil','marker','chalk','hand','none'].includes(cfg.instrument)?cfg.instrument:cfg.showHand?'hand':'none';
+        if(instrument==='hand'&&!hand)hand=handSprite();
         const strokes=drawingStrokes(cfg.strokes);
         shapes=strokes.map(s=>strokeGeometry(s,canvas.width,canvas.height));
-        weight=0;
-        for (const shape of shapes) { shape.at=weight; weight+=shape.weight; }
+        scheduleInfo=drawingSchedule(strokes,shapes.map(s=>s.weight),delay,duration);
+        dynamic=strokes.some(s=>s.finish);
+        inkOrder=drawingInkOrder(strokes);
+        layered=inkOrder.some((i,j)=>i!==j);
         completed=0;
         pen.clearRect(0,0,canvas.width,canvas.height);
     }
 
-    function drawStroke(g,s,fraction,withHand=false) {
+    function drawStroke(g,s,fraction,withHand=false,opacity=1) {
         if (fraction<=0) return;
         g.save();
         g.globalCompositeOperation=s.tool==='eraser'?'destination-out':'source-over';
-        g.globalAlpha=s.tool==='marker' ? .42 : 1;
+        g.globalAlpha=opacity*(s.tool==='marker' ? .42:1);
         g.lineWidth=s.width;
         g.lineJoin='round'; g.lineCap='round';
         g.strokeStyle=g.fillStyle=s.color;
@@ -171,7 +319,8 @@ export function mount(canvas,ctx,config) {
         } else if (fraction>=1 && !withHand) {
             g.stroke(s.path);
         } else {
-            const distance=fraction*s.length;
+            const progress=s.natural?fraction-.65*Math.sin(2*Math.PI*fraction)/(2*Math.PI):fraction;
+            const distance=progress*s.length;
             g.beginPath();
             for (const part of s.segments) {
                 if (part.move) g.moveTo(part.x,part.y);
@@ -183,7 +332,11 @@ export function mount(canvas,ctx,config) {
             g.stroke();
         }
         g.restore();
-        if (withHand) {
+        if(withHand)return {s,x,y};
+    }
+    function drawTip(g,tip){
+        if(tip){
+            const {s,x,y}=tip;
             const scale=Math.min(canvas.width,canvas.height)/800;
             g.save(); g.translate(x,y);
             if (s.tool==='eraser') {
@@ -192,31 +345,53 @@ export function mount(canvas,ctx,config) {
                 g.strokeStyle='#fff';g.lineWidth=scale;g.stroke();
             } else {
                 g.scale(s.mirror?-scale:scale,scale);
-                g.drawImage(hand,-4,-68,220,200);
+                if(instrument==='hand')g.drawImage(hand,-4,-68,220,200);
+                else drawInstrument(g,instrument,s.color);
             }
             g.restore();
         }
     }
 
-    // Only the current stroke changes. Cache finished strokes separately from
-    // the photo, so an eraser can never remove pixels from the source image.
+    // Cache finished permanent strokes separately from the photo. An
+    // eraser can never remove pixels from the source image.
     function paint(seconds) {
         position=seconds;
         if (!alive || !ready) return;
-        const elapsed=Math.max(0,seconds-delay);
-        const target=seconds>=duration+delay?weight:weight*elapsed/duration;
-        if (completed && shapes[completed-1].at+shapes[completed-1].weight>target) {
-            pen.clearRect(0,0,canvas.width,canvas.height);
-            completed=0;
-        }
-        while (completed<shapes.length && shapes[completed].at+shapes[completed].weight<=target) {
-            drawStroke(pen,shapes[completed++],1);
-        }
+        const edit=seconds===Infinity&&preview;
+        const steps=scheduleInfo.steps;
         ctx.save();
         ctx.clearRect(0,0,canvas.width,canvas.height);
-        ctx.drawImage(ink,0,0);
-        const active=shapes[completed];
-        if (active) drawStroke(ctx,active,(target-active.at)/active.weight,showHand);
+        // Keep the original fast path for permanent ink. When strokes leave,
+        // recompose cached paths in their original order, including erasers.
+        const complete=!dynamic&&seconds>=steps.at(-1)?.end;
+        if((layered||dynamic)&&!edit&&!complete){
+            let tip;
+            for(const i of inkOrder){
+                const s=shapes[i],t=steps[i];
+                if(seconds<t.at)continue;
+                const drawing=seconds<t.end;
+                let fraction=drawing?(seconds-t.at)/(t.end-t.at):1,opacity=1;
+                if(s.finish&&seconds>=t.exitStart){
+                    if(seconds>=t.exitEnd)continue;
+                    const left=(t.exitEnd-seconds)/(t.exitEnd-t.exitStart);
+                    if(s.finish==='fade')opacity=left;
+                    else fraction=left;
+                }
+                tip=drawStroke(ctx,s,fraction,drawing&&instrument!=='none',opacity)||tip;
+            }
+            drawTip(ctx,tip);
+        } else {
+            if(completed&&steps[completed-1].end>seconds){
+                pen.clearRect(0,0,canvas.width,canvas.height);
+                completed=0;
+            }
+            while(completed<shapes.length&&steps[completed].end<=seconds){
+                drawStroke(pen,shapes[inkOrder[completed++]],1);
+            }
+            ctx.drawImage(ink,0,0);
+            const active=shapes[completed],t=steps[completed];
+            if(active&&seconds>=t.at)drawTip(ctx,drawStroke(ctx,active,(seconds-t.at)/(t.end-t.at),instrument!=='none'));
+        }
         ctx.globalCompositeOperation='destination-over';
         ctx.drawImage(bg,0,0);
         ctx.restore();
@@ -284,6 +459,26 @@ export function mount(canvas,ctx,config) {
     if (preview) {
         stop.update=update;
         stop.paint=paint;
+        stop.schedule=()=>scheduleInfo;
+        // Transform just the selected path during a drag. Committing or
+        // cancelling rebuilds the schedule once, using the saved geometry.
+        stop.transform=(index,stroke)=>{
+            if(!alive||!ready||!shapes[index])return;
+            shapes[index]=strokeGeometry(stroke,canvas.width,canvas.height);
+            completed=0;
+            pen.clearRect(0,0,canvas.width,canvas.height);
+            paint(Infinity);
+        };
+        stop.hit=(x,y,pad)=>{
+            pen.lineCap='round';pen.lineJoin='round';
+            for(let j=inkOrder.length-1;j>=0;j--){
+                const i=inkOrder[j];
+                const s=shapes[i];
+                pen.lineWidth=s.width+2*pad;
+                if(pen.isPointInStroke(s.path,x,y)||(!s.length&&Math.hypot(x-s.first[0],y-s.first[1])<=pen.lineWidth/2))return i;
+            }
+            return -1;
+        };
         // The editor keeps immutable, completed strokes while dragging.
         stop.draft=stroke=>{
             if (!alive || !ready) return;

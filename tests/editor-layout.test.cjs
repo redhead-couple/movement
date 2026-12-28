@@ -45,6 +45,10 @@ test('online and offline editors share collapsible Project Settings and toolbar 
     );
     assert.match(editor, /src="\/studio\/editor\/editor-layout\.js"/);
     assert.match(editor, /src="\/studio\/editor\/editor-history\.js/);
+    assert.match(editor, /src="\/studio\/editor\/editor-clipboard\.js/);
+    for (const type of ['background','speech','transition','foreground','audio','global']) {
+      assert.match(editor, new RegExp('data-layer-paste="' + type + '"[^>]+disabled'));
+    }
   }
 
   assert.match(

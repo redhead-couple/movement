@@ -52,7 +52,7 @@ test('foreground effects must each paint before the incoming slide is ready', as
     hasCompositionText: () => false, $: () => null,
   };
   vm.createContext(sandbox);
-  for (const name of ['createSlidePlaybackClock', 'observeCanvasFirstPaint', 'waitForEffectReady', 'setVisual']) {
+  for (const name of ['safeModuleSlug', 'effectEngineSlug', 'isTopCursor', 'createSlidePlaybackClock', 'observeCanvasFirstPaint', 'waitForEffectReady', 'setVisual']) {
     vm.runInContext(runtimeFunction(name), sandbox);
   }
   const layer = { appendChild() {} };

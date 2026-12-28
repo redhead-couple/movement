@@ -93,6 +93,9 @@ app.whenReady().then(async()=>{
     await js(library,`movementDesktop.openProjectEditor(${JSON.stringify(workspace.id)},'layers')`);
     const editor = await find('/studio/editor/json-maker.html');
     await checkStack(editor,'.preview-box canvas.preview-fg-layer','editor');
+    const speech = require('./cursor-speech.cjs')().toString('base64');
+    await js(editor,`window.savedTracks = window.getMakerAudioTracks;
+        window.getMakerAudioTracks = () => [{key:0,url:'data:audio/wav;base64,${speech}'}]; void 0`);
     await js(editor,"openEffectInHub('fg:1')");
     await until(()=>js(editor,`(() => {
         const maker = document.getElementById('effects-iframe')?.contentDocument?.getElementById('toolFrame')?.contentWindow;
@@ -101,7 +104,68 @@ app.whenReady().then(async()=>{
             && maker.document.getElementById('backgroundCamera').hidden
             && maker.MakerAPI.getExportJSON().config.imgSrc==='img/yellow.png';
     })()`),'maker uses the slide reference without exporting it');
-    await js(editor,'closeEffectsHub(true)');
+    // Exercise real pointer events through both desktop frames, including
+    // repeated images of the same pose and Shift-click in either direction.
+    const makerTest = code=>js(editor,`(()=>{
+        const hub=document.getElementById('effects-iframe');
+        const inner=hub.contentDocument.getElementById('toolFrame');
+        const doc=inner.contentDocument, strip=doc.getElementById('framesList');
+        const items=[...strip.querySelectorAll('.img-item')];
+        ${code}
+    })()`);
+    await until(()=>makerTest("return doc.getElementById('speechAudio').readyState > 0"),'speech loaded');
+    await wait(500); // Longer than the saved 0.3 s start delay.
+    assert.ok(await makerTest(`
+        const audio=doc.getElementById('speechAudio');
+        return audio.paused && audio.currentTime===0 && doc.getElementById('scrub').value==='0'
+            && doc.getElementById('runBtn').textContent.includes('Play Animation')
+            && !doc.getElementById('sprite').hidden;
+    `),'Edit opens on the starting pose with narration paused');
+    await makerTest("doc.getElementById('runBtn').click()");
+    await until(()=>makerTest("return Number(doc.getElementById('scrub').value)>0 && !doc.getElementById('speechAudio').paused"),'Play starts animation and speech');
+    await makerTest("doc.getElementById('runBtn').click()");
+    await js(editor,'window.getMakerAudioTracks=window.savedTracks; delete window.savedTracks');
+    const changed=()=>js(editor,"document.getElementById('effects-iframe').contentWindow.hasUnsavedEffectChanges()");
+    assert.equal(await changed(),false,'previewing animation and speech does not edit the effect');
+    await makerTest(`
+        const copies=doc.getElementById('copyCount');
+        copies.value='4';copies.dispatchEvent(new inner.contentWindow.Event('input',{bubbles:true}));
+        doc.getElementById('duplicate').click();
+    `);
+    assert.equal(await changed(),true,'a button-only edit changes the saved frame sequence');
+    await makerTest("doc.getElementById('undo').click()");
+    assert.equal(await changed(),false,'undoing all changes restores the initial effect');
+    await makerTest("doc.getElementById('redo').click()");
+    assert.equal(await changed(),true,'redo restores the unsaved change');
+    await wait(350);
+    const framePoint=i=>makerTest(`
+        const item=items[${i}], r=item.getBoundingClientRect(), a=hub.getBoundingClientRect(), b=inner.getBoundingClientRect();
+        return {x:Math.round(a.x+b.x+r.x+r.width/2),y:Math.round(a.y+b.y+r.y+r.height/2)};`);
+    const pick=async(i,key,dx=0)=>{
+        const {x,y}=await framePoint(i);
+        const send=async(type,offset,modifiers)=>{
+            editor.webContents.sendInputEvent({type,x:x+offset,y,button:'left',clickCount:1,modifiers});
+            await wait(50);
+        };
+        const keys=key?[key]:[];
+        await send('mouseMove',0,keys);
+        await send('mouseDown',0,keys);
+        if(dx)await send('mouseMove',dx,[...keys,'leftButtonDown']);
+        await send('mouseUp',dx,[]);
+        return makerTest(`return items.flatMap((item,i)=>{
+            const badge=inner.contentWindow.getComputedStyle(item,'::before');
+            return item.getAttribute('aria-pressed')==='true'&&badge.content.includes('✓')&&item.draggable?[i]:[];
+        });`);
+    };
+    assert.deepEqual(await pick(1),[1],'single selection has a check mark');
+    assert.deepEqual(await pick(3,'shift',6),[1,2,3],'small movement must not start a drag');
+    assert.deepEqual(await pick(2,'control',8),[1,3],'Ctrl-click toggles once even with movement');
+    assert.deepEqual(await pick(4),[4],'plain click resets the selection');
+    assert.deepEqual(await pick(1,'shift',-6),[1,2,3,4],'reverse range with an early Shift release');
+    await js(editor,`window.discardPrompts=0;window.confirm=()=>{window.discardPrompts++;return true;};
+        closeEffectsHub()`);
+    assert.equal(await js(editor,'window.discardPrompts'),1);
+    assert.equal(await js(editor,"document.getElementById('effects-modal').classList.contains('open')"),false);
     await js(editor,'openPlaybackModal({startSlide:0,autoPlay:1})');
     await checkStack(editor,'canvas.layer-fg','preview');
     await js(editor,'closePlaybackModal()');

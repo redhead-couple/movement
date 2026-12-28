@@ -146,6 +146,8 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/editor/json-maker.html',
   'studio/editor/editor-layout.css',
   'studio/editor/editor-layout.js',
+  'studio/editor/editor-clipboard.js',
+  'studio/editor/editor-media-library.js',
   'studio/editor/editor-history.js',
   'studio/editor/json-maker-logic.js',
   'studio/editor/interactive-links-editor.js',
@@ -157,6 +159,12 @@ const ROOT_APP_RESOURCES = new Set([
   'studio/maker/voice-packs.js',
   'studio/maker/image-import.js',
   'studio/maker/transform-preview.js',
+  'studio/maker/layer-preview.js',
+  'studio/maker/precision-magnifier.js',
+  'studio/maker/canvas-zoom.js',
+  'studio/maker/speech-preview.js',
+  'studio/maker/timeline-zoom.js',
+  'studio/maker/layer-timeline.js',
   'studio/maker/zoom-preview.js',
   'studio/maker/morph-match.js',
   'studio/maker/morph-faces.js',
@@ -633,17 +641,29 @@ function registerIpcHandlers() {
     return workspaceService.deleteTrashedProject(safeWorkspaceId, safeTrashId);
   });
 
-  ipcMain.handle('project:export-portable', async (event, workspaceId, projectId) => {
+  ipcMain.handle('project:export-portable', async (event, workspaceId, projectId, format) => {
     assertTrustedIpcSender(event);
+    const website = format === 'website';
     const safeWorkspaceId = String(workspaceId || '');
     const safeProjectId = String(projectId || '');
-    workspaceService.loadProjectFlow(safeWorkspaceId, safeProjectId);
+    const preview = workspaceService.previewPortableProject(safeWorkspaceId, safeProjectId);
     const owner = BrowserWindow.fromWebContents(event.sender);
+    const title = website ? 'Export for Website' : 'Export Portable Slideshow';
+    if (preview.show) {
+      const prompt = {
+        title, type: preview.warning ? 'warning' : 'info',
+        message: preview.warning ? 'Some languages are unavailable' : 'Review ZIP languages',
+        detail: preview.detail, buttons: [preview.warning ? 'Export available languages' : 'Export ZIP', 'Cancel'],
+        defaultId: preview.warning ? 1 : 0, cancelId: 1, noLink: true
+      };
+      const answer = owner ? await dialog.showMessageBox(owner, prompt) : await dialog.showMessageBox(prompt);
+      if (answer.response !== 0) return { cancelled: true };
+    }
     const options = {
-      title: 'Export Portable Slideshow',
-      buttonLabel: 'Export',
-      defaultPath: path.join(app.getPath('downloads'), `${safeProjectId}.zip`),
-      filters: [{ name: 'Portable slideshow ZIP', extensions: ['zip'] }]
+      title,
+      buttonLabel: preview.show ? 'Export' : 'Export original only',
+      defaultPath: path.join(app.getPath('downloads'), safeProjectId + (website ? '-website.zip' : '.zip')),
+      filters: [{ name: website ? 'Website ZIP' : 'Portable slideshow ZIP', extensions: ['zip'] }]
     };
     const selection = owner
       ? await dialog.showSaveDialog(owner, options)
@@ -652,7 +672,8 @@ function registerIpcHandlers() {
     return workspaceService.exportPortableProject(
       safeWorkspaceId,
       safeProjectId,
-      selection.filePath
+      selection.filePath,
+      { website, expectedRevision: preview.revision }
     );
   });
 
@@ -714,12 +735,13 @@ function registerIpcHandlers() {
     return workspaceService.storeVoiceClip(workspaceId, projectId, bytes);
   });
 
-  ipcMain.handle('project:list-media', (event, workspaceId, projectId, type) => {
+  ipcMain.handle('project:list-media', (event, workspaceId, projectId, type, details) => {
     assertTrustedIpcSender(event);
     return workspaceService.listProjectMedia(
       String(workspaceId || ''),
       String(projectId || ''),
-      String(type || '')
+      String(type || ''),
+      details === true
     );
   });
 

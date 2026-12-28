@@ -279,6 +279,9 @@
           <button class="card-action export-action" type="button" data-project-action="export">
             Export portable ZIP
           </button>
+          <button class="card-action" type="button" data-project-action="website" title="Save a static player, language links and embed codes locally">
+            Export for Website
+          </button>
           <button class="card-action copy-action" type="button" data-project-action="copy">
             Copy to edit
           </button>
@@ -298,6 +301,17 @@
       </div>
     </article>
   </template>
+
+  <dialog class="app-dialog" id="website-export-dialog" aria-labelledby="website-export-title">
+    <div class="recovery-dialog-content">
+      <div class="dialog-kicker">Local ZIP · Nothing uploaded</div>
+      <h2 id="website-export-title">Website package ready</h2>
+      <p class="dialog-copy" id="website-export-summary"></p>
+      <p class="dialog-copy">Extract the ZIP and open <strong>embed.html</strong> to preview each language and copy its link or iframe code.</p>
+      <p class="dialog-copy">For future updates, replace the exported files at the same web address.</p>
+      <div class="dialog-actions"><button class="button button-primary" type="button" data-close-dialog>Done</button></div>
+    </div>
+  </dialog>
 
   <dialog class="app-dialog recovery-dialog" id="backups-dialog" aria-labelledby="backups-title">
     <div class="recovery-dialog-content">

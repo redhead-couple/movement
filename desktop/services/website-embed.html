@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Website links and embeds · Movement</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ef;color:#163d36;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1210px,94%);margin:0 auto;padding:30px 0 50px}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #c5d7cf;padding-bottom:18px}
+header strong{font-size:15px;letter-spacing:.05em}
+header span{font-size:13px;border-radius:20px;background:#dcece3;padding:5px 12px}
+h1{font-size:clamp(24px,3vw,36px);line-height:1.2;margin:24px 0;overflow-wrap:anywhere}
+h2{font-size:18px;margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(340px,1fr);gap:22px;align-items:start}
+section{background:#fffefa;border:1px solid #d3dfd7;border-radius:16px;padding:20px;min-width:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+label{font-size:14px;font-weight:650}
+button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid #a6bdb3;background:white;color:#143e36;padding:9px 11px;max-width:100%}
+select{min-width:130px}
+button{font-size:14px;font-weight:650;cursor:pointer;background:#145e50;color:white;border-color:#145e50}
+button:hover{background:#0b473c}
+button:disabled{opacity:.5;cursor:default}
+input,textarea{width:100%;font:14px/1.5 ui-monospace,Consolas,monospace;margin:6px 0;direction:ltr}
+textarea{resize:vertical;display:block;background:#f3f7f4;overflow-wrap:anywhere}
+iframe{display:block;width:100%;aspect-ratio:16/11;min-height:350px;border:0;border-radius:10px;background:#101815;margin:16px 0}
+a{color:#116455;font-weight:600}
+p{font-size:14px;color:#45665f;margin:8px 0}
+.item{border-top:1px solid #d9e4dd;margin-top:15px;padding-top:15px}
+#message{font-weight:600;min-height:1.5em;color:#115a4c}
+#warning{color:#8e4107}
+code{font:14px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:880px){.layout{grid-template-columns:1fr}main{max-width:680px;padding-top:15px}section{padding:14px}iframe{min-height:310px}}
+</style>
+</head>
+<body>
+<main>
+  <header><strong>Movement / Website export</strong><span id="count"></span></header>
+  <h1 dir="auto" id="title"></h1>
+  <div class="layout">
+    <section>
+      <div class="bar"><h2>Preview</h2><select id="language" aria-label="Language for link and iframe"></select></div>
+      <iframe allowfullscreen title="Slideshow preview" id="preview"></iframe>
+      <a id="open" target="_blank" rel="noopener">Open standalone player ↗</a>
+      <p>This menu builds your link and iframe. Viewers see the slideshow without a language menu. Set <code>?lang=</code> in the player URL to choose a language. A missing or unavailable language uses the project default.</p>
+      <p id="warning" hidden></p>
+    </section>
+    <section>
+      <h2>Use on your website</h2>
+      <p>Keep the exported folder together. Set its future address below. The preview always uses the files beside this page.</p>
+      <label for="base">Folder on your website</label>
+      <input id="base" autocomplete="off" spellcheck="false">
+      <p>Use a path like <code>/lessons/addition/</code> or the full HTTPS address for a shareable link.</p>
+      <div class="item">
+        <div class="bar"><label for="link">Direct link</label><button id="copy-link">Copy link</button></div>
+        <textarea rows="2" id="link" readonly></textarea>
+      </div>
+      <div class="item">
+        <div class="bar"><label for="embed">HTML iframe</label><button id="copy-embed">Copy iframe</button></div>
+        <textarea rows="5" id="embed" readonly></textarea>
+      </div>
+      <p id="message" role="status"></p>
+    </section>
+  </div>
+  <section class="item">
+    <h2>Updating a lesson</h2>
+    <p>Export again and replace the files in the same website folder to keep your links. Keep <code>index.html</code> and its media together. <code>links.json</code> lists the relative links for your site. This guide is optional on the server.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const config = /* WEBSITE_CONFIG */;
+  const $ = id => document.getElementById(id);
+  const {links, title, folder, omitted} = config;
+  $('title').textContent = title;
+  const codes = Object.keys(links.languages);
+  $('count').textContent = codes.length > 1 ? codes.length + ' languages' : 'Original language';
+  if (omitted.length) {
+    $('warning').hidden = false;
+    $('warning').textContent = 'Incomplete versions skipped · ' + omitted.join(', ') + '. Check these languages in the original project.';
+  }
+  const select = $('language');
+  const names = new Intl.DisplayNames('en', {type:'language'});
+  select.add(new Option('Project default', ''));
+  for (const code of codes) select.add(new Option(names.of(code) + (code === links.original ? ' · Original' : ''), code));
+  const hosted = /^https?:$/.test(location.protocol);
+  $('base').value = hosted ? new URL('.', location.href).href : '/lessons/' + folder + '/';
+  const file = () => links.languages[select.value] || links.automatic;
+  const escape = str => str.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  function refresh() {
+    const input = $('base').value.trim();
+    let address = '';
+    try {
+      const relative = /^\/(?!\/)/.test(input);
+      const url = new URL(input, relative ? 'https://example.invalid/' : undefined);
+      if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.search || url.hash || /[\\<>"]/.test(input)) throw Error();
+      if (!url.pathname.endsWith('/')) url.pathname += '/';
+      if (url.pathname.startsWith('//')) throw Error();
+      address = (relative ? url.pathname : url.href) + file();
+    } catch {}
+    $('base').setAttribute('aria-invalid', String(!address));
+    $('link').value = address;
+    $('embed').value = address ? '<iframe src="' + escape(address) + '" title="' + escape(title) + '" style="display:block;width:100%;aspect-ratio:16/11;min-height:350px;border:0" loading="lazy" allowfullscreen></iframe>' : '';
+    $('copy-link').disabled = $('copy-embed').disabled = !address;
+    $('message').textContent = !address ? 'Enter a folder path or an HTTP(S) address without a query or fragment.' :
+      address.startsWith('/') ? 'This path works on your own site once the lesson is hosted.' : 'Use this address after hosting the files.';
+  }
+  function preview() {
+    $('preview').src = $('open').href = file();
+    refresh();
+  }
+  async function copy(id) {
+    const field = $(id);
+    if (!field.value) return;
+    let copied = false;
+    try { await navigator.clipboard.writeText(field.value); copied = true; }
+    catch { field.select(); try { copied = document.execCommand('copy'); } catch {} }
+    $('message').textContent = copied ? (id === 'link' ? 'Link copied.' : 'Iframe copied.') : 'Press Ctrl+C or Command+C to copy the selected text.';
+  }
+  select.onchange = preview;
+  $('base').oninput = refresh;
+  $('copy-link').onclick = () => copy('link');
+  $('copy-embed').onclick = () => copy('embed');
+  preview();
+})();
+</script>
+</body>
+</html>

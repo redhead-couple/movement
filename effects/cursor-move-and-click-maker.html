@@ -10,7 +10,14 @@
         *{box-sizing:border-box}
         [hidden]{display:none!important}
         body{grid-template-columns:clamp(266px,27vw,320px) minmax(0,1fr);background:#0b1322;font:14px "Segoe UI",sans-serif}
-        .sidebar{background:#142034;padding:14px;gap:10px;scrollbar-color:#445773 transparent;scrollbar-width:thin}
+        .sidebar{--header:42px;background:#142034;padding:0;gap:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:var(--header);scrollbar-color:#58708f transparent;scrollbar-width:thin}
+        .sidebar>*{flex:none}
+        .sidebar header{position:sticky;top:0;z-index:5;display:flex;align-items:center;height:var(--header);background:#142034;padding:0 10px}
+        .sidebar h2{padding-left:4px}
+        #backToTiming{padding:5px 8px;background:#15434b;border-color:#348589;color:#a4fff1}
+        #backToTiming:hover{background:#1b565f}
+        #backToTiming:not([hidden])+h2{display:none}
+        #settings{display:flex;flex-direction:column;gap:10px;padding:12px 14px}
         h2,h3,p{margin:0}
         h2{font-size:19px}
         h3,summary{font-size:14px;font-weight:650}
@@ -27,8 +34,7 @@
         button.run{background:#2563eb;min-width:78px}
         button.run:hover:not(:disabled){background:#3475ff}
         :focus-visible{outline:2px solid #75f8ef;outline-offset:2px}
-        .phase{display:flex;align-items:center;gap:8px}
-        .phase:before{content:'';height:10px;width:10px;border-radius:50%;background:var(--tone)}
+        #eventTime,#clock{font-variant-numeric:tabular-nums}
         label{display:flex;align-items:center;gap:6px;margin:9px 0 5px;font-size:13px}
         label.check{justify-content:flex-start;cursor:pointer}
         input{accent-color:#36d5c3}
@@ -36,17 +42,26 @@
         select,.space{margin-top:9px}
         output{color:#78eadd;font-size:13px;font-variant-numeric:tabular-nums}
         p,small{font-size:12px;color:#b6c6db;line-height:1.45}
-        main{display:flex;flex-direction:column;padding:14px 18px;gap:12px;min-width:0}
+        main{display:flex;flex-direction:column;padding:14px 18px;gap:12px;min-width:0;min-height:0}
         main button{width:auto}
         .bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 
-        #stage{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;border-radius:10px;min-height:100px;touch-action:none;user-select:none}
-        #surface{position:relative;flex:none;background:repeating-conic-gradient(#243147 0 25%,#1d283a 0 50%) 0 0/22px 22px;outline:1px solid #405069}
+        #stage{background:radial-gradient(#22344d 1px,transparent 1px) 0 0 / 16px 16px,#070f1c;flex:1;overflow:clip;contain:size;border-radius:10px;min-height:100px;touch-action:none;user-select:none}
+        #stage.can-pan,#stage.can-pan *{cursor:grab!important}
+        #stage.panning,#stage.panning *{cursor:grabbing!important}
+        #viewBar{gap:7px 12px}
+        #viewZoom{display:flex;align-items:center;gap:4px}
+        #viewZoom button{font-size:12px;padding:5px 8px}
+        #viewZoom output{min-width:39px;font-size:12px;margin:0}
+        #viewBar .check{margin:0}
+        #viewHelp{margin-right:auto}
+        @media(max-width:1000px){#viewHelp{order:3;flex-basis:100%}}
+        #surface{position:relative;isolation:isolate;flex:none;background:repeating-conic-gradient(#243147 0 25%,#1d283a 0 50%) 0 0/22px 22px;outline:1px solid #405069}
         #cvs{max-width:none;max-height:none;width:100%;height:100%;position:absolute;inset:0;display:block;box-shadow:none;pointer-events:none;object-fit:contain}
 
         #surface {touch-action:none;cursor:crosshair}
         #cvs {pointer-events:auto}
-        #path,#pins{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+        #path,#pins{z-index:2147483647;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
         #path path {stroke:#e2f8ff;stroke-width:2;fill:none;stroke-dasharray:5 5;filter:drop-shadow(0 1px 2px #101826)}
         #pins button {pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;
             background:#132441;color:white;border:2px solid white;box-shadow:0 2px 5px #0007;cursor:grab;padding:0}
@@ -54,42 +69,156 @@
         #pins #startMarker{background:#285dc1}
         #pins button.drop{border-radius:7px;background:#9253ce}
         #surface.recording{outline:3px solid #ff536c;cursor:default}
+        #surface.aiming,#surface.aiming *{cursor:none!important}
+        #path #activePath{stroke:#ffd166;stroke-width:3;stroke-dasharray:none}
+        #surface.path-mode{cursor:default}
+        #surface.path-mode #pins button:not(.bend){cursor:pointer}
+        #surface.path-mode #pins .bend{width:19px;height:19px;z-index:4;box-shadow:0 0 0 2px #fff,0 2px 7px #07152a}
+        #precisionSettings{justify-content:space-between}
+        #precisionSettings label,#precisionZoom{margin:0}
+        #precisionZoom{width:62px;padding:4px 6px}
         #record{color:#ffadbb;border-color:#854055}
         #record.live{background:#be2947;color:white}
         #clear{color:#ffafbb}
         #recordTime{font-variant-numeric:tabular-nums}
-        #edit{margin-left:auto}
-        #order{display:flex;overflow-x:auto;gap:4px;margin:9px 0 0;padding-bottom:3px;scrollbar-width:thin}
-        #order button{min-width:31px;width:auto;padding:6px}
-        #count{font-size:12px;color:#78eadd}
+        .editModes{margin-left:auto;display:flex;gap:5px}
+        #editPath[aria-pressed=true]{background:#47351b;color:#ffe298;border-color:#ffd166}
+        #count{color:#98b0cb;font-size:12px}
+        #timing.group{margin:0 10px;padding:11px;border-color:#405674}
+        #timing .row{justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+        #timing label{font-size:12px;margin:6px 0 3px;color:#cbd9e9}
+        #timing .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+        #timing input{padding:6px 7px;background:#132239;color:white}
+        #timing input::placeholder{color:#b5c8de;opacity:1}
+        #timing p{margin:5px 0 0;line-height:1.25}
+        #pauseNote,#timeWarning,#remainingTime.warning{color:#ffd166}
+        #exactTime{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;margin:7px 0 2px}
+        #exactTime label{margin:0;color:#99f6e4;font-weight:650;font-size:13px}
+        #exactTime #clickAt{font-size:15px;font-weight:650;border-color:#36c3b6}
+        #exactTime #lockTime{font-size:12px;padding:6px;min-width:54px}
+        #exactTime #clickAt[aria-invalid=true]{border-color:#ffd166}
+        #timing #travel:read-only{color:#9cd7d0;background:#102831}
+        #order button.locked{border-bottom:3px solid #ffd166}
+        #track button.locked{border-radius:3px}
+        #perAction{margin-top:8px;padding:9px;background:#0e303c;border:1px solid #278b90;border-radius:8px}
+        #stepLabel{font-size:13px}
+        #eventTime{font-weight:650;color:#84f6e2}
+        #adjustTime{display:grid;grid-template-columns:auto 1fr auto;gap:4px;margin-top:7px}
+        #adjustTime button{padding:5px;font-size:12px}
+        #actionOptions{border-top:1px solid #30415a;margin-top:10px;padding-top:10px}
+        #actionOptions summary{font-size:13px}
+        #actionOptions select{margin:0}
+        #actionOptions input[type=color]{width:100%;height:31px}
+        #styleDefaults{margin-top:8px}
+        #timing #auto{padding:5px;color:#a4fff1;background:#15434b;border-color:#348589;font-size:12px}
+        #timing #auto:hover{background:#1b565f}
+        #order{position:relative;display:flex;overflow-x:auto;gap:4px;margin-top:8px;padding:3px 2px;scrollbar-width:thin}
+        #order button{flex:none;width:auto;padding:5px 7px;font-size:12px;font-variant-numeric:tabular-nums}
         p{margin-top:8px}
         #hint{text-align:center;min-height:18px;margin:0}
         #pad{background:#111e32;border:1px solid #30415a;padding:12px;border-radius:10px}
+        #timelineView{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#6486a6 #0c1628;overscroll-behavior-x:contain}
+        #timelineStrip{position:relative;padding:2px 1px 0}
+        #timelineTools{margin-bottom:5px;gap:6px 12px;font-size:12px}
+        #timelineTools label{font-size:12px}
+        #timelineTools label:last-child{margin-left:auto}
+        #timelineTools button,#timelineTools select{padding:4px 6px;font-size:12px}
+        #timelineTools label:has(:disabled){opacity:.55}
+        #snapCue{position:absolute;top:15px;height:43px;border-left:2px dashed #ffd166;pointer-events:none;z-index:2}
+        #pad #snapAdvice{color:#ffd166}
+        @media(max-width:1010px){#pad #snapAdvice{display:none}}
+        @media(max-height:610px){main{gap:6px;padding:7px 10px}}
         #track{position:relative;height:23px;touch-action:none;cursor:pointer;margin:0 7px 8px}
         #track:before{content:"";position:absolute;left:0;right:0;top:10px;background:#38516b;height:3px}
         #track button{position:absolute;top:4px;width:14px;height:14px;padding:0;border-radius:50%;background:#2dd4bf;transform:translateX(-50%);border:2px solid #103442}
-        #pins button.bend{height:16px;width:16px;transform:translate(-50%,-50%) rotate(45deg);border-radius:4px;background:#ffd166;border-color:#573e17;cursor:move}
-        #track button{cursor:ew-resize;touch-action:none}
+        #track button[aria-current=true]{background:#fff;box-shadow:0 0 0 2px #2dd4bf;z-index:2}
         #track button:hover,#track button:focus-visible,#track button.held{background:#ffd166;z-index:3}
         #track button:after{content:"";position:absolute;inset:-6px}
-        #pauses label{margin:0 0 5px;font-size:12px}
-        #pauses h3{margin-bottom:7px}
+        #pins button.bend{height:16px;width:16px;transform:translate(-50%,-50%) rotate(45deg);border-radius:4px;background:#ffd166;border-color:#573e17;cursor:move}
+        #track button{cursor:ew-resize;touch-action:none}
         #quick{display:flex;gap:7px;align-items:center}
         #quick label{margin:0}
         #quick select{margin:0;flex:1}
         #continue{color:#95fff0}
         #needle{position:absolute;top:0;bottom:0;width:2px;background:white;pointer-events:none}
+        #speechWave{display:block;max-width:none;max-height:none;box-shadow:none;width:calc(100% - 14px);height:34px;margin:0 7px 8px;background:#122033;border-radius:4px;cursor:crosshair;touch-action:none}
+        #pad:has(#speechWave:not([hidden])) #track{margin-bottom:1px}
+        #pad:has(#speechWave:not([hidden])) #needle{bottom:calc(-1px - var(--wave-height,34px));z-index:1}
+        #pad label{margin:0;white-space:nowrap}
+        #pad select{width:auto;margin:0;padding:6px 4px}
+        #pad #markTime{background:#16434b;color:#a4fff1;border-color:#348589}
+        #pad #markTime:hover:not(:disabled){background:#21565f}
+        @media(max-height:610px){#pad{padding:6px 8px;--wave-height:24px}#pad #speechWave{height:var(--wave-height)}#snapCue{height:33px}}
+        #speechStatus:empty{display:none}
+        #speechStatus:not(:empty){margin:5px 0;color:#ffd166}
+        @media(max-width:1020px){#pad .bar{gap:5px}#pad button{padding-inline:6px}#pad #scrub{order:5;flex-basis:100%}}
         #scrub{flex:1;min-width:50px}
         #clock{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
         #export input,#export button{width:50%;font-size:12px}
         input[type=color]{width:45px;height:25px;border:0;padding:0;background:none}
         hr{border:0;border-top:1px solid #2d3b54;margin:12px 0}
-        @media(max-width:850px){main{padding:9px}.bar{gap:5px}.sidebar{padding:9px}#scrub{order:5;flex-basis:100%}}
+        @media(max-width:850px){main{padding:9px}.bar{gap:5px}#settings{padding:9px}#scrub{order:5;flex-basis:100%}}
+        @media(max-height:680px){
+            .sidebar{--header:36px}
+            .sidebar header{padding:0 6px}
+            .sidebar h2{font-size:16px}
+            #timing.group{padding:7px 9px;margin:0 6px}
+            #timing label{margin:3px 0 2px}
+            #timing input,#order button{padding:3px 5px}
+            #timing p,#adjustTime,#order,#perAction,#exactTime{margin-top:4px}
+            #perAction{padding:6px}
+            #settings{padding:8px;gap:7px}
+        }
+        @media(max-height:490px){
+            #timing #auto{padding:3px}
+            #order{padding-block:1px}
+        }
     </style>
 </head>
 <body>
-    <aside class="sidebar">
-        <h2>Cursor &amp; Actions</h2>
+    <aside class="sidebar" id="sidebar" aria-label="Cursor &amp; Actions settings">
+        <header>
+            <button type="button" id="backToTiming" aria-controls="timing" hidden>↑ Back to Timing</button>
+            <h2>Cursor &amp; Actions</h2>
+        </header>
+        <section class="group" id="timing" tabindex="-1" aria-label="Cursor timing">
+            <div class="row"><h3>Timing</h3><output id="total"></output></div>
+            <div class="pair">
+                <div title="Time before the cursor appears"><label for="startDelay">Start delay (s)</label><input type="number" id="startDelay" min="0" max="86400" step="0.1" value="0"></div>
+                <div><label for="duration">Duration (s)</label><input type="number" id="duration" min=".15" max="86400" step="any"></div>
+            </div>
+            <div id="pauses" class="pair">
+                <div title="How long the cursor stays visible before moving"><label for="pauseBefore">Before moving (s)</label><input id="pauseBefore" type="number" min="0" max="86400" step="0.1" value="0"></div>
+                <div><label for="pauseAfter">After last action (s)</label><input id="pauseAfter" type="number" min="0" max="86400" step="0.1" value="0"></div>
+            </div>
+            <p id="remainingTime" hidden></p>
+            <p id="pauseNote" hidden></p>
+            <p id="timeWarning" role="alert" hidden></p>
+            <div id="order" role="group" aria-label="Select an action by slide time"></div>
+            <div id="perAction" hidden>
+                <div class="row"><h3 id="stepLabel"></h3><output id="eventTime" aria-live="polite"></output></div>
+                <div id="exactTime">
+                    <label id="clickAtLabel" for="clickAt">Click at (s)</label>
+                    <input id="clickAt" type="number" min="0" step="any" aria-describedby="timingHelp timeWarning" title="Seconds from the start of the slide. Enter a time to lock it.">
+                    <button id="lockTime" title="Keep this time when other actions change">Lock</button>
+                </div>
+                <div class="pair">
+                    <div id="oldTime" hidden>
+                        <label for="movementDuration">Move time (s)</label>
+                        <input type="number" id="movementDuration" min="0.4" max="4" step="0.1" value="1.2">
+                    </div>
+                    <div id="moveTime"><label id="moveLabel" for="travel">Move time (s)</label><input id="travel" type="number" min="0" step="any"></div>
+                    <div><label for="hold">Action time (s)</label><input id="hold" type="number" min="0" step="any"></div>
+                </div>
+                <p id="timingHelp"></p>
+                <div id="adjustTime">
+                    <button id="minusTime" title="Move the selected action 0.1 seconds earlier">−0.1 s</button>
+                    <button id="auto" title="Use automatic timing for this action">Auto timing</button>
+                    <button id="plusTime" title="Move the selected action 0.1 seconds later">+0.1 s</button>
+                </div>
+            </div>
+        </section>
+        <div id="settings">
         <section id="imageGroup" class="group">
             <input type="file" id="img1Input" accept="image/*" hidden>
             <div class="row"><button id="choose">Choose image</button><button onclick="window.openMediaLibrary('img','img1')">Library</button></div>
@@ -105,18 +234,17 @@
         </div>
         <div class="row"><button id="manual" aria-pressed="true">Add manually</button><button id="record">● Record</button></div>
         <button id="continue" hidden>+ Continue recording</button>
-        <section id="pauses" class="group">
-            <h3>Visible pauses (seconds)</h3>
-            <div class="pair">
-                <div><label for="pauseBefore">Before moving</label><input id="pauseBefore" type="number" min="0" max="86400" step="0.1" value="0"></div>
-                <div><label for="pauseAfter">After last action</label><input id="pauseAfter" type="number" min="0" max="86400" step="0.1" value="0"></div>
-            </div>
-            <p id="pauseNote" hidden></p>
-        </section>
+        <div class="row" id="precisionSettings">
+            <label class="check" title="Drag a point for a closer view while editing"><input type="checkbox" id="precision" checked>Precision magnifier</label>
+            <select id="precisionZoom" aria-label="Precision magnification">
+                <option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option>
+            </select>
+        </div>
+
         <section class="group" id="sequence">
             <div class="row" style="justify-content:space-between"><h3>Actions</h3><span id="count"></span></div>
             <p id="intro">Click the preview to add a point, or drag across it to simulate dragging.</p>
-            <div id="order"></div>
+
             <div id="selected" hidden>
                 <label for="actionType" id="actionLabel">Selected action</label>
                 <select id="actionType" style="margin:0">
@@ -126,6 +254,24 @@
                 </select>
                 <div class="row space"><button id="earlier">← Earlier</button><button id="later">Later →</button><button id="remove">Delete</button></div>
                 <p id="actionHelp"></p>
+                <button id="smooth" class="space">Replace recorded path with curve</button>
+                <details id="actionOptions">
+                    <summary>Arrival &amp; click style</summary>
+                    <label for="arriveEarly">Arrive before click (s)</label>
+                    <input type="number" id="arriveEarly" min="0" max="5" step="0.05" value="0">
+                    <p id="arrivalNote"></p>
+                    <label for="actionEffect">Click animation</label>
+                    <select id="actionEffect">
+                        <option value="">Use cursor setting</option>
+                        <option value="ring">Expanding ring</option><option value="ripple">Ripple</option>
+                        <option value="flash">Flash</option><option value="pulse">Pulse</option><option value="press">Press only</option>
+                    </select>
+                    <div class="pair">
+                        <div><label for="actionColor">Highlight</label><input id="actionColor" type="color"></div>
+                        <div><label for="actionSize">Size (px)</label><input id="actionSize" type="number" min="40" max="240" step="1"></div>
+                    </div>
+                    <button id="styleDefaults">Use cursor defaults</button>
+                </details>
             </div>
             <div class="row space"><button id="duplicate">Duplicate</button><button id="clear">Clear all</button></div>
         </section>
@@ -145,27 +291,7 @@
             </select>
             <label class="check"><input type="checkbox" id="disappearAfterClick" checked>Hide cursor after last action</label>
         </section>
-        <details class="group" id="timing">
-            <summary>Timing <output id="total"></output></summary>
-            <div class="pair">
-                <div><label for="duration">Duration (s)</label><input type="number" id="duration" min=".15" max="86400" step="any"></div>
-                <div><label for="startDelay">Start delay (s)</label><input type="number" id="startDelay" min="0" max="5" step="0.1" value="0.4"></div>
-            </div>
-            <div id="oldTime" hidden>
-                <label for="movementDuration">Move time (s)</label>
-                <input type="number" id="movementDuration" min="0.4" max="4" step="0.1" value="1.2">
-            </div>
-            <p id="timingHelp"></p>
-            <div id="perAction">
-                <hr><h3 id="stepLabel"></h3>
-                <div class="pair">
-                    <div><label for="travel">Move (s)</label><input id="travel" type="number" min="0" step="any"></div>
-                    <div><label for="hold">Action (s)</label><input id="hold" type="number" min="0" step="any"></div>
-                </div>
-                <button id="auto" class="space">Use automatic timing</button>
-                <button id="smooth" class="space">Replace recorded path with curve</button>
-            </div>
-        </details>
+
         <details class="group" id="advanced">
             <summary>Effects &amp; sound</summary>
             <div class="pair">
@@ -204,44 +330,104 @@
                 <input id="volume" type="range" min="0" max="1" step=".01" value=".45"></div>
         </details>
         <div class="group row" id="export"><input type="text" id="filename" value="cursor.json" aria-label="Filename"><button id="downloadBtn">Download effect</button></div>
+        </div>
     </aside>
     <main>
         <div class="bar">
             <button id="start">Start</button><button id="end">End</button><button id="reverse">⇄ Reverse</button>
             <button id="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button id="redo" title="Redo (Ctrl+Y)">↷ Redo</button>
-            <button id="edit">Edit points</button><span id="recordTime" hidden></span>
+            <div class="editModes">
+                <button id="edit">Edit points</button>
+                <button id="editPath" title="Bend the path between points">Edit path</button>
+            </div>
+            <span id="recordTime" hidden></span>
         </div>
-        <div id="stage" class="preview">
+        <div class="bar" id="viewBar">
+            <div id="viewZoom" role="group" aria-label="Canvas zoom">
+                <output data-view-level aria-live="polite">Zoom</output>
+                <button data-view-zoom="1" title="Fit to screen (100%)" aria-pressed="true">Fit (100%)</button>
+                <button data-view-zoom="2">200%</button>
+                <button data-view-zoom="4">400%</button>
+                <button data-view-zoom="8">800%</button>
+            </div>
+            <small id="viewHelp">Wheel to zoom · Space + drag to pan</small>
+            <label class="check" id="showLayersLabel" hidden><input type="checkbox" id="showLayers" checked>Show other layers</label>
+            <label class="check"><input type="checkbox" id="alwaysOnTop" checked>Cursor always on top</label>
+        </div>
+        <div id="stage" class="preview" tabindex="0" aria-label="Cursor preview" aria-describedby="viewHelp">
             <div id="surface">
                 <canvas id="cvs"></canvas>
-                <svg id="path" aria-hidden="true"><path/></svg>
+                <svg id="path" aria-hidden="true"><path/><path id="activePath"/></svg>
                 <div id="pins"></div>
             </div>
         </div>
         <p id="hint"></p>
         <div id="pad">
-            <div id="track"><div id="needle"></div></div>
+            <div class="bar" id="timelineTools">
+                <button id="previewAction" title="Play from 2 seconds before this action until 1 second after">▶ Preview action</button>
+                <label class="check" title="Keep playing and select the next action after marking"><input type="checkbox" id="autoNext">Auto next</label>
+                <label class="check" title="When marking, use the nearest speech start or pause within 0.2 s"><input type="checkbox" id="snapSpeech" disabled>Snap to speech</label>
+                <span id="snapAdvice" hidden></span>
+                <label>Timeline<select id="timelineZoom" aria-label="Timeline zoom">
+                    <option value="1">Fit</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+                </select></label>
+            </div>
+            <div id="timelineView">
+                <div id="timelineStrip">
+                    <div id="track"><div id="needle"></div><div id="snapCue" hidden></div></div>
+                    <canvas id="speechWave" hidden aria-hidden="true" title="Click or drag to choose a preview time"></canvas>
+                </div>
+            </div>
+            <audio id="speech" hidden preload="auto"></audio>
             <div class="bar">
-                <button id="runBtn" class="run">▶ Play</button><button id="restart">↺ Restart</button>
+                <button id="runBtn" class="run" title="Play or pause (Space)" aria-keyshortcuts="Space">▶ Play</button><button id="restart">↺ Restart</button>
                 <input type="range" min="0" step="any" id="scrub" value="0" aria-label="Preview time"><span id="clock"></span>
+                <label class="check" title="Hear the slide narration during preview"><input type="checkbox" id="withSpeech" disabled>Speech</label>
+                <select id="previewSpeed" aria-label="Preview speed" title="Preview speed">
+                    <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+                </select>
+                <button id="markTime" aria-keyshortcuts="M" title="Set the selected action to the current preview time (M)">Set click here</button>
                 <label class="check"><input type="checkbox" id="loop">Loop</label>
+                <p id="speechStatus" role="status"></p>
             </div>
         </div>
     </main>
+    <script src="studio/player/foreground-text.js"></script>
+    <script src="studio/maker/layer-preview.js"></script>
+    <script src="studio/maker/precision-magnifier.js"></script>
+    <script src="studio/maker/canvas-zoom.js"></script>
     <script type="module">
         import { mount, cursorPlan, normalizeConfig, DEFAULTS, MAX_ANIMATED_PIXELS, CURSOR_ATLAS_PIXELS, MAX_TOTAL_SURFACE_PIXELS } from '/effects/cursor-move-and-click-engine.js';
+        import { createSpeechPreview } from '/studio/maker/speech-preview.js';
+        import { createTimelineZoom, bindPreviewKeys } from '/studio/maker/timeline-zoom.js';
         const $=id=>document.getElementById(id);
+        const sidebar=$('sidebar'),backToTiming=$('backToTiming');
+        sidebar.addEventListener('scroll',()=>{
+            backToTiming.hidden=sidebar.scrollTop<32;
+        },{passive:true});
+        backToTiming.onclick=()=>{
+            sidebar.scrollTop=0;
+            $('timing').focus({preventScroll:true});
+        };
         const canvas=$('cvs'),ctx=canvas.getContext('2d'),surface=$('surface'),pins=$('pins');
         const ENGINE='cursor-move-and-click',PREVIEW_DEBOUNCE_MS=140;
         const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
         const round=n=>Number(n.toFixed(5));
-        const displayTime=n=>Number(n.toFixed(2));
-        const narration=Number(new URLSearchParams(location.search).get('soundSeconds'));
-        const initialDuration=narration>0?round(narration+2):5;
+        const displayTime=n=>Number(n.toFixed(3));
+        const params=new URLSearchParams(location.search);
+        const narration=Number(params.get('soundSeconds'));
+        // The slide may have an explicit length or extra time after narration.
+        function slideLength(){
+            const seconds=Number(window.PlannerEffectTiming?.slideSeconds??params.get('slideSeconds'));
+            return Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):null;
+        }
+        const remaining=delay=>Math.max(0,round((slideLength()??86400)-delay));
+        const initialDuration=Math.min(slideLength()??86400,narration>0?round(narration+2):slideLength()??5);
         const names={click:'Click',double:'Double-click',right:'Right-click',hover:'Hover',hold:'Press and hold',drag:'Drag'};
+        const timeNames={click:'Click at',double:'First click at',right:'Right-click at',hover:'Hover at',drag:'Drag at',hold:'Press at'};
         const fields=['pauseBefore','pauseAfter','entrance','exit','autoPointer','cursor','cursorSize','duration','startDelay','movementDuration','clickEffect','natural','spotlight','lens',
             'radius','darkness','zoom','trail','sound','volume','highlightColor','highlightSize','highlightDuration','disappearAfterClick'];
-        const defaults={...DEFAULTS,startDelay:0,pauseBefore:0,pauseAfter:0,entrance:'instant',exit:'fade',autoPointer:false,duration:initialDuration,cursor:'arrow',cursorSize:100,clickEffect:'ring',
+        const defaults={...DEFAULTS,alwaysOnTop:true,cursorFit:!!slideLength(),startDelay:0,pauseBefore:0,pauseAfter:0,entrance:'instant',exit:'fade',autoPointer:false,duration:initialDuration,cursor:'arrow',cursorSize:100,clickEffect:'ring',
             natural:true,spotlight:false,lens:false,radius:100,darkness:.55,zoom:2,trail:false,sound:'off',volume:.45};
         // Presets only set appearance and audio. Keep gestures and time edits intact.
         const classic={cursor:'arrow',autoPointer:false,clickEffect:'ring',trail:false,
@@ -256,14 +442,67 @@
         };
         $('preset').onchange=()=>change(()=>Object.assign(cfg,presets[$('preset').value]));
         let cfg={...defaults,startPosition:{...DEFAULTS.startPosition},actions:[]},legacy=false,selected=-1;
-        let source=null,controller,plan,frame=null,playing=false,editing=true,time=0,origin=0,last=-Infinity;
-        let pickStart=false,drag=null,recording=null,previewTimer=null,previewRequest=0,pending=null;
-        let reference='';
+        let source=null,controller,plan,frame=null,playing=false,editing=true,time=0,last=-Infinity;
+        let previewRange=null;
+        let pathMode=false,pickStart=false,drag=null,recording=null,previewTimer=null,previewRequest=0,pending=null;
+        let layers,scene,reference='';
+        const speech=createSpeechPreview({
+            audio:$('speech'),toggle:$('withSpeech'),speed:$('previewSpeed'),
+            canvas:$('speechWave'),status:$('speechStatus'),
+            onAvailability(){if(plan)buttons();}
+        });
+        const magnifier=window.MovementPrecisionMagnifier?.create(surface,()=>
+            layers&&$('showLayers').checked?layers.sources():[canvas],$('path').firstElementChild);
+        $('precision').onchange=()=>$('precisionZoom').disabled=!$('precision').checked;
+        function startPositioning(d){
+            if(previewTimer!==null)restartPreview();
+            // The effect cursor is on the canvas. Leave the SVG and handles visible.
+            controller.paint(-1);
+            const step=plan.steps[d.i];
+            if(step||d.i===-1)paintLayers(plan.startDelay+(step?(d.drop?step.end:step.at):0),true);
+            if(!magnifier||!$('precision').checked)return;
+            surface.classList.add('aiming');
+            magnifier.show(d.mark||d.p,+$('precisionZoom').value);
+        }
+        function endPrecision(){
+            magnifier?.hide();
+            surface.classList.remove('aiming');
+        }
+        function connectLayers(){
+            const next=window.MovementLayerPreview?.scene();
+            if(!next||next===scene)return;
+            layers?.dispose();
+            scene=next;
+            reference=scene.target>=0?scene.background?.src||'':'';
+            const hasOthers=scene.foregroundLayers.some(Boolean)||!!scene.background?.effect;
+            $('showLayersLabel').hidden=!hasOthers;
+            layers=hasOthers?window.MovementLayerPreview.create(surface,canvas,scene):null;
+        }
+        function paintLayers(seconds,still=false){
+            layers?.paint(seconds,{visible:$('showLayers').checked,onTop:cfg.alwaysOnTop,
+                src:source,editing:still,duration:slideLength()});
+        }
+        $('showLayers').onchange=()=>{
+            restartPreview();
+            clock();
+        };
+        $('alwaysOnTop').onchange=()=>change(()=>{cfg.alwaysOnTop=$('alwaysOnTop').checked;});
         try {reference=window.top?.getMakerPreviewBackground?.()?.src||'';} catch {}
+        connectLayers();
         const history=[],future=[];
         const duration=()=>plan.total+plan.startDelay;
         const current=()=>cfg.actions[selected];
-        const updatePlan=()=>{plan=cursorPlan({...cfg,plannerDuration:window.PlannerEffectTiming?.plannerDuration});};
+        const timeline=createTimelineZoom({
+            viewport:$('timelineView'),strip:$('timelineStrip'),track:$('track'),zoom:$('timelineZoom'),duration,
+            focusTime:()=>editing&&current()?plan.startDelay+plan.steps[selected].at:time
+        });
+        function updatePlan(){
+            if(cfg.cursorFit&&slideLength()){
+                cfg.startDelay=Math.min(cfg.startDelay,slideLength());
+                cfg.duration=Math.min(cfg.duration,remaining(cfg.startDelay));
+            }
+            plan=cursorPlan({...cfg,plannerDuration:window.PlannerEffectTiming?.plannerDuration});
+        }
         const snapshot=()=>JSON.stringify({cfg,legacy,selected});
         const point=p=>({x:p.x,y:p.y});
         function remember(before) {
@@ -275,13 +514,13 @@
             canvas.dispatchEvent(new Event('change',{bubbles:true}));
         }
         function commit() {remember(pending);pending=null;}
-        function change(fn,upgrade=true) {
+        function change(fn,upgrade=true,showTiming=false) {
             if(recording)return;
             commit();
             const before=snapshot();
             fn();
             if(upgrade)legacy=false;
-            edit();remember(before);
+            edit(showTiming,null,before);remember(before);
         }
         function restore(from,to) {
             if(drag||recording)return;
@@ -289,22 +528,36 @@
             if(!from.length)return;
             to.push(snapshot());
             ({cfg,selected,legacy}=JSON.parse(from.pop()));
-            edit();
+            edit(true);
         }
+        function viewFocus(){
+            if(!editing)return null;
+            if(current())return pathMode?bendPosition(current(),selected,false):current();
+            return pickStart?cfg.startPosition:null;
+        }
+        const view=window.MovementCanvasZoom?.create($('stage'),surface,{
+            toolbar:$('viewZoom'),focusPoint:viewFocus,
+            canNavigate:()=>!drag&&!recording,
+            onResize(){
+                if(plan&&editing&&!drag)renderPins();
+                drawPath();
+            }
+        });
         function layout() {
             const stage=$('stage');
             const k=Math.max(.001,Math.min((stage.clientWidth-42)/canvas.width,(stage.clientHeight-42)/canvas.height));
+            if(view)return view.layout(canvas.width*k,canvas.height*k);
             surface.style.width=canvas.width*k+'px';surface.style.height=canvas.height*k+'px';
             drawPath();
         }
         function previewConfig() {
-            return {...cfg,imgSrc:reference||window.img1Data||window.imgData||cfg.imgSrc,
-                cursorPreview:true,onResize:layout};
+            return {...cfg,plannerDuration:window.PlannerEffectTiming?.plannerDuration,imgSrc:reference||window.img1Data||window.imgData||cfg.imgSrc,
+                cursorPreview:true,cursorOverlay:!!layers&&$('showLayers').checked,onResize:layout};
         }
         function restartPreview() {
             clearTimeout(previewTimer);previewTimer=null;previewRequest++;
             const src=previewConfig().imgSrc;
-            if(src!==source){controller?.();controller=null;source=src;}
+            if(src!==source){controller?.();controller=null;source=src;view?.fit();}
             if (!controller) controller = mount(canvas,ctx,previewConfig());
             else controller.restart(previewConfig());
             controller.paint(time,false,editing);
@@ -316,25 +569,62 @@
                 restartPreview();
             },PREVIEW_DEBOUNCE_MS);
         }
-        function clock() {
+        function speechCue(at) {
+            const s=plan.steps[selected];
+            if(!s||!$('snapSpeech').checked||$('snapSpeech').disabled)return null;
+            return speech.nearestCue(at,s.minAt,s.maxAt);
+        }
+        function showCue() {
+            const cue=speechCue(time);
+            $('snapCue').hidden=!cue;
+            $('snapAdvice').hidden=!cue;
+            if(cue){
+                $('snapCue').style.left=cue.time/(duration()||1)*100+'%';
+                const label=cue.kind+' · '+displayTime(cue.time)+' s';
+                if($('snapAdvice').textContent!==label)$('snapAdvice').textContent=label;
+            }
+        }
+        $('snapSpeech').onchange=showCue;
+        function clock(scrubbing=false) {
+            const still=editing&&!scrubbing;
+            paintLayers(still?plan.startDelay+(plan.steps[selected]?.at||0):time,still);
+            speech.setDuration(duration());
             $('scrub').max=duration();$('scrub').value=time;
-            $('clock').textContent=time.toFixed(1)+' / '+duration().toFixed(1)+' s';
-            $('needle').style.left=time/duration()*100+'%';
+            $('clock').textContent=displayTime(time)+' / '+displayTime(duration())+' s';
+            $('needle').style.left=time/(duration()||1)*100+'%';
+            if(!scrubbing)timeline.reveal(time);
+            showCue();
         }
         function buttons() {
             const n=cfg.actions.length,rec=!!recording;
-            $('runBtn').disabled=$('restart').disabled=$('scrub').disabled=!n||rec;
+            $('alwaysOnTop').checked=cfg.alwaysOnTop;
+            $('alwaysOnTop').disabled=$('showLayers').disabled=rec;
+            $('precisionSettings').inert=rec;
+            $('viewZoom').inert=rec;
+            $('runBtn').disabled=$('restart').disabled=$('scrub').disabled=(!n&&!speech.available())||rec;
+            $('markTime').disabled=!current()||rec||!plan.total;
+            $('previewAction').disabled=$('markTime').disabled;
+            $('autoNext').disabled=rec||n<2;
+            $('timelineZoom').disabled=rec;
+            $('snapSpeech').disabled=rec||!speech.hasCues();
+            const kind=current()?.type;
+            $('markTime').textContent='Set '+(['hover','hold','drag'].includes(kind)?kind:'click')+' here · M';
+            $('withSpeech').disabled=rec||!speech.available();
+            $('previewSpeed').disabled=rec;
             $('undo').disabled=rec||!history.length;
             $('redo').disabled=rec||!future.length;
             $('clear').disabled=$('end').disabled=$('reverse').disabled=rec||!n;
             $('edit').disabled=$('start').disabled=rec;
+            $('editPath').disabled=rec||!n;
             $('record').textContent=rec?'■ Stop':n?'● Record new':'● Record';
             $('continue').hidden=!n||rec||n>=120;
             $('duplicate').disabled=rec||!current()||n>=120;
             $('preset').disabled=rec;
             $('record').classList.toggle('live',rec);
             $('manual').setAttribute('aria-pressed',editing&&!rec);
-            $('edit').setAttribute('aria-pressed',editing&&!rec);
+            $('edit').setAttribute('aria-pressed',editing&&!rec&&!pathMode);
+            $('editPath').setAttribute('aria-pressed',editing&&!rec&&pathMode);
+            surface.classList.toggle('path-mode',editing&&!rec&&pathMode);
             $('start').setAttribute('aria-pressed',pickStart);
             $('recordTime').hidden=!rec;
             for(const section of document.querySelectorAll('.sidebar .group'))section.inert=rec;
@@ -342,7 +632,9 @@
             pins.hidden=$('path').hidden=!editing||rec;
             surface.classList.toggle('recording',rec);
             $('hint').textContent=rec?(recording.append?'Continuing in the preview · Stop or Esc to finish':'Preview only · Stop or Esc replaces the sequence · Undo restores it'):
-                !editing?'Select Edit points to make changes':
+                !editing&&current()?'Space to play or pause · M to mark action '+(selected+1)+' · Select a timeline marker to jump to it':
+                !editing?'Select Edit points or Edit path to make changes':
+                pathMode?'Select an action number · Drag the yellow diamond to bend the highlighted path · Use Edit points to move the ends':
                 pickStart?'Click to set the starting position':n>=120?'120 actions reached · Delete an action to add more':
                 n?'Click to add · Drag a point to move it · Drag the diamond to bend a path · Drag timeline dots to retime':
                 'Click to add · Drag across the image to simulate dragging';
@@ -356,7 +648,8 @@
             if(!plan)return;
             const w=surface.clientWidth,h=surface.clientHeight;
             const xy=p=>p.x*w+' '+p.y*h;
-            let d='M '+xy(cfg.startPosition);
+            const start=drag?.settingStart?drag.previewStart||drag.p:cfg.startPosition;
+            let d='M '+xy(start),highlight='';
             function line(a,b,path,curve) {
                 if(path?.length)for(const sample of path)d+=' L '+sample[1]*w+' '+sample[2]*h;
                 if(path?.length)d+=' L '+xy(b);
@@ -365,13 +658,23 @@
                     d+=' Q '+xy({x:2*m.x-(a.x+b.x)/2,y:2*m.y-(a.y+b.y)/2})+' '+xy(b);
                 }
             }
-            let p=cfg.startPosition;
+            let p=start;
             for(const a of cfg.actions) {
+                const offset=d.length;
                 line(p,a,a.path,a.curve);
                 if(a.type==='drag')line(a,a.to,a.dragPath,a.dragCurve);
+                if(pathMode&&a===current())highlight='M '+xy(p)+d.slice(offset);
                 p=a.to||a;
             }
             $('path').firstElementChild.setAttribute('d',d);
+            $('activePath').setAttribute('d',highlight);
+            // Moving an endpoint also changes the adjacent bend positions.
+            if(drag&&!drag.target?.bend&&current()){
+                for(const handle of pins.querySelectorAll('.bend')){
+                    const mid=bendPosition(current(),selected,handle.dropSegment,start);
+                    place(handle,mid);
+                }
+            }
         }
         function place(btn,p) {
             btn.style.left=p.x*100+'%';btn.style.top=p.y*100+'%';
@@ -398,23 +701,30 @@
             shift(!drop&&a?.to?a.dragPath:next?.path,false);
             p.x=x;p.y=y;
         }
-        function bendHandle(a,i,drop) {
-            const from=drop?a:plan.steps[i].from,to=drop?a.to:a;
-            const key=drop?'dragCurve':'curve',pathKey=drop?'dragPath':'path';
-            const path=a[pathKey];
-            let mid=midpoint(from,to,a[key]);
+        function bendPosition(a,i,drop,start=cfg.startPosition) {
+            const previous=cfg.actions[i-1];
+            const from=drop?a:previous?.to||previous||start,to=drop?a.to:a;
+            const path=drop?a.dragPath:a.path;
+            let mid=midpoint(from,to,drop?a.dragCurve:a.curve);
             if(path?.length) {
                 const samples=[[0,from.x,from.y],...path,[1,to.x,to.y]];
                 const index=samples.findIndex(v=>v[0]>=.5);
                 const p=samples[index-1],q=samples[index],u=(.5-p[0])/(q[0]-p[0]);
                 mid={x:p[1]+(q[1]-p[1])*u,y:p[2]+(q[2]-p[2])*u};
             }
+            return mid;
+        }
+        function bendHandle(a,i,drop) {
+            const from=drop?a:plan.steps[i].from,to=drop?a.to:a;
+            const key=drop?'dragCurve':'curve',pathKey=drop?'dragPath':'path';
+            const path=a[pathKey],mid=bendPosition(a,i,drop);
             const dist=p=>Math.hypot((p.x-mid.x)*surface.clientWidth,(p.y-mid.y)*surface.clientHeight);
-            if(dist(from)<23||dist(to)<23)return;
+            if(!pathMode&&(dist(from)<23||dist(to)<23))return;
             const btn=document.createElement('button');
             btn.classList.toggle('bend',true);btn.title=drop?'Bend the drag path':'Bend the movement path';
             btn.setAttribute('aria-label',btn.title);
             btn.dataset.index=i;
+            btn.dropSegment=drop;
             const base=point(mid);
             btn.bend=(x,y)=>{
                 if(!path?.length){a[key]={x,y};return;}
@@ -445,11 +755,16 @@
             if(i<0)btn.id='startMarker';else if(!i&&!drop)btn.id='clickMarker';
             btn.title=i<0?'Start':(drop?'Drop point for ':names[cfg.actions[i].type]+' ')+(i+1);
             btn.dataset.index=i;btn.dataset.drop=drop;
+            if(pathMode){
+                btn.title='Select path '+(Math.max(0,i)+1);
+                btn.onclick=()=>selectAction(Math.max(0,i));
+            }
             btn.classList.toggle('active',i===selected);
             btn.classList.toggle('drop',drop);
             btn.onkeydown=e=>{
                 if(!e.key.startsWith('Arrow'))return;
                 e.preventDefault();
+                if(pathMode)return;
                 const delta=(e.shiftKey ? .05 : .01)*(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);
                 const axis=['ArrowLeft','ArrowRight'].includes(e.key)?'x':'y';
                 const next={...p,[axis]:round(clamp(p[axis]+delta,0,1))};
@@ -463,25 +778,26 @@
         function lockTiming() {
             for(const [i,s] of plan.steps.entries()) {
                 const a=cfg.actions[i];
-                a.travel=round(s.at-s.begin);a.hold=round(s.end-s.at);
+                if(a.clickAt==null)a.travel=round(s.at-s.begin);
+                a.hold=round(s.end-s.at);
                 if(a.type==='double')a.gap=round(s.second-s.at);
             }
         }
         function timelineDot(dot,i,at) {
             const s=plan.steps[i],next=plan.steps[i+1],delay=plan.startDelay;
-            const last=next?next.at-(s.end-s.at):s.end-Math.min(.1,s.end-s.at);
-            const limit=t=>clamp(t-delay,s.begin,Math.max(s.at,last));
+            const last=next?next.at-(s.end-s.at):s.maxAt-delay;
+            const limit=t=>clamp(t-delay,s.begin,Math.max(s.at,Math.min(last,s.maxAt-delay)));
             const apply=t=>{
                 lockTiming();
-                cfg.actions[i].travel=round(t-s.begin);
-                if(next)cfg.actions[i+1].travel=round(Math.max(0,next.at-(t+s.end-s.at)));
-                else cfg.actions[i].hold=round(s.end-t);
+                setClickTime(cfg.actions[i],round(t+delay));
+                if(next&&cfg.actions[i+1].clickAt==null)cfg.actions[i+1].travel=round(Math.max(0,next.at-(t+s.end-s.at)));
+                if(!next)cfg.actions[i].hold=round(Math.max(s.minimum,s.end-t));
                 selected=i;
             };
-            dot.style.left=at/duration()*100+'%';
+            dot.style.left=at/(duration()||1)*100+'%';
             dot.title+=' · Drag to change time';
             let start=null,moved=false;
-            dot.onclick=()=>{if(!recording&&!moved)seek(at);};
+            dot.onclick=()=>{if(!recording&&!moved){selected=i;controls();seek(at);}};
             dot.onpointerdown=e=>{
                 if(recording||!e.isPrimary||e.button!==0)return;
                 pause();start=e.clientX;moved=false;
@@ -489,17 +805,31 @@
             };
             dot.onpointermove=e=>{
                 if(start===null||(!moved&&Math.abs(e.clientX-start)<3))return;
-                moved=true;
-                const t=limit(at+(e.clientX-start)*duration()/$('track').clientWidth);
+                if(!moved){
+                    moved=true;
+                    $('perAction').hidden=false;
+                    $('oldTime').hidden=true;
+                    $('moveTime').hidden=false;
+                    for(const [j,btn] of Array.from($('order').children).entries())btn.setAttribute('aria-pressed',j===i);
+                    centerActionButton(i);
+                }
+                const t=limit(at+timeline.delta(e.clientX-start));
+                time=t+delay;
                 dot.classList.toggle('held',true);
-                dot.style.left=(t+delay)/duration()*100+'%';
-                time=t+delay;clock();
+                dot.style.left=time/(duration()||1)*100+'%';
+                // The pointer is still at the same target. Sample the other
+                // slide layers at its proposed new time without saving an edit.
+                controller.paint(at,false,true);clock(true);
+                const hold=next?s.end-s.at:Math.max(s.minimum,s.end-t);
+                const preview={...s,at:t,end:t+hold,second:t+Math.min(s.second-s.at,Math.max(0,hold-.001))};
+                actionTiming(i,preview,{clickAt:round(time),hold:round(hold)});
+                $('order').children[i].textContent=actionStamp(i,time);
                 $('hint').textContent='Action '+(i+1)+' at '+displayTime(time)+' s';
             };
             dot.onpointerup=()=>{
                 if(start===null)return;
                 start=null;
-                if(moved)change(()=>apply(limit(time)));
+                if(moved)change(()=>apply(limit(time)),true,true);
             };
             dot.onlostpointercapture=()=>{
                 if(start===null)return;
@@ -508,12 +838,17 @@
             dot.onkeydown=e=>{
                 if(recording||!['ArrowLeft','ArrowRight'].includes(e.key))return;
                 e.preventDefault();
-                change(()=>apply(limit(at+(e.key==='ArrowLeft'?-.1:.1))));
+                change(()=>apply(limit(at+(e.key==='ArrowLeft'?-.1:.1))),true,true);
                 $('track').children[i+1]?.focus();
             };
         }
-        function markers() {
-            pins.replaceChildren();$('order').replaceChildren();$('track').replaceChildren($('needle'));
+        function selectAction(index){
+            selected=index;
+            edit(true);
+            view?.reveal(viewFocus());
+        }
+        function renderPins() {
+            pins.replaceChildren();
             marker(cfg.startPosition,-1);
             for(const [i,a] of cfg.actions.entries()) {
                 if(i===selected) {
@@ -522,22 +857,54 @@
                 }
                 marker(a,i);
                 if(a.to)marker(a.to,i,true);
-                const at=plan.steps[i].at+plan.startDelay;
-                const title=(i+1)+' · '+names[a.type]+' · '+displayTime(at)+' s';
-                const btn=document.createElement('button');btn.textContent=i+1;btn.title=title;
+            }
+        }
+        function eventText(step,at) {
+            if(!plan.total)return 'No time left';
+            const start=displayTime(at);
+            if(step.type==='double')return 'Clicks at '+start+' & '+displayTime(at+step.second-step.at)+' s';
+            if(step.type==='click'||step.type==='right')return names[step.type]+' at '+start+' s';
+            return names[step.type]+' '+start+'–'+displayTime(at+step.end-step.at)+' s';
+        }
+        const actionStamp=(i,at)=>(i+1)+(plan.total?' · '+displayTime(at)+' s':'');
+        // Keep the selected time in view without moving the vertical sidebar.
+        function centerActionButton(index) {
+            const order=$('order'),chosen=order.children[index];
+            if(chosen)order.scrollLeft=chosen.offsetLeft+(chosen.offsetWidth-order.clientWidth)/2;
+        }
+        function markers() {
+            renderPins();
+            const cue=$('snapCue');
+            $('order').replaceChildren();$('track').replaceChildren($('needle'));
+            for(const [i,step] of plan.steps.entries()) {
+                const at=step.at+plan.startDelay;
+                const title='Action '+(i+1)+' · '+eventText(step,at)+(step.clickAt!=null?' · Locked':'');
+                const btn=document.createElement('button');
+                btn.textContent=actionStamp(i,at);
+                btn.classList.toggle('locked',step.clickAt!=null);
+                btn.title=title;btn.setAttribute('aria-label',title);
                 btn.setAttribute('aria-pressed',i===selected);
-                btn.onclick=()=>{selected=i;edit();};
+                btn.onclick=()=>{
+                    // While listening, choose the next action without seeking.
+                    // Timeline dots still jump to the corresponding event.
+                    if(!editing&&speech.available()){
+                        selected=i;controls();
+                    } else selectAction(i);
+                };
                 $('order').appendChild(btn);
                 const dot=document.createElement('button');dot.title=title;dot.setAttribute('aria-label',title);
+                dot.setAttribute('aria-current',i===selected);
+                dot.classList.toggle('locked',step.clickAt!=null);
                 timelineDot(dot,i,at);
                 $('track').appendChild(dot);
             }
-            const chosen=$('order').children[selected];
-            if(chosen) $('order').scrollLeft=chosen.offsetLeft-$('order').offsetLeft-$('order').clientWidth/2;
+            $('track').appendChild(cue);
+            centerActionButton(selected);
             drawPath();
         }
-        function labels() {
+        function labels(typing) {
             for(const key of fields) {
+                if(key===typing)continue;
                 const el=$(key),v=cfg[key];
                 if(el.type==='checkbox')el.checked=v;else el.value=v;
                 const out=$('val-'+key);
@@ -550,96 +917,252 @@
             const adjusted=plan.pauseBefore<cfg.pauseBefore-.001||plan.pauseAfter<cfg.pauseAfter-.001;
             $('pauseNote').hidden=!adjusted;
             if(adjusted)$('pauseNote').textContent='Fitted to this duration: '+displayTime(plan.pauseBefore)+' s before, '+displayTime(plan.pauseAfter)+' s after.';
-            $('duration').disabled=!!window.PlannerEffectTiming;
+            const slide=slideLength(),left=remaining(cfg.startDelay);
+            $('startDelay').max=slide??86400;
+            $('duration').max=slide?left:86400;
+            $('duration').min=Math.min(.15,left);
+            $('duration').disabled=!!window.PlannerEffectTiming||left===0;
+            $('remainingTime').hidden=!slide;
+            const over=duration()>slide+.00001;
+            $('remainingTime').classList.toggle('warning',!!slide&&(over||!left));
+            if(slide)$('remainingTime').textContent=over?
+                'Saved timing exceeds the slide. Change Start delay to fit.':
+                !left?'Choose an earlier delay to show the cursor.':
+                displayTime(left)+' s available on a '+displayTime(slide)+' s slide.';
             if(window.PlannerEffectTiming)$('duration').value=plan.total;
             $('lensSettings').hidden=!cfg.lens;
             $('darkSettings').hidden=!cfg.spotlight;
             $('radiusSettings').hidden=!cfg.spotlight&&!cfg.lens;
             $('soundSettings').hidden=cfg.sound==='off';
             $('oldTime').hidden=!legacy;
-            $('total').textContent=' · '+displayTime(duration())+' s';
-            $('timingHelp').textContent=window.PlannerEffectTiming?'Fitted to narration + 2 seconds.':
-                cfg.actions.some(a=>a.travel!=null||a.hold!=null)?'Custom times scale to fit the duration. Blank times are automatic.':
-                'Pauses and actions share the duration. Start delay keeps the cursor hidden first.';
+            $('moveTime').hidden=legacy;
+            $('total').textContent='Ends at '+displayTime(duration())+' s';
+            warnTiming(plan.timingConflict?'Locked times no longer fit. Extend the duration or unlock an action.':'');
         }
-        function controls() {
+        function warnTiming(message,invalid=false) {
+            $('timeWarning').hidden=!message;
+            $('timeWarning').textContent=message;
+            $('clickAt').setAttribute('aria-invalid',invalid);
+        }
+        function timeRange(step) {
+            const min=Math.ceil((step.minAt-1e-8)*1000)/1000;
+            const max=Math.floor((step.maxAt+1e-8)*1000)/1000;
+            return min<=max&&plan.total?'Choose a slide time from '+min+' to '+max+' s.':
+                'No time available. Extend the duration or adjust the pauses.';
+        }
+        function actionTiming(i,step,a,typing) {
+            const locked=a.clickAt!=null,at=step.at+plan.startDelay;
+            $('stepLabel').textContent='Action '+(i+1);
+            $('eventTime').textContent=eventText(step,at);
+            $('clickAtLabel').textContent=timeNames[step.type]+' (s)';
+            const input=$('clickAt');
+            input.min=round(step.minAt);input.max=round(step.maxAt);
+            if(typing!=='clickAt')input.value=a.clickAt??displayTime(at);
+            $('lockTime').textContent=locked?'Unlock':'Lock';
+            $('lockTime').title=locked?'Let movement time determine when this action happens':'Keep this slide time when other actions change';
+            $('lockTime').setAttribute('aria-pressed',locked);
+            $('lockTime').disabled=!locked&&(!plan.total||step.maxAt<step.minAt);
+            const move=step.at-step.begin,hold=step.end-step.at;
+            $('moveLabel').textContent=locked?'Auto move (s)':'Move time (s)';
+            $('travel').readOnly=locked;
+            if(typing!=='travel')$('travel').value=locked?displayTime(move):a.travel??'';
+            if(typing!=='hold')$('hold').value=a.hold??'';
+            $('travel').placeholder='Auto '+displayTime(move);
+            $('hold').placeholder='Auto '+displayTime(hold);
+            const scaled=(!locked&&a.travel!=null&&Math.abs(move-a.travel)>.001)||(a.hold!=null&&Math.abs(hold-a.hold)>.001);
+            $('timingHelp').textContent=scaled?
+                'Fitted to duration · Move '+displayTime(move)+' s · Action '+displayTime(hold)+' s':
+                locked?'Locked to slide time. Unlock to edit the move.':'Enter a slide time to lock this action.';
+            $('auto').disabled=!locked&&a.travel==null&&a.hold==null;
+        }
+        function controls(typing) {
             const a=current(),n=cfg.actions.length;
             $('count').textContent=n+(n===1?' action':' actions');
             $('intro').hidden=!!n;
-            $('order').hidden=!n;
+            $('order').hidden=!n||(n===1&&!!a);
             $('selected').hidden=$('perAction').hidden=!a;
             if(a) {
                 const step=plan.steps[selected];
                 $('actionType').value=a.type;
+                $('actionOptions').hidden=a.type==='hover';
+                $('arriveEarly').value=a.arriveEarly??0;
+                const wait=displayTime(step.at-step.arriveAt);
+                $('arrivalNote').textContent=wait?'Waits at the target for '+wait+' s within the move time.':
+                    a.arriveEarly?'Move too short to arrive early.':'Uses the end of the move time without delaying the click.';
+                $('actionEffect').value=a.clickEffect??'';
+                $('actionColor').value=a.highlightColor??cfg.highlightColor;
+                $('actionSize').value=a.highlightSize??'';
+                $('actionSize').placeholder=cfg.highlightSize;
+                $('styleDefaults').disabled=!a.highlightColor&&!a.highlightSize&&!a.clickEffect;
                 $('actionLabel').textContent='Action '+(selected+1)+' · '+displayTime(step.at+plan.startDelay)+' s';
-                $('stepLabel').textContent='Action '+(selected+1);
-                $('travel').value=a.travel??'';$('hold').value=a.hold??'';
-                $('travel').placeholder='Auto '+(step.at-step.begin).toFixed(2);
-                $('hold').placeholder='Auto '+(step.end-step.at).toFixed(2);
+                actionTiming(selected,step,a,typing);
                 $('earlier').disabled=selected<=0;$('later').disabled=selected>=n-1;
                 $('smooth').hidden=!a.path?.length&&!a.dragPath?.length&&!a.curve&&!a.dragCurve;
                 $('smooth').textContent=a.curve||a.dragCurve?'Reset curve':'Replace recorded path with curve';
                 $('actionHelp').textContent=a.type==='drag'?'Move the purple handle to set the drop point.':a.type==='hover'?'The cursor pauses here without clicking.':'';
             }
-            labels();buttons();markers();clock();
+            labels(typing);buttons();markers();clock();
         }
         function pause() {
             if(frame!==null)cancelAnimationFrame(frame);
-            playing=false;frame=null;
+            const stopped=speech.pause();
+            if(playing){
+                time=clamp(stopped,0,duration());
+                controller.paint(time);clock();
+            }
+            playing=false;previewRange=null;frame=null;
         }
-        function edit() {
-            pause();editing=true;pickStart=false;time=0;
-            updatePlan();restartPreview();controls();
+        function validatePlan(before,field) {
+            const alreadyConflicted=plan?.timingConflict;
+            updatePlan();
+            // Check the whole candidate plan, including changes to action
+            // type, order and pauses. Never silently move a saved lock.
+            let message='';
+            const invalidTime=field==='clickAt'&&current().clickAt<0;
+            if(before&&(invalidTime||(plan.timingConflict&&!alreadyConflicted))){
+                message=field==='clickAt'?timeRange(plan.steps[selected]):
+                    'This would move a locked action. Adjust its time or unlock it first.';
+                ({cfg,selected,legacy}=JSON.parse(before));
+                updatePlan();
+            }
+            return message;
+        }
+        function edit(showTiming=false,typing,before,field) {
+            pause();editing=true;pickStart=false;
+            if(!current())pathMode=false;
+            const message=validatePlan(before,field);
+            time=showTiming===true?plan.startDelay+(plan.steps[selected]?.at||0):0;
+            restartPreview();controls(typing);
+            if(message)warnTiming(message,field==='clickAt');
         }
         function seek(t) {
             if(recording)return;
             pause();editing=false;pickStart=false;time=clamp(t,0,duration());
+            speech.seek(time);
             controller.paint(time);buttons();clock();
         }
         function tick(now) {
             frame=null;
             if(!playing)return;
             if(now-last>=1000/30-.5) {
-                time=clamp((now-origin)/1000,0,duration());last=now;
+                const end=previewRange?.end??duration();
+                time=clamp(speech.time(),0,end);last=now;
                 controller.paint(time,true);clock();
-                if(time>=duration()) {
-                    if(!$('loop').checked){pause();buttons();return;}
-                    origin=now;controller.playFrom(0);
+                if(time>=end) {
+                    if(!$('loop').checked){seek(end);return;}
+                    time=previewRange?.start??0;speech.play(time);controller.playFrom(time);clock();
                 }
             }
             frame=requestAnimationFrame(tick);
         }
-        function play(restart) {
-            if(!cfg.actions.length||recording)return;
+        function play(restart,range=null) {
+            if((!cfg.actions.length&&!speech.available())||recording)return;
             if(previewTimer!==null)restartPreview();
-            seek(restart||time>=duration()?0:time);
-            playing=true;origin=performance.now()-time*1000;last=-Infinity;
+            seek(range?.start??(restart||editing||time>=duration()?0:time));
+            previewRange=range;
+            playing=true;speech.play(time);last=-Infinity;
             controller.playFrom(time);buttons();frame=requestAnimationFrame(tick);
         }
         $('runBtn').onclick=()=>{if(playing){pause();buttons();}else play(false);};
         $('restart').onclick=()=>play(true);
-        $('edit').onclick=edit;
+        $('previewAction').onclick=()=>{
+            if(!current())return;
+            const at=plan.startDelay+plan.steps[selected].at;
+            play(true,{start:Math.max(0,at-2),end:Math.min(duration(),at+1)});
+        };
+        function editPoints(){pathMode=false;edit();view?.reveal(viewFocus());}
+        $('edit').onclick=editPoints;
+        $('editPath').onclick=()=>{
+            if(!cfg.actions.length||recording)return;
+            if(!current())selected=0;
+            pathMode=true;
+            edit();
+            view?.reveal(viewFocus());
+        };
         $('scrub').oninput=e=>seek(+e.target.value);
+        function markTime(){
+            if(recording||!current()||!plan.total)return;
+            commit();
+            const advance=$('autoNext').checked&&selected<cfg.actions.length-1;
+            const continuous=playing&&advance&&!previewRange;
+            if(!continuous)pause();
+            const before=snapshot(),index=selected;
+            const playhead=continuous?speech.time():time;
+            const cue=speechCue(playhead),at=round(cue?.time??playhead);
+            setClickTime(current(),at);legacy=false;
+            const message=validatePlan(before,'clickAt');
+            if(message){
+                if(playing)pause();
+                controls();warnTiming(message);
+                $('hint').textContent=message;
+                return;
+            }
+            if(advance)selected++;
+            // Update only the cursor plan. Continuous marking leaves the
+            // speech clock running, including at reduced playback speeds.
+            time=continuous?speech.time():playhead;
+            editing=false;pickStart=false;
+            restartPreview();controls();remember(before);
+            if(!continuous)speech.seek(time);
+            $('hint').textContent='Action '+(index+1)+' set at '+displayTime(at)+' s'+
+                (cue?' · '+cue.kind:'')+(advance?' · M to mark action '+(selected+1):'');
+        }
+        $('markTime').onclick=markTime;
+        const unbindKeys=bindPreviewKeys({
+            enabled:()=>!drag&&!recording,
+            toggle:()=>$('runBtn').click(),mark:markTime
+        });
+        for(const [id,amount] of [['minusTime',-.1],['plusTime',.1]]){
+            $(id).onclick=()=>{
+                if(recording||!current())return;
+                commit();
+                const before=snapshot();
+                setClickTime(current(),round(plan.startDelay+plan.steps[selected].at+amount));
+                legacy=false;edit(true,null,before,'clickAt');remember(before);
+            };
+        }
+        const wave=$('speechWave');
+        function scrubWave(e) {
+            seek(timeline.timeAt(e.clientX));
+        }
+        wave.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0||recording)return;
+            wave.setPointerCapture(e.pointerId);scrubWave(e);
+        };
+        wave.onpointermove=e=>{if(wave.hasPointerCapture(e.pointerId))scrubWave(e);};
         $('track').onclick=e=>{
             if(e.target.tagName==='BUTTON')return;
-            const rect=$('track').getBoundingClientRect();
-            seek(duration()*(e.clientX-rect.left)/rect.width);
+            seek(timeline.timeAt(e.clientX));
         };
         $('choose').onclick=()=>$('img1Input').click();
         $('undo').onclick=()=>restore(history,future);$('redo').onclick=()=>restore(future,history);
-        $('start').onclick=()=>{selected=-1;edit();pickStart=true;buttons();};
-        $('end').onclick=()=>{selected=cfg.actions.length-1;edit();};
+        $('start').onclick=()=>{selected=-1;edit();pickStart=true;buttons();view?.reveal(viewFocus());};
+        $('end').onclick=()=>{pathMode=false;selectAction(cfg.actions.length-1);};
         $('clear').onclick=()=>change(()=>{cfg.actions=[];selected=-1;});
         $('duplicate').onclick=()=>change(()=>{
             const copy=JSON.parse(JSON.stringify(current()));
+            delete copy.clickAt;
             // Repeat at the same point without retracing the approach.
             delete copy.path;delete copy.curve;
             if(!copy.to)copy.travel=.25;
             cfg.actions.splice(++selected,0,copy);
         });
         $('remove').onclick=()=>change(()=>{cfg.actions.splice(selected,1);selected=Math.min(selected,cfg.actions.length-1);});
+        // Reordering changes the destinations at each time, keeping the
+        // scheduled time slots in chronological order.
+        function reorderActions(rearrange) {
+            const times=cfg.actions.map(a=>a.clickAt);
+            rearrange();
+            cfg.actions.forEach((a,i)=>{
+                if(times[i]!=null)setClickTime(a,times[i]);
+                else delete a.clickAt;
+            });
+        }
         function reorder(delta) {
-            change(()=>{const i=selected;selected+=delta;cfg.actions.splice(selected,0,cfg.actions.splice(i,1)[0]);});
+            change(()=>reorderActions(()=>{
+                const i=selected;selected+=delta;
+                cfg.actions.splice(selected,0,cfg.actions.splice(i,1)[0]);
+            }));
         }
         $('earlier').onclick=()=>reorder(-1);$('later').onclick=()=>reorder(1);
         const backwards=path=>path?.slice().reverse().map(([u,x,y])=>[round(1-u),x,y]);
@@ -653,7 +1176,7 @@
                 if(a.path)a.path=backwards(a.path);
             } else {
                 const paths=actions.map(a=>a.path),curves=actions.map(a=>a.curve);
-                actions.reverse();
+                reorderActions(()=>actions.reverse());
                 for(const [i,a] of actions.entries()) {
                     if(a.to){const from=point(a);Object.assign(a,a.to);a.to=from;a.dragPath=backwards(a.dragPath);}
                     a.path=i===0?undefined:backwards(paths[actions.length-i]);
@@ -667,24 +1190,54 @@
             if(a.type==='drag')a.to={x:round(a.x+(a.x>.75?-.2:.2)),y:a.y};
             else {delete a.to;delete a.dragPath;delete a.dragCurve;}
         });
-        for(const id of ['travel','hold'])$(id).onchange=e=>change(()=>{
-            if(e.target.value==='')delete current()[id];
-            else current()[id]=clamp(+e.target.value,0,86400);
-        });
-        $('auto').onclick=()=>change(()=>{delete current().travel;delete current().hold;});
+        for(const [id,key] of Object.entries({arriveEarly:'arriveEarly',actionEffect:'clickEffect',actionSize:'highlightSize',actionColor:'highlightColor'})){
+            $(id).onchange=()=>change(()=>{
+                const a=current(),value=$(id).value;
+                if(!value||(key==='arriveEarly'&&!+value))delete a[key];
+                else if(key==='arriveEarly')a[key]=clamp(+value,0,5);
+                else if(key==='highlightSize')a[key]=clamp(Math.round(+value),40,240);
+                else a[key]=value;
+            },true,true);
+        }
+        $('styleDefaults').onclick=()=>change(()=>{
+            const a=current();
+            delete a.clickEffect;delete a.highlightColor;delete a.highlightSize;
+        },true,true);
+        function setClickTime(action,seconds) {
+            action.clickAt=seconds;
+            delete action.travel;
+        }
+        $('lockTime').onclick=()=>{
+            const step=plan.steps[selected];
+            if(!step)return;
+            change(()=>{
+                if(current().clickAt!=null)delete current().clickAt;
+                else setClickTime(current(),clamp(round(plan.startDelay+step.at),step.minAt,step.maxAt));
+            },true,true);
+        };
+        $('auto').onclick=()=>change(()=>{delete current().clickAt;delete current().travel;delete current().hold;},true,true);
         $('smooth').onclick=()=>change(()=>{delete current().path;delete current().dragPath;delete current().curve;delete current().dragCurve;cfg.natural=true;});
         function applyField(id) {
             const el=$(id);
             if(el.type==='number' && el.value==='')return;
             const value=el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?
                 clamp(+el.value,+el.min,+el.max):el.value;
+            if(id==='startDelay'&&slideLength()){
+                // Keep the original action timings as weights, even when the
+                // delay reaches the very end and the user then moves it back.
+                cfg.cursorFit=true;
+                cfg.duration=remaining(value);
+            }
             if((id==='pauseBefore'||id==='pauseAfter')&&!window.PlannerEffectTiming){
                 const pauses=value+cfg[id==='pauseBefore'?'pauseAfter':'pauseBefore'];
                 cfg.duration=Math.min(86400,Math.max(cfg.duration,pauses+.5));
             }
             if(id==='duration') {
-                const factor=value/cfg.duration;
-                for(const a of cfg.actions)for(const key of ['travel','hold'])if(a[key]!=null)a[key]=round(a[key]*factor);
+                if(slideLength())cfg.cursorFit=true;
+                const factor=cfg.duration>0&&value>0?value/cfg.duration:1;
+                if(!cfg.actions.some(a=>a.clickAt!=null)){
+                    for(const a of cfg.actions)for(const key of ['travel','hold'])if(a[key]!=null)a[key]=round(a[key]*factor);
+                }
             }
             cfg[id]=value;
             if(id==='movementDuration'&&legacy){
@@ -692,7 +1245,38 @@
                 cfg.duration=round(value+cfg.actions[0].hold);
             }
         }
+        const timingFields=['startDelay','duration','pauseBefore','pauseAfter','movementDuration','clickAt','travel','hold'];
+        for(const id of timingFields) {
+            const el=$(id),perAction=id==='clickAt'||id==='travel'||id==='hold';
+            // Every keystroke starts from the same snapshot so partial numbers
+            // don't repeatedly scale the actions. Commit one undo on change.
+            function updateTiming(live) {
+                if(recording||(perAction&&!current())||(id==='travel'&&current().clickAt!=null))return;
+                const before=pending??snapshot();
+                if(pending)({cfg,selected,legacy}=JSON.parse(before));
+                if(!el.validity?.badInput&&(el.value!==''||perAction)){
+                    if(!perAction)applyField(id);
+                    else if(el.value==='')delete current()[id];
+                    else if(id==='clickAt')setClickTime(current(),+el.value);
+                    else current()[id]=clamp(+el.value,0,86400);
+                    if(id!=='movementDuration')legacy=false;
+                }
+                pending=live?before:null;
+                edit(true,live?id:null,before,id);
+                if(!live)remember(before);
+            }
+            el.oninput=()=>updateTiming(true);
+            el.onchange=()=>{
+                if(!pending)return updateTiming(false);
+                // Keep the clicked marker or action button in the DOM on blur.
+                el.value=id==='clickAt'?(current().clickAt??displayTime(plan.startDelay+plan.steps[selected].at)):
+                    (perAction?current()?.[id]:cfg[id])??'';
+                commit();
+            };
+            el.onblur=()=>{if(pending)el.onchange();};
+        }
         for(const id of fields) {
+            if(timingFields.includes(id))continue;
             const el=$(id);
             if(el.type==='range'||el.type==='color')el.oninput=()=>{
                 pending??=snapshot();pause();editing=true;time=0;legacy=false;
@@ -729,15 +1313,21 @@
         function recordTick(now) {
             if(!recording)return;
             $('recordTime').textContent=recording.start==null?'Ready':((now-recording.start)/1000).toFixed(1)+' s';
+            if(recording.start!=null&&now-recording.lastPreview>=1000/30-.5){
+                paintLayers(recording.offset+(now-recording.start)/1000);
+                recording.lastPreview=now;
+            }
             frame=requestAnimationFrame(recordTick);
         }
         function startRecording(append=false) {
             if(drag)return;
-            commit();pause();editing=false;
+            commit();pause();editing=false;pathMode=false;
             if(previewTimer!==null)restartPreview();
             recording={start:null,since:0,actions:[],samples:[],down:null,append,
+                offset:append?plan.startDelay+plan.steps.at(-1).end:cfg.pauseBefore,lastPreview:-Infinity,
                 limit:120-(append?cfg.actions.length:0)};
             controller.paint(-1);buttons();
+            paintLayers(recording.offset,true);
             $('recordTime').textContent='Ready';
             frame=requestAnimationFrame(recordTick);
         }
@@ -835,7 +1425,7 @@
         }
         $('record').onclick=()=>recording?finishRecording():startRecording();
         $('continue').onclick=()=>startRecording(true);
-        $('manual').onclick=()=>{if(recording)finishRecording();else edit();};
+        $('manual').onclick=()=>{if(recording)finishRecording();else editPoints();};
         surface.oncontextmenu=e=>e.preventDefault();
         surface.onpointerdown=e=>{
             if(!e.isPrimary || ![0,2].includes(e.button))return;
@@ -843,20 +1433,29 @@
             if(recording){capture(e,'down');return;}
             if(!editing){edit();return;}
             if(drag)return;
-            const target=e.target.closest('button'),p=point(locationOf(e));
-            if(pickStart){change(()=>cfg.startPosition=p);return;}
-            if(!target && cfg.actions.length>=120)return;
-            const i=target?Number(target.dataset.index):cfg.actions.length;
-            const drop=target?.dataset.drop==='true';
-            const mark=target?.mid||(i===-1?cfg.startPosition:drop?cfg.actions[i]?.to:cfg.actions[i]);
-            drag={id:e.pointerId,before:snapshot(),target,i,drop,mark,p,original:mark&&point(mark),right:e.button===2,
+            const target=pickStart?null:e.target.closest('button'),p=point(locationOf(e));
+            // In path mode the numbered buttons select a segment. Only its
+            // diamonds change geometry, so a stray click never adds an action.
+            if(pathMode&&!target?.bend)return;
+            if(pickStart&&(!$('precision').checked||!magnifier)){change(()=>cfg.startPosition=p);return;}
+            if(!pickStart&&!target && cfg.actions.length>=120)return;
+            const i=pickStart?-1:target?Number(target.dataset.index):cfg.actions.length;
+            const drop=target?.dropSegment||target?.dataset.drop==='true';
+            const mark=pickStart?null:target?.mid||(i===-1?cfg.startPosition:drop?cfg.actions[i]?.to:cfg.actions[i]);
+            drag={settingStart:pickStart,id:e.pointerId,before:snapshot(),target,i,drop,mark,p,original:mark&&point(mark),right:e.button===2,
                 ms:performance.now(),path:[]};
             surface.setPointerCapture(e.pointerId);
+            startPositioning(drag);
         };
         surface.onpointermove=e=>{
             if(recording){capture(e,'move');return;}
             if(drag?.id!==e.pointerId)return;
             const d=drag,p=locationOf(e);
+            if(d.settingStart){
+                d.previewStart=p;
+                place($('startMarker'),p);drawPath();
+                magnifier?.move(p);return;
+            }
             if(d.mark){
                 const x=round(clamp(d.original.x+p.x-d.p.x,0,1)),y=round(clamp(d.original.y+p.y-d.p.y,0,1));
                 if(d.target.bend) {
@@ -864,7 +1463,11 @@
                     d.target.bend(x,y);d.mark.x=x;d.mark.y=y;
                 } else moveMarker(d.i,d.drop,d.mark,x,y);
                 place(d.target,d.mark);drawPath();
+                magnifier?.move(d.mark);
             } else {
+                // A tap lands at press-down. A drag ends at the moving drop point.
+                const distance=Math.hypot((p.x-d.p.x)*surface.clientWidth,(p.y-d.p.y)*surface.clientHeight);
+                magnifier?.move(!d.right&&distance>5?p:d.p);
                 sample(d.path,p,performance.now()-d.ms);
                 drawPath();
                 const line=$('path').firstElementChild;
@@ -877,6 +1480,8 @@
             if(drag?.id!==e.pointerId)return;
             surface.onpointermove(e);
             const d=drag,p=point(locationOf(e));drag=null;
+            endPrecision();
+            if(d.settingStart){change(()=>cfg.startPosition=p);return;}
             selected=d.i;
             const moved=d.mark && (d.original.x!==d.mark.x || d.original.y!==d.mark.y);
             if(d.target?.bend&&!moved)({cfg,selected,legacy}=JSON.parse(d.before));
@@ -889,15 +1494,21 @@
                 cfg.actions.push(action);
             }
             if(moved || !d.mark)legacy=false;
-            edit();
+            edit(true,null,d.before);
             if(moved||!d.mark)remember(d.before);
         };
-        surface.onlostpointercapture=()=>{
+        function cancelDrag(){
             if(!drag)return;
             if(drag.mark)({cfg,selected,legacy}=JSON.parse(drag.before));
-            drag=null;edit();
+            const id=drag.id;
+            drag=null;endPrecision();
+            if(surface.hasPointerCapture(id))surface.releasePointerCapture(id);
+            edit();
         };
-        surface.onpointercancel=surface.onpointerleave=()=>{
+        surface.onlostpointercapture=e=>{if(drag?.id===e.pointerId)cancelDrag();};
+        window.addEventListener('blur',cancelDrag);
+        surface.onpointercancel=surface.onpointerleave=e=>{
+            if(e.type==='pointercancel'&&drag?.id===e.pointerId)cancelDrag();
             if(!recording?.last)return;
             recording.down=null;
             recording.inside=false;
@@ -906,6 +1517,7 @@
         };
         document.addEventListener('keydown',e=>{
             if(recording){if(e.key==='Escape')finishRecording();return;}
+            if(drag&&e.key==='Escape'){e.preventDefault();cancelDrag();return;}
             if(drag||e.target.matches('input,textarea,select'))return;
             const k=e.key.toLowerCase();
             if((e.metaKey||e.ctrlKey)&&(k==='y'||k==='z')){
@@ -914,11 +1526,19 @@
         });
 
         function loadEditConfig(input={}) {
+            if(window.PlannerPreviewScene)connectLayers();
+            speech.refresh();
+            if(drag)endPrecision();
             recording=drag=pending=null;
+            pathMode=false;
             history.length=future.length=0;
             const saved=normalizeConfig(input);
             const normalized=cursorPlan(input);
             cfg={...defaults,startPosition:{...normalized.startPosition},imgSrc:saved.imgSrc,actions:[]};
+            // Reopening an existing cursor never opts it into a new timing rule.
+            const fresh=!Array.isArray(input.actions)&&!input.clickPosition&&input.duration==null;
+            cfg.alwaysOnTop=input.alwaysOnTop===true||(fresh&&input.alwaysOnTop==null);
+            cfg.cursorFit=input.cursorFit===true||(fresh&&!!slideLength());
             for(const key of fields)if(input[key]!=null)cfg[key]=normalized[key]??defaults[key];
             for(const key of ['pauseBefore','pauseAfter'])if(Number.isFinite(input[key]))cfg[key]=clamp(input[key],0,86400);
             legacy=!Array.isArray(input.actions)&&!!input.clickPosition;
@@ -927,11 +1547,17 @@
                 cfg.startDelay=saved.startDelay;cfg.duration=round(hold+saved.movementDuration);
                 cfg.actions=[{...saved.clickPosition,type:'click',travel:saved.movementDuration,hold}];
             } else {
-                cfg.duration=window.PlannerEffectTiming?.plannerDuration || (input.duration!=null?normalized.total:initialDuration);
+                cfg.duration=cfg.cursorFit&&input.duration!=null?normalized.total:
+                    window.PlannerEffectTiming?.plannerDuration||(input.duration!=null?normalized.total:initialDuration);
+                if(cfg.cursorFit&&window.PlannerEffectTiming&&slideLength()&&cfg.startDelay>0)
+                    cfg.duration=remaining(cfg.startDelay);
                 cfg.actions=normalized.steps.map(s=>{
                     const a={...s.target,type:s.type};
-                    if(s.travel!==null)a.travel=s.travel;
+                    if(s.clickAt!=null)a.clickAt=s.clickAt;
+                    else if(s.travel!==null)a.travel=s.travel;
                     if(s.hold!==null)a.hold=s.hold;
+                    if(s.arriveEarly)a.arriveEarly=s.arriveEarly;
+                    for(const k of ['highlightColor','highlightSize','clickEffect'])if(s[k]!=null)a[k]=s[k];
                     if(s.type==='drag')a.to={...s.to};
                     if(s.type==='double')a.gap=s.gap;
                     if(s.curve)a.curve=point(s.curve);
@@ -957,12 +1583,14 @@
                 clickPosition:point(cfg.actions[0]||DEFAULTS.clickPosition),imgSrc};
             if(!legacy) {
                 for(const k of fields)config[k]=cfg[k];
+                if(cfg.cursorFit)config.cursorFit=true;
+                if(cfg.alwaysOnTop)config.alwaysOnTop=true;
                 config.actions=cfg.actions.map(a=>{
                     const result={...point(a),type:a.type};
                     if(a.to)result.to=point(a.to);
                     if(a.curve)result.curve=point(a.curve);
                     if(a.dragCurve)result.dragCurve=point(a.dragCurve);
-                    for(const k of ['travel','hold'])if(a[k]!=null)result[k]=a[k];
+                    for(const k of ['clickAt','travel','hold','arriveEarly','highlightColor','highlightSize','clickEffect'])if(a[k]!=null)result[k]=a[k];
                     if(a.type==='double')result.gap=a.gap??.18;
                     for(const k of ['path','dragPath'])if(a[k]?.length)result[k]=a[k].map(s=>s.slice());
                     return result;
@@ -1018,6 +1646,7 @@
         }
 
         window.MakerAPI={
+            optionalConfigKeys:['alwaysOnTop'],
             run(){if(recording)return;edit();if(window.PlannerEffectTiming)play(true);},
             onImageLoaded:edit,loadEditConfig,getExportJSON,runStressCheck
         };
@@ -1029,14 +1658,21 @@
         observer.observe($('stage'));
         document.addEventListener('visibilitychange',()=>{
             if(!document.hidden)return;
+            cancelDrag();
             if(recording)finishRecording();
             if(playing){pause();buttons();}
         });
         window.addEventListener('pagehide',()=>{
+            view?.dispose();
+            magnifier?.dispose();
             observer.disconnect();cancelAnimationFrame(layoutFrame);pause();clearTimeout(previewTimer);
+            layers?.dispose();
+            unbindKeys();
+            speech.dispose();
             controller?.();
         });
         if(window.parent!==window)$('export').hidden=true;
+        speech.refresh();
         edit();
     </script>
     <script src="studio/maker/maker-engine.js"></script>

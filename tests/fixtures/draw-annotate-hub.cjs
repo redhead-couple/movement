@@ -58,6 +58,8 @@ app.whenReady().then(async () => {
     await loaded();
     const config=()=>maker('MakerAPI.getExportJSON().config');
     assert.equal((await config()).duration,9);
+    await until(()=>maker('!!document.querySelector(\'[data-preview-layer="-1"] img\')?.naturalWidth'),'background layer');
+    assert.equal(await maker("document.getElementById('showLayersLabel').hidden"),false);
     await maker(`(()=>{
         const cfg=MakerAPI.getExportJSON().config;
         cfg.showHand=true;

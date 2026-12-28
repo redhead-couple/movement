@@ -53,16 +53,10 @@ installation, or an internet connection. Projects live in the kit's
 unknown-publisher warning. See the [Authoring Kit guide](docs/DESKTOP_AUTHORING_KIT.md)
 for source editing and the distribution boundary.
 
-**Movement Public Alpha 0.1**, version **`0.1.0-alpha.13`**, is available as
-[prerelease `v0.1.0-alpha.13`](https://github.com/redhead-couple/movement/releases/tag/v0.1.0-alpha.13),
-with the Windows Authoring Kit and installer.
-The [public repository](https://github.com/redhead-couple/movement) contains
-the source. Use the Windows download page above for the recommended Authoring Kit.
+**Movement 0.1.0-alpha.14** is a Windows prerelease candidate available as an Authoring Kit and installer.
 
-Alpha 13 adds six effects and two transitions. The editor now offers 33 effects. Scattered Orbs remains available for playback and editing in older projects, bringing the registry to 34 effects and 8 advanced transitions.
-See the [alpha.13 release notes](docs/RELEASE_NOTES_0.1.0-alpha.13.md).
-The hosted player additionally serves optimized image copies while preserving
-originals. That server-only change does not require a new desktop version.
+Alpha 14 adds a media library, layer clipboard tools, updated drawing and cursor controls, and multilingual playback with website export.
+See the [Alpha 14 release notes](docs/RELEASE_NOTES_0.1.0-alpha.14.md).
 
 ## Develop from source with Electron
 

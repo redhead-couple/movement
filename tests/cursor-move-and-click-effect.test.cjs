@@ -343,6 +343,127 @@ test('visible pauses, transitions, hand switches and movement bends use one cloc
   assert.equal(cursorAt(drag,(d.at+d.end)/2).y,.75);
 });
 
+test('absolute click times pin action starts and derive travel from prior holds and visible pauses',()=>{
+  const {api:{cursorPlan,cursorAt}}=loadEngineHarness();
+  const actions=['click','double','right','hover','hold','drag'].map((type,i)=>({
+    type,x:.1*(i+1),y:.4,clickAt:3+2.25*i,travel:10,hold:.5,gap:.2,to:{x:.9,y:.2}
+  }));
+  const cfg={startDelay:1.25,pauseBefore:.75,duration:16,pauseAfter:.8,actions};
+  const plan=cursorPlan(cfg);
+  assert.equal(plan.timingConflict,false);
+  for(const [i,s] of plan.steps.entries()){
+    assert.equal(plan.startDelay+s.at,actions[i].clickAt);
+    assert.equal(s.at-s.begin,i?1.75:1);
+    assert.equal(s.end-s.at,.5);
+    const pose=cursorAt(plan,s.at);
+    assert.equal(pose.x,actions[i].x);
+    assert.equal(pose.down,s.type!=='hover');
+  }
+  assert.equal(plan.steps[1].second,plan.steps[1].at+.2);
+  assert.equal(cursorAt(plan,plan.steps.at(-1).end).x,.9);
+  actions[1].clickAt=6;
+  const moved=cursorPlan({...cfg,duration:20,startDelay:2});
+  for(const [i,s] of moved.steps.entries())assert.equal(s.at+2,actions[i].clickAt);
+  assert.equal(moved.steps[2].at-moved.steps[2].begin,1);
+  assert.equal(cursorPlan({startDelay:0,duration:5,actions:[{clickAt:0}]}).steps[0].at,0);
+});
+
+test('mixed automatic and pinned actions stay ordered when a slide is shortened or has conflicting times',()=>{
+  const {api:{cursorPlan,cursorAt}}=loadEngineHarness();
+  const actions=[{type:'hover'},{clickAt:3,hold:.5},{type:'drag',hold:1,travel:1},
+      {type:'double',clickAt:7.5,gap:.2},{clickAt:12}];
+  const cfg={actions,cursorFit:true,startDelay:1,duration:14,pauseBefore:.25,pauseAfter:.75};
+  const plan=cursorPlan(cfg);
+  assert.equal(plan.timingConflict,false);
+  assert.equal(plan.steps[1].at,2);
+  assert.equal(plan.steps[2].at,3.5);
+  assert.equal(plan.steps[3].at,6.5);
+  assert.equal(plan.steps[4].at,11);
+  assert.ok(plan.steps[4].minAt>=7.7);
+  assert.equal(plan.steps[4].maxAt,13.96);
+  for(const duration of [8,.1,0]){
+    const short=cursorPlan({...cfg,duration});
+    assert.equal(short.timingConflict,true);
+    let end=short.pauseBefore;
+    for(const s of short.steps){
+      assert.ok(s.begin>=end-1e-9&&s.at>=s.begin-1e-9&&s.end>=s.at-1e-9&&s.end<=duration+1e-9);
+      assert.ok(Number.isFinite(cursorAt(short,s.at).x));
+      end=s.end;
+    }
+  }
+  assert.equal(actions[4].clickAt,12);
+  const overlap=cursorPlan({...cfg,actions:[{type:'double',clickAt:5,gap:.2},{clickAt:5.1}]});
+  assert.equal(overlap.timingConflict,true);
+  assert.ok(overlap.steps[0].second<overlap.steps[1].at);
+});
+
+test('long start delays leave room for recorded actions, pauses and the final exit',()=>{
+  const h=loadEngineHarness();
+  const cfg={cursorFit:true,startDelay:20,duration:10,plannerDuration:32,layerPlacement:'foreground',
+    actions:[{x:.6,y:.4,type:'click',travel:4,hold:2},{x:.3,y:.6,type:'hover',travel:2,hold:4}],
+    pauseBefore:1,pauseAfter:1,entrance:'fade',exit:'fade'};
+  const plan=h.api.cursorPlan(cfg);
+  assert.equal(plan.startDelay,20);assert.equal(plan.total,10);
+  assert.equal(h.api.cursorPlan({...cfg,cursorFit:undefined}).total,32);
+  assert.equal(h.api.cursorPlan({...cfg,cursorFit:undefined,plannerDuration:undefined,startDelay:2}).total,10);
+  assert.ok(Math.abs(plan.steps.at(-1).end+plan.pauseAfter+plan.exitReserve-10)<1e-9);
+  assert.equal(plan.steps[0].begin,1);
+  const ctx=createContextRecorder(),dispose=h.api.mount({},ctx,cfg);
+  h.fireFrame(19900);assert.equal(ctx.drawCalls.length,0);
+  h.fireFrame(21500);assert.ok(ctx.drawCalls.length>0);
+  h.fireFrame(30000);assert.equal(h.animationFrames.size,0);dispose();
+  for(const remaining of [.1,0]){
+    const short={...cfg,startDelay:30-remaining,duration:remaining};
+    const p=h.api.cursorPlan(short);
+    assert.equal(p.total,remaining);
+    assert.ok(Number.isFinite(h.api.cursorAt(p,0).alpha));
+    assert.ok(p.steps.at(-1).end<=remaining+1e-10);
+    if(!remaining){
+      const still=createContextRecorder(),end=h.api.mount({},still,short);
+      assert.equal(still.drawCalls.length,0);assert.equal(h.animationFrames.size,0);end();
+    }
+  }
+});
+
+test('early arrival consumes travel time but preserves the click, double click and next lock',()=>{
+  const {api:{cursorPlan,cursorAt}}=loadEngineHarness();
+  const first={type:'double',x:.8,y:.4,clickAt:3,hold:.5,gap:.2,path:[[.25,.1,.2]]};
+  const input={startDelay:1,duration:6,pauseBefore:.5,actions:[first,{type:'drag',x:.7,y:.5,clickAt:5,to:{x:.3,y:.1}}]};
+  const original=cursorPlan(input);
+  first.arriveEarly=.3;
+  const plan=cursorPlan(input);
+  for(const [i,s] of plan.steps.entries()){
+    for(const key of ['at','begin','end','second'])assert.equal(s[key],original.steps[i][key]);
+  }
+  assert.equal(plan.steps[0].arriveAt,1.7);
+  assert.equal(cursorAt(plan,1.75).x,.8);
+  assert.equal(cursorAt(plan,1.75).down,false);
+  assert.equal(cursorAt(plan,2).down,true);
+  assert.equal(cursorAt(plan,2.2).down,true);
+  first.arriveEarly=20;
+  const short=cursorPlan(input).steps[0];
+  assert.ok(short.arriveAt>short.begin&&short.arriveAt<=short.at);
+  assert.equal(original.steps[0].arriveAt,original.steps[0].at);
+});
+
+test('action overrides affect only their own click feedback',()=>{
+  const h=loadEngineHarness(),ctx=createContextRecorder();
+  const cfg={startDelay:0,duration:5,layerPlacement:'foreground',slideBackgroundImage:{width:1920,height:1080},
+    clickEffect:'press',highlightColor:'#ffeedd',actions:[
+      {type:'click',x:.2,y:.3,clickAt:1,highlightColor:'#aabbcc',highlightSize:180,clickEffect:'flash'},
+      {type:'click',x:.6,y:.5,clickAt:3}]};
+  const seen=[];
+  ctx.fill=()=>seen.push([ctx.fillStyle,ctx.arcs.at(-1)[2]]);
+  const dispose=h.api.mount({},ctx,cfg);
+  h.fireFrame(1050);
+  assert.equal(seen[0][0],'#aabbcc');
+  assert.ok(seen[0][1]>0);
+  h.fireFrame(3050);
+  assert.equal(seen.length,1,'second action inherits press only');
+  assert.equal(ctx.strokeStyle,'#ffeedd');
+  dispose();
+});
+
 test('sequences bound imported actions and keep foreground frames transparent outside the pointer',()=>{
   const h=loadEngineHarness();
   const cfg={actions:Array(150).fill({type:'hold',x:.8,y:.4,path:Array.from({length:300},(_,i)=>[(i+1)/301,1,-1])}),
@@ -367,7 +488,7 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
   const maker = fs.readFileSync(makerPath, 'utf8');
   const { api } = loadEngineHarness();
   const controls = {
-    startDelay: ['0', '5', '0.1', String(api.DEFAULTS.startDelay)],
+    startDelay: ['0', '86400', '0.1', '0'],
     movementDuration: ['0.4', '4', '0.1', String(api.DEFAULTS.movementDuration)],
     highlightSize: ['40', '240', '4', String(api.DEFAULTS.highlightSize)],
     highlightDuration: ['0.2', '3', '0.1', String(api.DEFAULTS.highlightDuration)]
@@ -421,8 +542,10 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
   }
   const makerWindow = { img1Data: '', imgData: '', name1: '', addEventListener() {}, removeEventListener() {} };
   const moduleSource = maker.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
-    .replace(/\s*import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];\s*/, '');
+    .replace(/\s*import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"];\s*/g, '');
   const makerSandbox = {
+    createTimelineZoom:()=>({reveal(){}}),bindPreviewKeys:()=>()=>{},
+    createSpeechPreview:()=>({available:()=>false,hasCues:()=>false,refresh(){},setDuration(){},pause(){return 0;}}),
     CURSOR_ATLAS_PIXELS: api.CURSOR_ATLAS_PIXELS,
     DEFAULTS: api.DEFAULTS,
     MAX_ANIMATED_PIXELS: api.MAX_ANIMATED_PIXELS,
@@ -450,6 +573,10 @@ test('maker controls, debounced preview, and behavioral edit restoration match e
     imgSrc: 'img/legacy.png'
   };
   makerWindow.MakerAPI.loadEditConfig(legacySaved);
+  assert.equal(elements.get('oldTime').hidden,false);
+  assert.equal(elements.get('moveTime').hidden,true);
+  assert.equal(elements.get('eventTime').textContent,'Click at 2.4 s');
+  elements.get('editPath').onclick();
   const legacyExport = makerWindow.MakerAPI.getExportJSON();
   assert.equal(legacyExport.config.highlightDuration, api.DEFAULTS.highlightDuration);
   for (const [key, value] of Object.entries(legacySaved)) {
@@ -528,7 +655,7 @@ test('Cursor & Actions gestures, large images and portable playback without netw
     assert.match(result.stdout,/CURSOR_OFFLINE_OK/);
 });
 
-test('Cursor & Actions opens in the desktop hub, uses slide length plus two seconds and reopens after Apply', {
+test('Cursor & Actions opens in the desktop hub, fits the remaining slide time and reopens after Apply', {
     skip:process.env.MOVEMENT_TEST_CURSOR_BROWSER!=='1'
 },()=>{
     const fixture=path.join(require('node:os').tmpdir(),'movement-cursor-'+Date.now());

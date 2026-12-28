@@ -80,6 +80,44 @@ test('holds and dissolves follow the actual outgoing pose in both directions',()
     for (let i=39;i>=0;i--) assert.equal(frame(i*.25).index,indices[i]);
 });
 
+test('exact frame cues suppress only the incoming fade and use the actual first pass',()=>{
+    const cfg={sequenceDuration:3,frameTransition:'auto',frameEdits:[{},{cutIn:true},{}]};
+    const sample=api.frameSequence(cfg,3);
+    assert.equal(sample(.999).next,undefined);
+    assert.equal(sample(1).index,1);
+    assert.equal(sample(1.99).next,2);
+    assert.equal(api.frameSequence({...cfg,frameEdits:[]},3)(.999).next,1);
+    for (const mode of ['reverse','random','pingpong','loop','once']){
+        const play=api.frameSequence({...cfg,sequencePlayback:mode},3);
+        play(15);
+        const order=Array.from(play.firstPass());
+        assert.equal(new Set(order).size,3);
+        order.forEach((id,i)=>assert.equal(play(i).index,id));
+    }
+});
+
+test('selection loops only the chosen images and speech time controls full preview',()=>{
+    let tick,frame,at=0;
+    const env={requestAnimationFrame(cb){tick=cb;return 1;},cancelAnimationFrame(){}};
+    vm.runInNewContext(source,env);
+    const frames=['one','two','three','four'];
+    const ctx={clearRect(){frame=null;},save(){},restore(){},drawImage(img){frame=img.name;}};
+    const preloadedImages=new Map(frames.map(name=>[name,{name,complete:true,naturalWidth:50,naturalHeight:50}]));
+    const stop=env.mount({width:1000,height:500},ctx,{frames,preloadedImages,editorPreview:true,
+        startDelay:.5,travelDuration:5,sequencePlayback:'once',sequenceDuration:1,
+        frameEdits:[.1,.2,.3,.4].map(duration=>({duration})),
+        previewState:{mode:'frames',progress:0,indices:[1,3]}});
+    for(const [ms,expected] of [[0,'two'],[199,'two'],[200,'four'],[600,'two'],[1500,'four']]){
+        tick(ms);assert.equal(frame,expected);
+    }
+    stop.preview({},{mode:'cue',seconds:.85});assert.equal(frame,'three');
+    stop.preview({},{mode:'play',clock:()=>at});
+    at=.2;tick(1600);assert.equal(frame,null);
+    at=1.35;tick(1700);assert.equal(frame,'four');
+    at=.5;tick(1900);assert.equal(frame,'one');
+    stop();
+});
+
 test('pauses consume real travel seconds and easing preserves endpoints',()=>{
     const options = {startX:0,endX:1,startY:.5,endY:.5,travelDuration:4,pathPoints:[{x:.5,y:.5,pause:1}]};
     const path = api.framePath(options,800,400);
@@ -115,6 +153,21 @@ test('portable player combines a moving camera, alternate trips, anchor offsets 
     tick(3000);
     assert.deepEqual(ops,[[-300,-100,1200,600],[400,200],Math.PI/4,[-1,-1],[-180,-180,400,200]]);
     tick(3500);close(ops[1][0],300);
+    stop();
+});
+
+test('duplicate frames load each distinct image once and retain frame order',()=>{
+    const requests=[];
+    let media;
+    const env={requestAnimationFrame(){return 1;},cancelAnimationFrame(){}};
+    vm.runInNewContext(source,env);
+    const frames=['first',...Array(39).fill('repeated'),'last','first'];
+    const stop=env.mount({width:100,height:100},{},{frames,editorPreview:true,
+        preloadedImages:{get(src){requests.push(src);return {src,naturalWidth:50,naturalHeight:50};}},
+        onMedia:images=>media=images});
+    assert.deepEqual(requests,['first','repeated','last']);
+    assert.deepEqual(Array.from(media,image=>image.src),frames);
+    assert.equal(media[1],media[39]);
     stop();
 });
 

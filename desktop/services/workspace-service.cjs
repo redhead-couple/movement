@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withProjectWriteLock } = require('./project-write-lock.cjs');
+const { exportLanguagePreview, hasMultiplePlayerLanguages } = require('./website-export.cjs');
 const imageImport = require('../../studio/maker/image-import.js');
 const {
   createPortableProjectZip,
@@ -291,6 +292,11 @@ function collectProjectMediaUsage(flow) {
 
     addMediaUsage(usage, 'speech', slide.speech, { ...reference, role: 'Speech' });
     addMediaUsage(usage, 'speech', slide.audio, { ...reference, role: 'Speech' });
+    if (Array.isArray(slide.languageVersions?.tracks)) {
+      for (const track of slide.languageVersions.tracks) {
+        addMediaUsage(usage, 'speech', track?.src, { ...reference, role: 'Translated speech' });
+      }
+    }
     const audioLayers = Array.isArray(slide.audioLayers) ? slide.audioLayers : [];
     audioLayers.forEach((layer, layerIndex) => {
       if (!layer || typeof layer !== 'object') return;
@@ -549,6 +555,7 @@ function projectSummary(projectRoot, entryName, readOnly) {
       status: slideCount >= 5 ? 'In progress' : slideCount > 0 ? 'Started' : 'Empty project',
       openingImage: typeof flow.openingImage === 'string' ? path.basename(flow.openingImage) : '',
       isPublished: Boolean(flow.isPublished),
+      hasMultiplePlayerLanguages: hasMultiplePlayerLanguages(flow),
       valid: Number(flow.schemaVersion || 0) === 2 && Array.isArray(flow.slides),
       revision: revisionForRaw(raw),
       readOnly
@@ -563,6 +570,7 @@ function projectSummary(projectRoot, entryName, readOnly) {
       status: 'Needs attention',
       openingImage: '',
       isPublished: false,
+      hasMultiplePlayerLanguages: false,
       valid: false,
       revision: null,
       readOnly
@@ -1252,15 +1260,20 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     return resolveTrashPreview(resolveProjectRoot(workspaceId, projectId), trashId, type, filename);
   }
 
-  function listProjectMedia(workspaceId, projectId, requestedType) {
+  function listProjectMedia(workspaceId, projectId, requestedType, details = false) {
     const type = mediaTypeOrThrow(requestedType);
     const projectRoot = resolveProjectRoot(workspaceId, projectId);
     const mediaRoot = path.join(projectRoot, type);
-    if (!isDirectory(mediaRoot)) return [];
-    return fs.readdirSync(mediaRoot, { withFileTypes: true })
+    const names = isDirectory(mediaRoot) ? fs.readdirSync(mediaRoot, { withFileTypes: true })
       .filter(entry => entry.isFile() && !entry.name.startsWith('.'))
-      .map(entry => entry.name)
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      .map(entry => entry.name) : [];
+    if (!details) return names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return names.flatMap(filename => {
+      if (!MEDIA_EXTENSIONS[type].has(path.extname(filename).toLowerCase())) return [];
+      const file = path.join(mediaRoot, filename);
+      const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+      return stat?.isFile() ? [{ filename, size: stat.size, modifiedAt: stat.mtimeMs }] : [];
+    });
   }
 
   function getProjectMediaOverview(workspaceId, projectId) {
@@ -1396,9 +1409,17 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     };
   }
 
-  function exportPortableProject(workspaceId, projectId, destinationPath) {
+  function previewPortableProject(workspaceId, projectId) {
+    const { flow, revision } = loadProjectFlow(workspaceId, projectId);
+    return { revision, ...exportLanguagePreview(flow) };
+  }
+
+  function exportPortableProject(workspaceId, projectId, destinationPath, { website = false, expectedRevision } = {}) {
     const projectRoot = resolveProjectRoot(workspaceId, projectId);
     const loaded = loadProjectFlow(workspaceId, projectId);
+    if (expectedRevision && loaded.revision !== expectedRevision) {
+      throw workspaceError('REVISION_CONFLICT', 'The slideshow changed. Review its languages and export again.');
+    }
     const serializedFlow = validateAndSerializeFlow(loaded.flow);
     const requestedPath = String(destinationPath || '');
     const outputPath = path.resolve(requestedPath);
@@ -1406,6 +1427,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
       throw workspaceError('INVALID_EXPORT_PATH', 'Choose a destination ZIP file.');
     }
     return createPortableProjectZip({
+      website,
       applicationRoot: APPLICATION_ROOT,
       projectRoot,
       projectId,
@@ -1632,6 +1654,7 @@ function createWorkspaceService({ examplesRoot, storageRoot }) {
     moveUnusedMediaToTrash,
     emptyProjectMediaTrash,
     restoreProjectMedia,
+    previewPortableProject,
     exportPortableProject,
     inspectPortableProject,
     importPortableProject,

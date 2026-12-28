@@ -742,7 +742,7 @@ function escapeInlineScript(source) {
   return source.replace(/<\/script/gi, '<\\/script');
 }
 
-function buildPortablePlayerHtml(applicationRoot, flow) {
+function buildPortablePlayerHtml(applicationRoot, flow, { languageFromUrlOnly = false } = {}) {
   const templatePath = path.join(applicationRoot, 'studio', 'player', 'local-player.html');
   const cssPath = path.join(applicationRoot, 'assets', 'app.css');
   const runtimePath = path.join(applicationRoot, 'studio', 'player', 'player-runtime.js');
@@ -752,6 +752,7 @@ function buildPortablePlayerHtml(applicationRoot, flow) {
   const engines = collectProjectEngines(flow);
   const bootstrap = {
     flowData: flow,
+    ...(languageFromUrlOnly ? { languageFromUrlOnly: true } : {}),
     imgBase: 'img/',
     speechBase: 'speech/',
     audioBase: 'audio/',
@@ -804,30 +805,40 @@ function buildPortablePlayerHtml(applicationRoot, flow) {
     + inlinedStyles.slice(adjustedScriptEnd)
   ).replace(
     '<title>Local Timeline Player</title>',
-    `<title>${String(flow.title || 'Portable Slideshow')
+    () => `<title>${String(flow.title || 'Portable Slideshow')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')}</title>`
   );
 }
 
-function portableMediaPaths(flow) {
+function portableMediaPaths(flow, website = false) {
   const paths = new Set();
   function add(source, folder = '') {
     if (typeof source !== 'string') return;
     const local = source.trim().split(/[?#]/, 1)[0].replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
-    if (!local || /^(?:\/|[a-z][a-z0-9+.-]*:)/i.test(local)) return;
+    if (!local || /^(?:\/|[a-z][a-z0-9+.-]*:)/i.test(local)) {
+      if (website && source.trim() && (folder || /^(https?:|file:|blob:|data:|\/\/)/i.test(local))) {
+        throw portableError('UNSAFE_MEDIA_TYPE', 'Import external media into the project before exporting for a website.');
+      }
+      return;
+    }
     let name;
     try { name = decodeURIComponent(local); } catch { name = local; }
-    if (name.split('/').some(part => !part || part === '.' || part === '..')) return;
     const ext = path.posix.extname(name).toLowerCase();
     const explicit = /^(img|speech|audio)\//.exec(name);
-    if (!explicit && name.includes('/')) return;
+    const invalidPath = name.split('/').some(part => !part || part === '.' || part === '..') ||
+      (!explicit && name.includes('/'));
     // In effect configs the player resolves bare images in img/ and bare audio in speech/.
     const type = explicit?.[1] || folder || (MEDIA_EXTENSIONS.audio.has(ext) ? 'speech' : 'img');
+    if (website && folder && (invalidPath || !MEDIA_EXTENSIONS[type].has(ext) || ext === '.pspimage')) {
+      throw portableError('UNSAFE_MEDIA_TYPE', 'Choose a supported local website media file instead of ' + name);
+    }
+    if (invalidPath) return;
     if (!MEDIA_EXTENSIONS[type].has(ext) && !(type === 'img' && ext === '.svg')) return;
     const relative = explicit ? name : type + '/' + name;
-    paths.add(process.platform === 'win32' ? relative.toLowerCase() : relative);
+    // A web server can be case sensitive even when the author uses Windows.
+    paths.add(!website && process.platform === 'win32' ? relative.toLowerCase() : relative);
   }
   function visitConfig(value) {
     if (typeof value === 'string') add(value);
@@ -855,6 +866,9 @@ function portableMediaPaths(flow) {
     }
     if (slide.transitionDraft?.enabled) visitConfig(slide.transitionDraft.config);
     const layers = Array.isArray(slide?.audioLayers) ? slide.audioLayers : [];
+    if (Array.isArray(slide?.languageVersions?.tracks)) {
+      for (const track of slide.languageVersions.tracks) add(track?.src, 'speech');
+    }
     if (!layers.length) {
       add(slide?.speech, 'speech');
       add(slide?.audio, 'speech');
@@ -891,12 +905,15 @@ function portablePlaybackFlow(flow, root) {
   return playback;
 }
 
-function collectPortableMediaEntries(projectRoot, archiveRoot, flow) {
+function collectPortableMediaEntries(projectRoot, archiveRoot, flow, website = false) {
   const entries = [];
-  const usedMedia = portableMediaPaths(flow);
+  const usedMedia = portableMediaPaths(flow, website);
   for (const type of Object.keys(MEDIA_EXTENSIONS)) {
     const mediaRoot = path.join(projectRoot, type);
     if (!fs.existsSync(mediaRoot)) continue;
+    if (website && !fs.lstatSync(mediaRoot).isDirectory()) {
+      throw portableError('UNSAFE_PROJECT', 'Website media must be stored inside the project.');
+    }
     for (const entry of fs.readdirSync(mediaRoot, { withFileTypes: true })) {
       if (entry.name.startsWith('.')) continue;
       if (entry.isSymbolicLink() || entry.isDirectory()) {
@@ -907,8 +924,8 @@ function collectPortableMediaEntries(projectRoot, archiveRoot, flow) {
       }
       if (!entry.isFile()) continue;
       const relativePath = type + '/' + entry.name;
-      const key = process.platform === 'win32' ? relativePath.toLowerCase() : relativePath;
-      if (type !== 'img' && !usedMedia.has(key)) continue;
+      const key = !website && process.platform === 'win32' ? relativePath.toLowerCase() : relativePath;
+      if ((website || type !== 'img') && !usedMedia.has(key)) continue;
       const extension = path.extname(entry.name).toLowerCase();
       if (!MEDIA_EXTENSIONS[type].has(extension)) {
         throw portableError('UNSAFE_MEDIA_TYPE', `Unsupported project media file: ${entry.name}`);
@@ -922,6 +939,7 @@ function collectPortableMediaEntries(projectRoot, archiveRoot, flow) {
       });
     }
   }
+  if (website && usedMedia.size) throw portableError('MISSING_MEDIA', 'Restore the missing website file before exporting: ' + usedMedia.values().next().value);
   return entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
@@ -931,15 +949,25 @@ function createPortableProjectZip({
   projectId,
   flow,
   serializedFlow,
+  website = false,
   destinationPath
 }) {
-  const playbackFlow = portablePlaybackFlow(flow, projectRoot);
-  const playerHtml = buildPortablePlayerHtml(applicationRoot, playbackFlow);
+  const normalized = portablePlaybackFlow(flow, projectRoot);
+  const site = website ? require('./website-export.cjs').prepareWebsite(normalized, projectId) : null;
+  const playbackFlow = site ? site.flow : normalized;
+  const standalone = buildPortablePlayerHtml(applicationRoot, playbackFlow, { languageFromUrlOnly: !!site });
+  const playerHtml = site ? site.fitPlayer(standalone) : standalone;
   if (Buffer.byteLength(playerHtml, 'utf8') > MAX_PLAYER_BYTES) {
     throw portableError('PLAYER_TOO_LARGE', 'The generated standalone player is too large.');
   }
-  const archiveRoot = String(projectId).replace(/[^a-z0-9_-]+/gi, '-');
-  const entries = [
+  const archiveRoot = site?.folder || String(projectId).replace(/[^a-z0-9_-]+/gi, '-');
+  const media = collectPortableMediaEntries(projectRoot, archiveRoot, playbackFlow, website);
+  const entries = site ? [
+    { name: archiveRoot + '/index.html', buffer: Buffer.from(playerHtml) },
+    { name: archiveRoot + '/embed.html', buffer: Buffer.from(site.guide) },
+    { name: archiveRoot + '/links.json', buffer: Buffer.from(JSON.stringify(site.links, null, 2)) },
+    ...media
+  ] : [
     {
       name: `${archiveRoot}/player.html`,
       buffer: Buffer.from(playerHtml, 'utf8')
@@ -948,14 +976,15 @@ function createPortableProjectZip({
       name: `${archiveRoot}/flow.json`,
       buffer: Buffer.from(serializedFlow, 'utf8')
     },
-    ...collectPortableMediaEntries(projectRoot, archiveRoot, playbackFlow)
+    ...media
   ];
   const archiveSize = writeStoredZip(destinationPath, entries);
   return {
     status: 'success',
     filename: path.basename(destinationPath),
     archiveSize,
-    mediaCount: entries.length - 2,
+    mediaCount: media.length,
+    ...(site ? { languages: Object.keys(site.links.languages), omitted: site.omitted } : {}),
     effectEngineCount: collectProjectEngines(flow).effects.length,
     transitionEngineCount: collectProjectEngines(flow).transitions.length
   };

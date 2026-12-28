@@ -82,6 +82,20 @@ function bootMaker({ desktop = false, config = null, standalone = false, search 
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+test('hosted makers open the shared browser and assign to the requested image input', async () => {
+  const maker = bootMaker();
+  maker.window.top.editorMediaLibrary = {
+    open(type, choose) {
+      assert.equal(type, 'img');
+      choose('chosen.webp');
+    }
+  };
+  await maker.window.openMediaLibrary('img', 'img2');
+  await flush();
+  assert.equal(maker.window.name2, 'chosen.webp');
+  assert.equal(maker.requests[0].url, maker.mediaUrl('chosen.webp'));
+});
+
 test('web makers keep the browser picker and upload to the project endpoint', async () => {
   const maker = bootMaker();
   const input = maker.elements.get('img1Input');

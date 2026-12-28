@@ -67,6 +67,7 @@ test('frame names render as text and the remove control still removes the select
   assert.ok(start >= 0 && end > start, 'Frame-list renderer must be isolated from the import functions');
   function element() {
     return { children: [], dataset: {},
+      setAttribute(key, value) { this[key] = value; },
       append(...children) { this.children.push(...children); },
       appendChild(child) { this.append(child); },
       addEventListener(_name, callback) { this.click = callback; },
@@ -78,10 +79,11 @@ test('frame names render as text and the remove control still removes the select
   const name = '<img src=x onerror="globalThis.injected=true">';
   let previews = 0;
   const context = { window: { frameFileNames: [name, 'second.webp'], frameDataUrls: ['one', 'two'] },
-    document: { getElementById: () => list, createElement: element }, run() { previews++; } };
+    document: { getElementById: () => list, createElement: element }, endFrameDrag() {}, run() { previews++; } };
   vm.runInNewContext(source.slice(start, end), context);
   context.renderFramesList();
   assert.equal(list.children[0].children[0].textContent, '1. ' + name);
+  assert.equal(list.children[0]['aria-label'], 'Frame 1 · ' + name);
   const remove = list.children[0].children[1];
   remove.click({ target: remove });
   assert.deepEqual(context.window.frameFileNames, ['second.webp']);

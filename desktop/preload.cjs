@@ -67,14 +67,17 @@ const desktopApi = Object.freeze({
   exportPortableProject: (workspaceId, projectId) => (
     ipcRenderer.invoke('project:export-portable', workspaceId, projectId)
   ),
+  exportWebsiteProject: (workspaceId, projectId) => (
+    ipcRenderer.invoke('project:export-portable', workspaceId, projectId, 'website')
+  ),
   importPortableProject: workspaceId => (
     ipcRenderer.invoke('project:import-portable', workspaceId)
   ),
   storeVoiceClip: (workspaceId, projectId, bytes) => (
     ipcRenderer.invoke('project:store-voice-clip', workspaceId, projectId, bytes)
   ),
-  listProjectMedia: (workspaceId, projectId, type) => (
-    ipcRenderer.invoke('project:list-media', workspaceId, projectId, type)
+  listProjectMedia: (workspaceId, projectId, type, details = false) => (
+    ipcRenderer.invoke('project:list-media', workspaceId, projectId, type, details)
   ),
   getProjectMediaOverview: (workspaceId, projectId) => (
     ipcRenderer.invoke('project:get-media-overview', workspaceId, projectId)
