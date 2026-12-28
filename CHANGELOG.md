@@ -5,7 +5,7 @@ Movement is maintained and published by Redhead Couple. This file follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with numbered alpha
 prereleases.
 
-## 0.1.0-alpha.14 - 2026-12-28 - Windows prerelease candidate
+## 0.1.0-alpha.14 - 2026-12-28 - Windows prerelease
 
 Alpha 14 adds a media library, layer clipboard tools, updated drawing and cursor controls, and multilingual playback with website export. See the [Alpha 14 release notes](docs/RELEASE_NOTES_0.1.0-alpha.14.md).
 
